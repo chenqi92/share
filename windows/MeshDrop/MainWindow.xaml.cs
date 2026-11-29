@@ -14,6 +14,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 using WinRT.Interop;
 
@@ -210,12 +211,12 @@ public sealed partial class MainWindow : Window
     {
         if (IncomingBar.Tag is PendingPairing pairing)
         {
-            var decision = sender == AcceptButton ? PairingDecision.Trust
-                : sender == AllowOnceButton ? PairingDecision.AllowOnce : PairingDecision.Reject;
+            var decision = ReferenceEquals(sender, AcceptButton) ? PairingDecision.Trust
+                : ReferenceEquals(sender, AllowOnceButton) ? PairingDecision.AllowOnce : PairingDecision.Reject;
             ShareEngine.Shared.RespondToPairing(pairing.Id, decision);
         }
         else if (IncomingBar.Tag is PendingFileOffer offer)
-            ShareEngine.Shared.RespondToFileOffer(offer.Id, sender == AcceptButton);
+            ShareEngine.Shared.RespondToFileOffer(offer.Id, ReferenceEquals(sender, AcceptButton));
     }
 
     private void OnSectionChanged(object? sender, ShellSection section) => ShowSection(section);
