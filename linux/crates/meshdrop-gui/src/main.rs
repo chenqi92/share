@@ -58,7 +58,7 @@ fn main() -> glib::ExitCode {
 
     app.connect_command_line(move |a, _cl| {
         a.activate();
-        0
+        glib::ExitCode::SUCCESS
     });
 
     let app_for_wire = app.clone();
