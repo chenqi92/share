@@ -35,8 +35,9 @@ public static class I18n
             }
         }
         var name = key.Replace('.', '/');
-        // 先带 map 前缀再裸名；TryGetValue 缺失返回 null 不抛，最终回退 name（绝不崩）。
-        foreach (var id in new[] { "Resources/" + name, name })
+        // 先查无后缀资源，再回退查 x:Uid 常用的 /Text 属性路径；
+        // TryGetValue 缺失返回 null 不抛，最终回退 name（绝不崩）。
+        foreach (var id in new[] { "Resources/" + name, name, "Resources/" + name + "/Text", name + "/Text" })
         {
             try
             {

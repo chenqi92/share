@@ -70,7 +70,6 @@
   <!-- ── common 通用复用词 ── -->
   <data name="common/reject.Text"><value>拒绝</value></data>
   <data name="common/cancel"><value>取消</value></data>
-  <data name="common/copy"><value>复制</value></data>
   <data name="common/copy.Text"><value>复制</value></data>
   <data name="common/send.Text"><value>发送</value></data>
   <data name="common/allowOnce.Text"><value>仅此次</value></data>
@@ -328,9 +327,7 @@
   <data name="newSession/emptyTitle"><value>附近没有 MeshDrop 设备</value></data>
   <data name="newSession/emptyHint"><value>让对方在同一局域网内打开 MeshDrop</value></data>
   <data name="common/clickToCopy"><value>点击复制</value></data>
-  <data name="file/open"><value>打开</value></data>
   <data name="file/open.Text"><value>打开</value></data>
-  <data name="file/reveal"><value>在文件夹中显示</value></data>
   <data name="file/reveal.Text"><value>在文件夹中显示</value></data>
   <data name="file/saveCopy.Text"><value>转存…</value></data>
   <data name="settings/aboutScope.Text"><value>在 Windows、Mac、iPhone 和 iPad 之间直接分享文字、图片、视频和文件。免费开源，无需注册，传输不经过云端中转。</value></data>

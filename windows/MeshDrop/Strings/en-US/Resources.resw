@@ -63,7 +63,6 @@
   <!-- ── common ── -->
   <data name="common/reject.Text"><value>Reject</value></data>
   <data name="common/cancel"><value>Cancel</value></data>
-  <data name="common/copy"><value>Copy</value></data>
   <data name="common/copy.Text"><value>Copy</value></data>
   <data name="common/send.Text"><value>Send</value></data>
   <data name="common/allowOnce.Text"><value>Allow Once</value></data>
@@ -321,9 +320,7 @@
   <data name="newSession/emptyTitle"><value>No MeshDrop devices nearby</value></data>
   <data name="newSession/emptyHint"><value>Open MeshDrop on the other device on the same LAN</value></data>
   <data name="common/clickToCopy"><value>Click to copy</value></data>
-  <data name="file/open"><value>Open</value></data>
   <data name="file/open.Text"><value>Open</value></data>
-  <data name="file/reveal"><value>Show in Explorer</value></data>
   <data name="file/reveal.Text"><value>Show in Explorer</value></data>
   <data name="file/saveCopy.Text"><value>Save a copy…</value></data>
   <data name="settings/aboutScope.Text"><value>Share text, images, videos and files directly between Windows, Mac, iPhone and iPad. Free and open source, with no account or cloud relay.</value></data>
