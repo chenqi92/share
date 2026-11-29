@@ -5,73 +5,31 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     Title=""
-    Background="{ThemeResource MdCardBrush}"
-    Width="540">
+    CornerRadius="24"
+    Background="{ThemeResource MdCardStrongBrush}"
+    BorderBrush="{ThemeResource MdCardRimBrush}"
+    Width="500">
 
-    <StackPanel Spacing="14" MinWidth="480">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-            <ctrl:AvatarControl Size="42" Initials="JW" ColorHex="#C7B8FF"/>
-            <StackPanel VerticalAlignment="Center" Spacing="-1">
+    <StackPanel Spacing="16" MinWidth="440">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <ctrl:AvatarControl Size="42" Initials="JW" ColorHex="#A5B4FC"/>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
                 <TextBlock x:Uid="fileOffer/titleFormat"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="SemiBold"
                            FontSize="18"/>
-                <TextBlock Text="Jiawei · iPad · iPadOS 18.2 · 192.168.1.44"
+                <TextBlock Text="Jiawei · iPad"
                            FontFamily="{StaticResource MdMonoFontFamily}"
                            FontSize="10"
                            Opacity="0.6"/>
             </StackPanel>
-            <ctrl:ChipControl Text="just now" Tone="Lime" Mono="True" VerticalAlignment="Center"/>
         </StackPanel>
 
         <ctrl:FileChip Name="规划文档_v0.3.pages" Size="3.4 MB" Ext="PAGES"/>
 
-        <Border CornerRadius="10"
-                Background="{ThemeResource MdPaper2Brush}"
-                Padding="14,12,14,12">
-            <StackPanel Spacing="6">
-                <TextBlock x:Uid="fileOffer/noteLabel"
-                           Style="{StaticResource MdMonoTagStyle}"
-                           Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                <TextBlock x:Uid="fileOffer/noteSample"
-                           FontFamily="{StaticResource MdBodyFontFamily}"
-                           FontSize="13"
-                           TextWrapping="Wrap"/>
-            </StackPanel>
-        </Border>
-
-        <Grid ColumnSpacing="14">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" CornerRadius="8" Background="{ThemeResource MdInk06Brush}" Padding="10">
-                <StackPanel Spacing="2">
-                    <TextBlock x:Uid="fileOffer/saveToLabel" Style="{StaticResource MdMonoTagStyle}"/>
-                    <TextBlock Text="C:\Users\dev\Downloads\MeshDrop\嘉伟\"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10"
-                               Opacity="0.75"
-                               TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="1" CornerRadius="8" Background="{ThemeResource MdInk06Brush}" Padding="10">
-                <StackPanel Spacing="2">
-                    <TextBlock x:Uid="fileOffer/checksumLabel" Style="{StaticResource MdMonoTagStyle}"/>
-                    <TextBlock x:Uid="fileOffer/checksumHint"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10"
-                               Opacity="0.75"/>
-                </StackPanel>
-            </Border>
-        </Grid>
-
         <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
             <Button Style="{StaticResource MdOutlineButtonStyle}">
                 <TextBlock x:Uid="common/reject"/>
-            </Button>
-            <Button Style="{StaticResource MdOutlineButtonStyle}">
-                <TextBlock x:Uid="common/view"/>
             </Button>
             <Button Style="{StaticResource MdAccentButtonStyle}">
                 <TextBlock x:Uid="fileOffer/acceptSize"/>

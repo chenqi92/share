@@ -1,11 +1,5 @@
 /**
- * 真实 engine hook —— 替代 useMockEngine。
- *
- * 行为：
- *   - live：从 native Web Gateway 的 WS 拉真实 state，所有 send/* 走 GatewayClient
- *   - mock：仅在显式 `?mock=1` / `?mock=true` 时启用，所有写入仅本地状态
- *
- * 上面两种模式对组件透明 —— store 的 shape 一致。
+ * MeshDrop Web Engine store (Zustand).
  */
 
 import { useEffect } from 'react'
@@ -19,6 +13,7 @@ import {
   MESHDROP_ME,
   MESHDROP_PENDING_OFFER,
   MESHDROP_PENDING_PAIRING,
+  MESHDROP_VPN_STATUS,
   type ClipboardItem,
   type HistoryDay,
   type HistoryEntry,
@@ -27,9 +22,9 @@ import {
   type PendingOffer,
   type PendingPairing,
   type TransferRow,
+  type VpnStatusInfo,
 } from '../lib/mockData'
 import {
-  GatewayClient,
   adaptClipboard,
   adaptDevice,
   adaptHistory,
@@ -40,20 +35,73 @@ import {
   adaptTransfer,
   getClient,
   type EngineConnState,
+  type WireVpnStatus,
 } from '../lib/engine'
+import { formatBytes, formatClock } from '../lib/format'
+import { linkHistoryToCachedFile, registerSentFile } from '../lib/mediaCache'
 import { autoAcceptEnabled, notificationsEnabled } from '../lib/settings'
+
+const VPN_PEERS_STORAGE_KEY = 'meshdrop.vpnPeers'
+
+function loadStoredVpnPeers(): string[] {
+  if (typeof localStorage === 'undefined') return []
+  try {
+    const raw = localStorage.getItem(VPN_PEERS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function saveStoredVpnPeers(peers: string[]): void {
+  if (typeof localStorage === 'undefined') return
+  try {
+    localStorage.setItem(VPN_PEERS_STORAGE_KEY, JSON.stringify(peers))
+  } catch {
+    /* ignore */
+  }
+}
+
+export function normalizeHostPort(raw: string): string {
+  const trimmed = raw.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
+  if (!trimmed) throw new Error(i18n.t('vpn.invalidHost'))
+  // IPv6 [addr]:port or [addr]
+  if (trimmed.startsWith('[')) {
+    const m = /^\[([a-fA-F0-9:]+)\](?::(\d+))?$/.exec(trimmed)
+    if (!m) throw new Error(i18n.t('vpn.invalidHost'))
+    return `[${m[1]}]:${m[2] ?? '7384'}`
+  }
+  const m = /^([A-Za-z0-9.-]+)(?::(\d+))?$/.exec(trimmed)
+  if (!m) throw new Error(i18n.t('vpn.invalidHost'))
+  const port = m[2] ? Number(m[2]) : 7384
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(i18n.t('vpn.invalidHost'))
+  }
+  return `${m[1]}:${port}`
+}
+
+function adaptVpn(v?: WireVpnStatus, fallbackPeers: string[] = []): VpnStatusInfo {
+  const merged = Array.from(new Set([...(v?.peers ?? []), ...fallbackPeers]))
+  return {
+    enabled: Boolean(v?.enabled || v?.ip || merged.length > 0),
+    interfaceName: v?.interfaceName,
+    ip: v?.ip,
+    peers: merged,
+  }
+}
 
 export interface EngineState {
   mode: 'live' | 'mock'
   conn: EngineConnState
 
-  /** 本机身份：mock 模式用常量；live 模式从 host 握手快照 me 字段 + 浏览器 UA 派生。 */
   me: MeIdentity
   devices: MeshDevice[]
   transfers: TransferRow[]
   history: HistoryDay[]
   clipboardInbox: ClipboardItem[]
-  /** 速度柱状图实时序列（每秒采样，live 模式才填）。 */
+  vpnStatus: VpnStatusInfo
   uploadBars: number[]
   downBars: number[]
   pendingOffer?: PendingOffer
@@ -64,9 +112,7 @@ export interface EngineState {
   setPendingOffer: (o?: PendingOffer) => void
   setPendingPairing: (p?: PendingPairing) => void
 
-  // actions —— mock 模式下只改本地 state，live 模式下走 gateway
   sendText: (peerId: string, text: string) => Promise<void>
-  /** 显式推送剪贴板内容到对端。kind 省略时按内容自动判定 link/code/text。 */
   pushClipboard: (peerId: string, content: string, kind?: ClipboardItem['kind']) => Promise<void>
   sendFiles: (peerId: string, files: File[], opts?: { noteText?: string }) => Promise<void>
   acceptOffer: () => Promise<void>
@@ -77,26 +123,38 @@ export interface EngineState {
   forgetSession: () => void
   cancelTransfer: (transferId: string) => Promise<void>
   retryTransfer: (transferId: string) => Promise<void>
-  /** 已接收文件的下载 URL；mock 模式返回 undefined（无真实文件）。 */
+  deleteHistoryItem: (itemId: string) => Promise<void>
+  clearHistory: (scope?: 'all' | 'sent' | 'received') => Promise<void>
+  addVpnPeer: (hostPort: string) => Promise<string>
+  removeVpnPeer: (hostPort: string) => Promise<void>
   downloadURL: (historyId: string) => string | undefined
-  /** 每秒采样一次：把进行中传输的瞬时速率按方向汇总成一个时间桶，推入环形序列。 */
   sampleThroughput: () => void
 }
 
 function isMock(): boolean {
   if (typeof window === 'undefined') return true
   const q = new URLSearchParams(window.location.search).get('mock')
-  if (q === '1' || q === 'true') return true
-  return false
+  return q === '1' || q === 'true'
 }
 
 function buildHistoryDays(items: HistoryEntry[]): HistoryDay[] {
   if (!items.length) return []
-  // live 模式当前不按日期分桶，统一归到「今天」组；可见标签由 HistoryPage 走 i18n 渲染。
   return [{ dayKey: 'today', count: items.length, items }]
 }
 
-/** 收到对端内容时弹一条浏览器通知（需用户已授权 + 设置里开启通知）。无权限 / 不支持时静默。 */
+function prependHistoryEntries(prev: HistoryDay[], added: HistoryEntry[]): HistoryDay[] {
+  if (!added.length) return prev
+  const addedIds = new Set(added.map((a) => a.id))
+  if (!prev.length) return [{ dayKey: 'today', count: added.length, items: added }]
+  const [first, ...rest] = prev
+  if (first.dayKey === 'today') {
+    const filtered = first.items.filter((x) => !addedIds.has(x.id))
+    const nextItems = [...added, ...filtered]
+    return [{ ...first, count: nextItems.length, items: nextItems }, ...rest]
+  }
+  return [{ dayKey: 'today', count: added.length, items: added }, ...prev]
+}
+
 function notifyIncoming(title: string, body: string) {
   if (typeof window === 'undefined' || !('Notification' in window)) return
   if (!notificationsEnabled()) return
@@ -104,7 +162,6 @@ function notifyIncoming(title: string, body: string) {
   try { new Notification(title, { body: body.slice(0, 120) }) } catch { /* ignore */ }
 }
 
-/** 按内容粗判剪贴板 kind（与 Apple / Android 端同口径）。 */
 export function clipKind(content: string): ClipboardItem['kind'] {
   const t = content.trim()
   if ((t.startsWith('http://') || t.startsWith('https://')) && !/\s/.test(t)) return 'link'
@@ -116,12 +173,12 @@ export const useEngine = create<EngineState>((set, get) => ({
   mode: isMock() ? 'mock' : 'live',
   conn: 'idle',
 
-  // mock 用写死常量；live 先放一个浏览器 UA 派生的占位，握手快照到达后由 onState 覆盖。
   me: isMock() ? MESHDROP_ME : adaptMe(undefined),
   devices: isMock() ? MESHDROP_DEVICES : [],
   transfers: isMock() ? MESHDROP_TRANSFERS : [],
   history: isMock() ? MESHDROP_HISTORY_BY_DAY : [],
   clipboardInbox: isMock() ? MESHDROP_CLIPBOARD : [],
+  vpnStatus: isMock() ? MESHDROP_VPN_STATUS : adaptVpn(undefined, loadStoredVpnPeers()),
   uploadBars: [],
   downBars: [],
   pendingOffer: undefined,
@@ -137,15 +194,34 @@ export const useEngine = create<EngineState>((set, get) => ({
       await getClient().sendText(peerId, text)
       return
     }
-    // mock：在本地 transfers 加一条
-    const t: TransferRow = {
-      id: `t-${Date.now()}`,
-      name: text.length > 32 ? text.slice(0, 32) + '…' : text,
-      size: `${new Blob([text]).size} B`, ext: 'txt',
-      from: '我', to: get().devices.find((d) => d.id === peerId)?.who ?? peerId,
-      progress: 100, state: 'done',
+    const peer = get().devices.find((d) => d.id === peerId)
+    const peerName = peer?.who ?? peerId
+    const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const entry: HistoryEntry = {
+      id,
+      dir: 'outgoing',
+      peer: peerName,
+      peerId,
+      time: formatClock(),
+      kind: 'text',
+      content: text,
+      status: 'done',
     }
-    set({ transfers: [t, ...get().transfers] })
+    const row: TransferRow = {
+      id,
+      name: text.length > 32 ? `${text.slice(0, 32)}…` : text,
+      size: formatBytes(new Blob([text]).size),
+      ext: 'txt',
+      from: '我',
+      to: peerName,
+      peerId,
+      progress: 100,
+      state: 'done',
+    }
+    set({
+      history: prependHistoryEntries(get().history, [entry]),
+      transfers: [row, ...get().transfers],
+    })
   },
 
   pushClipboard: async (peerId, content, kind) => {
@@ -154,31 +230,70 @@ export const useEngine = create<EngineState>((set, get) => ({
       await getClient().sendClipboard(peerId, content, k)
       return
     }
-    // mock：在本地 clipboardInbox 顶部加一条（以"我"署名）
     const item: ClipboardItem = {
       id: `cb-${Date.now()}`,
       who: '我',
       kind: k,
       body: content,
-      ago: 'just now',
+      ago: '刚刚',
     }
     set({ clipboardInbox: [item, ...get().clipboardInbox].slice(0, 50) })
   },
 
   sendFiles: async (peerId, files, opts) => {
+    if (!files.length) return
     if (get().mode === 'live') {
       const c = getClient()
-      for (const f of files) await c.sendFile(peerId, f, opts)
+      for (const f of files) {
+        registerSentFile(f)
+        const ack = await c.sendFile(peerId, f, opts)
+        const maybeId = typeof ack?.result?.id === 'string' ? ack.result.id
+          : typeof ack?.result?.historyId === 'string' ? ack.result.historyId
+          : undefined
+        if (maybeId) registerSentFile(f, maybeId)
+      }
       return
     }
-    const peerName = get().devices.find((d) => d.id === peerId)?.who ?? peerId
-    const rows: TransferRow[] = files.map((f) => ({
-      id: `t-${Date.now()}-${f.name}`,
-      name: f.name, size: `${(f.size / 1024 / 1024).toFixed(1)} MB`,
-      ext: f.name.split('.').pop()?.toLowerCase() ?? '',
-      from: '我', to: peerName, progress: 0, state: 'sending', speed: '0 MB/s',
-    }))
-    set({ transfers: [...rows, ...get().transfers] })
+    const peer = get().devices.find((d) => d.id === peerId)
+    const peerName = peer?.who ?? peerId
+    const now = Date.now()
+    const entries: HistoryEntry[] = []
+    const rows: TransferRow[] = []
+    files.forEach((f, idx) => {
+      const id = `f-${now}-${idx}`
+      const ext = f.name.includes('.') ? (f.name.split('.').pop()?.toLowerCase() ?? '') : ''
+      registerSentFile(f, id)
+      entries.push({
+        id,
+        dir: 'outgoing',
+        peer: peerName,
+        peerId,
+        time: formatClock(),
+        kind: 'file',
+        name: f.name,
+        size: formatBytes(f.size),
+        sizeBytes: f.size,
+        ext,
+        mime: f.type || undefined,
+        status: 'done',
+      })
+      rows.push({
+        id,
+        name: f.name,
+        size: formatBytes(f.size),
+        ext,
+        from: '我',
+        to: peerName,
+        peerId,
+        progress: 100,
+        state: 'done',
+        totalBytes: f.size,
+      })
+    })
+    set({
+      history: prependHistoryEntries(get().history, entries),
+      transfers: [...rows, ...get().transfers],
+    })
   },
 
   acceptOffer: async () => {
@@ -234,11 +349,16 @@ export const useEngine = create<EngineState>((set, get) => ({
       await getClient().cancelTransfer(transferId)
       return
     }
-    // mock：把对应 transfer state 标 failed（视觉提示已取消）
     set({
       transfers: get().transfers.map((t) =>
-        t.id === transferId ? { ...t, state: 'failed' } : t,
+        t.id === transferId ? { ...t, state: 'failed', statusDetail: i18n.t('transfer.canceled') } : t,
       ),
+      history: get().history.map((day) => ({
+        ...day,
+        items: day.items.map((item) =>
+          item.id === transferId ? { ...item, status: 'failed' as const, error: i18n.t('transfer.canceled') } : item,
+        ),
+      })),
     })
   },
 
@@ -247,17 +367,132 @@ export const useEngine = create<EngineState>((set, get) => ({
       await getClient().retryTransfer(transferId)
       return
     }
-    // mock：把对应行从 failed 重置回 sending 0%（视觉模拟重发）
     set({
       transfers: get().transfers.map((t) =>
-        t.id === transferId ? { ...t, state: 'sending', progress: 0 } : t,
+        t.id === transferId ? { ...t, state: 'sending', progress: 15, statusDetail: undefined } : t,
       ),
+      history: get().history.map((day) => ({
+        ...day,
+        items: day.items.map((item) =>
+          item.id === transferId ? { ...item, status: 'transferring' as const, progress: 15, error: undefined } : item,
+        ),
+      })),
     })
+  },
+
+  deleteHistoryItem: async (itemId) => {
+    if (get().mode === 'live') {
+      await getClient().deleteHistoryItem(itemId)
+    }
+    const nextDays = get().history
+      .map((day) => {
+        const items = day.items.filter((x) => x.id !== itemId)
+        return { ...day, count: items.length, items }
+      })
+      .filter((day) => day.items.length > 0)
+    set({
+      history: nextDays,
+      transfers: get().transfers.filter((t) => t.id !== itemId),
+    })
+  },
+
+  clearHistory: async (scope = 'all') => {
+    if (get().mode === 'live') {
+      await getClient().clearHistory(scope)
+    }
+    const keep = (item: HistoryEntry) => {
+      if (scope === 'sent') return item.dir !== 'outgoing'
+      if (scope === 'received') return item.dir !== 'incoming'
+      return false
+    }
+    const nextDays = get().history
+      .map((day) => {
+        const items = day.items.filter(keep)
+        return { ...day, count: items.length, items }
+      })
+      .filter((day) => day.items.length > 0)
+    set({ history: nextDays })
+  },
+
+  addVpnPeer: async (hostPort) => {
+    const normalized = normalizeHostPort(hostPort)
+    const state = get()
+    if (state.mode === 'live') {
+      await getClient().addVpnPeer(normalized)
+    }
+    const nextPeers = Array.from(new Set([normalized, ...state.vpnStatus.peers]))
+    saveStoredVpnPeers(nextPeers)
+
+    if (state.mode === 'mock') {
+      const id = `vpn-${normalized.replace(/[^a-zA-Z0-9]/g, '-')}`
+      const hostOnly = normalized.split(':')[0]
+      const exists = state.devices.some((d) => d.id === id || d.endpoint === normalized)
+      const nextDevices = exists
+        ? state.devices
+        : [
+            ...state.devices,
+            {
+              id,
+              name: `${hostOnly} · VPN`,
+              who: hostOnly,
+              kind: 'linux' as const,
+              dist: 0.68,
+              angle: (state.devices.length * 67 + 25) % 360,
+              color: '#C4B5FD',
+              initials: 'VP',
+              os: normalized,
+              rtt: 34,
+              online: true,
+              paired: true,
+              isVpn: true,
+              endpoint: normalized,
+            },
+          ]
+      set({
+        vpnStatus: { ...state.vpnStatus, enabled: true, peers: nextPeers },
+        devices: nextDevices,
+        selectedPeerId: id,
+      })
+      return normalized
+    }
+
+    set({
+      vpnStatus: { ...state.vpnStatus, enabled: true, peers: nextPeers },
+    })
+    return normalized
+  },
+
+  removeVpnPeer: async (hostPort) => {
+    const clean = hostPort.trim()
+    const state = get()
+    if (state.mode === 'live') {
+      await getClient().removeVpnPeer(clean).catch(() => { /* ignore if host lacks cmd */ })
+    }
+    const nextPeers = state.vpnStatus.peers.filter((p) => p !== clean)
+    saveStoredVpnPeers(nextPeers)
+
+    if (state.mode === 'mock') {
+      const nextDevices = state.devices.filter((d) => d.endpoint !== clean)
+      set({
+        vpnStatus: { ...state.vpnStatus, peers: nextPeers },
+        devices: nextDevices,
+        selectedPeerId:
+          state.devices.find((d) => d.id === state.selectedPeerId && d.endpoint !== clean)?.id ??
+          nextDevices[0]?.id,
+      })
+      return
+    }
+
+    set({ vpnStatus: { ...state.vpnStatus, peers: nextPeers } })
   },
 
   downloadURL: (historyId) => {
     if (get().mode !== 'live') return undefined
-    return getClient().downloadURL(historyId)
+    try {
+      return getClient().downloadURL(historyId)
+    } catch {
+      return undefined
+    }
   },
 
   sampleThroughput: () => {
@@ -275,11 +510,6 @@ export const useEngine = create<EngineState>((set, get) => ({
   },
 }))
 
-/**
- * 装载时打开 WS 连接，订阅事件流。组件树根部调用一次即可。
- * 注意：StrictMode 双调用会建两次连接 —— gateway 端会用第一条；
- * 我们用单例 client 自带的去重保护。
- */
 export function useEngineConnection() {
   useEffect(() => {
     if (useEngine.getState().mode !== 'live') return
@@ -287,13 +517,24 @@ export function useEngineConnection() {
     const unsub = c.subscribe({
       onConn: (conn) => useEngine.setState({ conn }),
       onState: (snap) => {
-        // gateway 实现间字段不一致（缺 transfers/pendingOffers/pendingPairings）→ 一律兜底，防崩。
         const off = snap.pendingOffers?.[0]
         const pp = snap.pendingPairings?.[0]
+        const mappedDevices = (snap.devices ?? []).map(adaptDevice)
+        const mappedHistory = (snap.history ?? []).map((h) => {
+          const item = adaptHistory(h)
+          if (item.dir === 'outgoing') linkHistoryToCachedFile(item.id, item.name, item.sizeBytes)
+          return item
+        })
+        const prevSelected = useEngine.getState().selectedPeerId
+        const nextSelected = prevSelected && mappedDevices.some((d) => d.id === prevSelected)
+          ? prevSelected
+          : (mappedDevices.find((d) => d.online)?.id ?? mappedDevices[0]?.id)
         useEngine.setState({
           me: adaptMe(snap.me),
-          devices: (snap.devices ?? []).map(adaptDevice),
-          history: buildHistoryDays((snap.history ?? []).map(adaptHistory)),
+          devices: mappedDevices,
+          selectedPeerId: nextSelected,
+          history: buildHistoryDays(mappedHistory),
+          vpnStatus: adaptVpn(snap.vpn, loadStoredVpnPeers()),
           transfers: [
             ...(snap.transfers ?? []).map((t) => adaptTransfer(t)),
             ...(snap.history ?? []).filter((h) => !snap.transfers?.some((t) => t.id === h.id)).map(adaptHistoryTransfer),
@@ -302,42 +543,76 @@ export function useEngineConnection() {
           pendingPairing: pp ? adaptPairing(pp) : undefined,
         })
       },
-      onDevicesSnapshot: (list) => useEngine.setState({ devices: list.map(adaptDevice) }),
+      onVpnStatus: (vpn) => {
+        useEngine.setState({ vpnStatus: adaptVpn(vpn, loadStoredVpnPeers()) })
+      },
+      onDevicesSnapshot: (list) => {
+        const mapped = list.map(adaptDevice)
+        const prevSelected = useEngine.getState().selectedPeerId
+        const nextSelected = prevSelected && mapped.some((d) => d.id === prevSelected)
+          ? prevSelected
+          : (mapped.find((d) => d.online)?.id ?? mapped[0]?.id)
+        useEngine.setState({ devices: mapped, selectedPeerId: nextSelected })
+      },
       onDeviceAdded: (d) => {
-        const next = useEngine.getState().devices.filter((x) => x.id !== d.id)
-        next.push(adaptDevice(d))
-        useEngine.setState({ devices: next })
+        const state = useEngine.getState()
+        const adapted = adaptDevice(d)
+        const next = [...state.devices.filter((x) => x.id !== d.id), adapted]
+        useEngine.setState({
+          devices: next,
+          selectedPeerId: state.selectedPeerId ?? (adapted.online ? adapted.id : undefined),
+        })
       },
       onDeviceUpdated: (d) => {
         const next = useEngine.getState().devices.map((x) => x.id === d.id ? adaptDevice(d) : x)
         useEngine.setState({ devices: next })
       },
       onDeviceRemoved: (id) => {
-        useEngine.setState({ devices: useEngine.getState().devices.filter((x) => x.id !== id) })
+        const state = useEngine.getState()
+        const next = state.devices.filter((x) => x.id !== id)
+        useEngine.setState({
+          devices: next,
+          selectedPeerId: state.selectedPeerId === id ? (next.find((d) => d.online)?.id ?? next[0]?.id) : state.selectedPeerId,
+        })
       },
       onPairingPending: (p) => useEngine.setState({ pendingPairing: adaptPairing(p) }),
       onPairingResolved: () => useEngine.setState({ pendingPairing: undefined }),
       onOfferPending: (o) => {
         useEngine.setState({ pendingOffer: adaptOffer(o) })
-        // 设置里开启「自动接收」时，直接接受并清掉待审弹窗。
-        if (autoAcceptEnabled()) { useEngine.getState().acceptOffer() }
+        if (autoAcceptEnabled()) { void useEngine.getState().acceptOffer() }
       },
       onOfferResolved: () => useEngine.setState({ pendingOffer: undefined }),
       onTransferProgress: (t) => {
-        const next = useEngine.getState().transfers.map((r) =>
+        const state = useEngine.getState()
+        const next = state.transfers.map((r) =>
           r.id === t.id ? adaptTransfer(t, r.to === '我' ? 'receiving' : 'sending') : r
         )
         if (!next.some((r) => r.id === t.id)) next.unshift(adaptTransfer(t))
-        useEngine.setState({ transfers: next })
+        const pct = t.totalBytes > 0 ? Math.round((t.bytesSent / t.totalBytes) * 100) : 0
+        const nextHistory = state.history.map((day) => ({
+          ...day,
+          items: day.items.map((item) =>
+            item.id === t.id ? { ...item, progress: pct, status: 'transferring' as const } : item
+          ),
+        }))
+        useEngine.setState({ transfers: next, history: nextHistory })
       },
       onTransferDone: (id, ok, error) => {
-        const next = useEngine.getState().transfers.map((r) =>
+        const state = useEngine.getState()
+        const next = state.transfers.map((r) =>
           r.id === id ? { ...r, state: ok ? ('done' as const) : ('failed' as const), progress: ok ? 100 : r.progress, statusDetail: error } : r
         )
-        useEngine.setState({ transfers: next })
+        const nextHistory = state.history.map((day) => ({
+          ...day,
+          items: day.items.map((item) =>
+            item.id === id ? { ...item, status: ok ? ('done' as const) : ('failed' as const), progress: ok ? 100 : item.progress, error } : item
+          ),
+        }))
+        useEngine.setState({ transfers: next, history: nextHistory })
       },
       onHistoryAdded: (h) => {
         const item = adaptHistory(h)
+        if (item.dir === 'outgoing') linkHistoryToCachedFile(item.id, item.name, item.sizeBytes)
         const day = useEngine.getState().history[0]
         const items = [item, ...(day?.items ?? []).filter((x) => x.id !== h.id)]
         useEngine.setState({
@@ -351,7 +626,12 @@ export function useEngineConnection() {
       },
       onHistoryUpdated: (h) => {
         const state = useEngine.getState()
-        const items = state.history.flatMap((day) => day.items).map((item) => item.id === h.id ? adaptHistory(h) : item)
+        const adapted = adaptHistory(h)
+        if (adapted.dir === 'outgoing') linkHistoryToCachedFile(adapted.id, adapted.name, adapted.sizeBytes)
+        const existing = state.history.flatMap((day) => day.items)
+        const items = existing.some((item) => item.id === h.id)
+          ? existing.map((item) => item.id === h.id ? adapted : item)
+          : [adapted, ...existing]
         const row = adaptHistoryTransfer(h)
         const transfers = state.transfers.some((r) => r.id === h.id)
           ? state.transfers.map((r) => r.id === h.id ? row : r) : [row, ...state.transfers]
@@ -364,15 +644,11 @@ export function useEngineConnection() {
       },
     })
     c.connect()
-    // 通知授权不在此自动请求：现代浏览器对非用户手势触发的权限请求体验差、易被拒。
-    // 改为用户在设置页打开「收到时弹通知」开关时再请求（见 SettingsPage）。
-    // 每秒采样吞吐，喂给传输页速度柱状图。
     const tpTimer = window.setInterval(() => useEngine.getState().sampleThroughput(), 1000)
     return () => { unsub(); window.clearInterval(tpTimer) }
   }, [])
 }
 
-/** dev 调试用：在 console 注入待审项，验证 UI 流程 */
 export function devSeedPending() {
   useEngine.setState({
     pendingOffer: MESHDROP_PENDING_OFFER,

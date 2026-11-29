@@ -1,6 +1,165 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "settings.about.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzerklärung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Politique de confidentialité"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシーポリシー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 처리방침"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私政策"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隱私權政策"
+          }
+        }
+      }
+    },
+    "settings.about.support": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soporte"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistance"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サポート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지원"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技术支持"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技術支援"
+          }
+        }
+      }
+    },
+    "settings.about.website": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Website"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitio web"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site officiel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式サイト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공식 웹사이트"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方网站"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方網站"
+          }
+        }
+      }
+    },
     "·": {
       "localizations": {
         "en": {
@@ -1300,13 +1459,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有可对话的设备"
+            "value": "暂无可连接设备"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有可對話的設備"
+            "value": "暫無可連接設備"
           }
         }
       }
@@ -1406,13 +1565,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发一句话开始对话"
+            "value": "可直接发送文本、剪贴板或拖入文件"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "發一句話開始對話"
+            "value": "可直接發送文本、剪貼簿或拖入文件"
           }
         }
       }
@@ -10908,49 +11067,49 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat"
+            "value": "Sitzungen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat"
+            "value": "Sessions"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat"
+            "value": "Sesiones"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discussion"
+            "value": "Sessions"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "チャット"
+            "value": "セッション"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "대화"
+            "value": "세션"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对话"
+            "value": "会话"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "對話"
+            "value": "會話"
           }
         }
       }

@@ -5,15 +5,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     xmlns:mock="using:MeshDrop.Mock"
-    Width="360">
+    Width="356">
 
-    <Border CornerRadius="14"
-            Background="{ThemeResource MdCardBrush}"
-            BorderBrush="{ThemeResource MdLineBrush}"
+    <Border CornerRadius="20"
+            Background="{ThemeResource MdCardStrongBrush}"
+            BorderBrush="{ThemeResource MdCardRimBrush}"
             BorderThickness="1"
-            Padding="14,12,14,12">
+            Padding="16,14,16,14">
         <StackPanel Spacing="12">
-            <!-- Header -->
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -24,26 +23,27 @@
                     <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
                         <TextBlock Text="meshdrop"
                                    FontFamily="{StaticResource MdDisplayFontFamily}"
-                                   FontWeight="SemiBold" FontSize="14"
+                                   FontWeight="SemiBold" FontSize="15"
                                    CharacterSpacing="-25"/>
                         <Ellipse Width="4" Height="4"
                                  Fill="{ThemeResource MdLimeBrush}"
-                                 VerticalAlignment="Bottom" Margin="1,0,0,3"/>
+                                 VerticalAlignment="Bottom" Margin="2,0,0,3"/>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Ellipse Width="6" Height="6" Fill="{ThemeResource MdLimeDeepBrush}"/>
-                    <TextBlock x:Name="OnlineCount" Text="0 ONLINE"
+                    <Ellipse Width="7" Height="7" Fill="{ThemeResource MdLimeDeepBrush}"/>
+                    <TextBlock x:Name="OnlineCount" Text="0"
                                Style="{StaticResource MdMonoTagStyle}"
                                Foreground="{ThemeResource MdLimeDeepBrush}"/>
                 </StackPanel>
             </Grid>
 
-            <!-- Live transfer mini bar (隐藏除非有进行中传输，ShareEngine 暂未提供 inflight 状态) -->
             <Border x:Name="LiveTransferBar"
                     Visibility="Collapsed"
-                    CornerRadius="10"
-                    Background="{ThemeResource MdPaper2Brush}"
+                    CornerRadius="14"
+                    Background="{ThemeResource MdCardBrush}"
+                    BorderBrush="{ThemeResource MdCardRimBrush}"
+                    BorderThickness="1"
                     Padding="12,10,12,10">
                 <StackPanel Spacing="6">
                     <Grid ColumnSpacing="8">
@@ -65,41 +65,42 @@
                                    Foreground="{ThemeResource MdFlameBrush}"/>
                     </Grid>
                     <ProgressBar x:Name="LiveTransferBarValue" Value="0" Maximum="100" Height="4"
+                                 CornerRadius="999"
                                  Background="{ThemeResource MdInk12Brush}"
                                  Foreground="{ThemeResource MdFlameBrush}"/>
                 </StackPanel>
             </Border>
 
-            <ctrl:AsciiDivider x:Name="NearbyDivider" Label="── NEARBY ──"/>
-
             <ItemsControl ItemsSource="{x:Bind Devices}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <StackPanel Spacing="4"/>
+                        <StackPanel Spacing="6"/>
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="mock:MockDevice">
-                        <Grid ColumnSpacing="8">
+                        <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <ctrl:AvatarControl Grid.Column="0" Size="26"
+                            <ctrl:AvatarControl Grid.Column="0" Size="28"
                                                 Initials="{x:Bind Initials}"
                                                 ColorHex="{x:Bind ColorHex}"/>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
                                 <TextBlock Text="{x:Bind Who}"
                                            FontFamily="{StaticResource MdBodyFontFamily}"
-                                           FontWeight="SemiBold" FontSize="12"/>
-                                <TextBlock FontFamily="{StaticResource MdMonoFontFamily}" FontSize="9" Opacity="0.55">
-                                    <Run Text="{x:Bind Os}"/><Run Text=" · "/><Run Text="{x:Bind Rtt}"/><Run Text=" ms"/>
-                                </TextBlock>
+                                           FontWeight="SemiBold" FontSize="12"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{x:Bind Os}"
+                                           FontFamily="{StaticResource MdMonoFontFamily}"
+                                           FontSize="9" Opacity="0.55"
+                                           TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <Button Grid.Column="2"
                                     Style="{StaticResource MdOutlineButtonStyle}"
-                                    Padding="10,4,10,4"
+                                    Padding="12,4,12,4"
                                     Tag="{x:Bind Id}"
                                     Click="SendClipboard_Click"
                                     Loaded="SendButton_Loaded">
@@ -110,9 +111,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <ctrl:AsciiDivider x:Name="ActionsDivider"/>
-
-            <Grid ColumnSpacing="8">
+            <Grid ColumnSpacing="8" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -120,7 +119,7 @@
                 <Button Grid.Column="0" Style="{StaticResource MdAccentButtonStyle}" HorizontalAlignment="Stretch" Click="OpenMain_Click">
                     <TextBlock x:Uid="tray/openApp"/>
                 </Button>
-                <Button Grid.Column="1" Style="{StaticResource MdOutlineButtonStyle}" Click="OpenSettings_Click">
+                <Button Grid.Column="1" Style="{StaticResource MdOutlineButtonStyle}" Padding="12,8,12,8" Click="OpenSettings_Click">
                     <FontIcon Glyph="&#xE713;" FontSize="14"/>
                 </Button>
             </Grid>

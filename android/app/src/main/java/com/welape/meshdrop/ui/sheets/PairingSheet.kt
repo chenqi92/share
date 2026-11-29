@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -30,16 +33,15 @@ import com.welape.meshdrop.R
 import com.welape.meshdrop.data.PairingDecision
 import com.welape.meshdrop.data.PendingPairing
 import com.welape.meshdrop.mock.MockPendingPairingItem
-import com.welape.meshdrop.ui.components.AsciiDivider
 import com.welape.meshdrop.ui.components.ChipTone
+import com.welape.meshdrop.ui.components.MeshAvatar
 import com.welape.meshdrop.ui.components.MeshChip
-import com.welape.meshdrop.ui.components.MonoLabel
+import com.welape.meshdrop.ui.theme.AvatarPeach
 import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.Lime
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
+import com.welape.meshdrop.ui.theme.waterDroplet
 import kotlin.math.max
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +57,7 @@ fun PairingSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,
-        containerColor = mesh.card,
+        containerColor = if (mesh.isDark) Color(0xFF0E1829) else Color(0xFFF6FAFF),
         contentColor = mesh.textPrimary,
     ) {
         PairingSheetContent(
@@ -77,114 +79,136 @@ fun PairingSheetContent(
     val mesh = MeshTheme.colors
     val model = pairing?.toPairingSheetModel()
         ?: if (useMockFallback) MockPendingPairingItem.toPairingSheetModel() else null
-    androidx.compose.foundation.layout.Column(
+
+    Column(
         modifier = Modifier
-            .background(mesh.card)
             .fillMaxWidth()
-            .padding(PaddingValues(horizontal = 22.dp, vertical = 24.dp)),
+            .padding(PaddingValues(horizontal = 22.dp, vertical = 20.dp)),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (model == null) {
-            EmptyPending(stringResource(R.string.pairing_empty), onClose)
+            Text(
+                stringResource(R.string.pairing_empty),
+                style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 14.sp, color = mesh.textPrimary),
+            )
+            DropletActionBtn(
+                label = stringResource(R.string.pairing_close),
+                primary = false,
+                onClick = onClose,
+            )
             return@Column
         }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.pairing_title),
+                style = TextStyle(
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 22.sp,
+                    color = mesh.textPrimary,
+                    letterSpacing = (-0.4).sp,
+                ),
+            )
+            Spacer(Modifier.weight(1f))
+            MeshChip(text = model.receivedAt, tone = ChipTone.LIME, mono = true)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .waterDroplet(corner = 18.dp)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MeshAvatar(
+                initials = model.peer.take(2).uppercase(),
+                color = AvatarPeach,
+                sizeDp = 44,
+                ringColor = mesh.accent,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.pairing_title),
-                    style = TextStyle(
-                        fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                        fontSize = 22.sp, color = mesh.textPrimary, letterSpacing = (-0.4).sp,
-                    ),
+                    text = model.peer,
+                    style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700, fontSize = 16.sp, color = mesh.textPrimary),
                 )
-                Spacer(Modifier.weight(1f))
-                MeshChip(text = "LAN", tone = ChipTone.OUTLINE, mono = true)
+                Text(
+                    text = model.deviceName,
+                    style = TextStyle(fontFamily = GeistMono, fontSize = 11.sp, color = mesh.textSecondary),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = model.fingerprintGroups.take(4).joinToString(" · "),
+                    style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 11.sp, color = mesh.textTertiary, letterSpacing = 0.8.sp),
+                )
             }
-            Text(
-                stringResource(R.string.pairing_requested_at, model.receivedAt),
-                style = TextStyle(
-                    fontFamily = Geist, fontWeight = FontWeight.W400,
-                    fontSize = 13.sp, color = mesh.textSecondary,
-                ),
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            DropletActionBtn(
+                label = stringResource(R.string.pairing_deny),
+                primary = false,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    onDecision(PairingDecision.REJECT)
+                    onClose()
+                },
             )
-
-            Spacer(Modifier.height(14.dp))
-
-            MonoLabel(stringResource(R.string.pairing_requested_by))
-            Text(
-                text = "${model.peer} · ${model.deviceName}",
-                style = TextStyle(
-                    fontFamily = Geist, fontWeight = FontWeight.W600,
-                    fontSize = 16.sp, color = mesh.textPrimary,
-                ),
+            DropletActionBtn(
+                label = stringResource(R.string.pairing_trust),
+                primary = true,
+                modifier = Modifier.weight(1.6f),
+                onClick = {
+                    onDecision(PairingDecision.TRUST)
+                    onClose()
+                },
             )
-
-            AsciiDivider(label = stringResource(R.string.pairing_section_fingerprint))
-
-            // 指纹分组（4-4 8 组，两行）
-            Column {
-                val groups = model.fingerprintGroups
-                groups.chunked(4).forEach { row ->
-                    Text(
-                        text = row.joinToString("  ·  "),
-                        style = TextStyle(
-                            fontFamily = GeistMono, fontWeight = FontWeight.W700,
-                            fontSize = 14.sp, color = mesh.textPrimary, letterSpacing = 1.4.sp,
-                        ),
-                        modifier = Modifier.padding(vertical = 2.dp),
-                    )
-                }
-            }
-
-            AsciiDivider(label = stringResource(R.string.pairing_section_choices))
-
-            // 三个按钮
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                BigActionButton(
-                    label = stringResource(R.string.pairing_deny), subtitle = stringResource(R.string.pairing_deny_sub),
-                    bg = mesh.surface, fg = mesh.textPrimary,
-                    border = mesh.outline, modifier = Modifier.weight(1f),
-                    onClick = {
-                        onDecision(PairingDecision.REJECT)
-                        onClose()
-                    },
-                )
-                BigActionButton(
-                    label = stringResource(R.string.pairing_allow_once), subtitle = stringResource(R.string.pairing_allow_once_sub),
-                    bg = mesh.card, fg = mesh.textPrimary,
-                    border = mesh.textPrimary, modifier = Modifier.weight(1f),
-                    onClick = {
-                        onDecision(PairingDecision.ALLOW_ONCE)
-                        onClose()
-                    },
-                )
-                BigActionButton(
-                    label = stringResource(R.string.pairing_trust), subtitle = stringResource(R.string.pairing_trust_sub),
-                    bg = Lime, fg = Ink, border = Color.Transparent,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onDecision(PairingDecision.TRUST)
-                        onClose()
-                    },
-                )
-            }
-            Spacer(Modifier.height(24.dp))
+        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun EmptyPending(message: String, onClose: () -> Unit) {
+internal fun DropletActionBtn(
+    label: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
     val mesh = MeshTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .height(48.dp)
+            .clip(shape)
+            .let { base ->
+                if (primary) {
+                    base
+                        .background(Brush.linearGradient(listOf(mesh.accent, mesh.limeDeep)))
+                        .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                } else {
+                    base
+                        .background(mesh.card)
+                        .border(1.dp, mesh.outline, shape)
+                }
+            }
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
         Text(
-            message,
+            text = label,
             style = TextStyle(
-                fontFamily = Geist, fontWeight = FontWeight.W600,
-                fontSize = 14.sp, color = mesh.textPrimary,
+                fontFamily = Geist,
+                fontWeight = FontWeight.W700,
+                fontSize = 14.sp,
+                color = when {
+                    primary -> mesh.onAccent
+                    danger -> mesh.danger
+                    else -> mesh.textPrimary
+                },
             ),
-        )
-        BigActionButton(
-            label = stringResource(R.string.pairing_close), subtitle = stringResource(R.string.pairing_close_sub),
-            bg = mesh.surface, fg = mesh.textPrimary, border = mesh.outline,
-            onClick = onClose,
         )
     }
 }
@@ -217,41 +241,8 @@ private fun com.welape.meshdrop.mock.MockPendingPairing.toPairingSheetModel(): P
 private fun relativeAge(ts: Long): String {
     val seconds = max(0L, (System.currentTimeMillis() - ts) / 1000)
     return when {
-        seconds < 60 -> "${seconds}s ago"
-        seconds < 3600 -> "${seconds / 60}m ago"
-        else -> "${seconds / 3600}h ago"
-    }
-}
-
-@Composable
-private fun BigActionButton(
-    label: String, subtitle: String,
-    bg: Color, fg: Color, border: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, border, RoundedCornerShape(14.dp))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(PaddingValues(horizontal = 14.dp, vertical = 14.dp)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            label,
-            style = TextStyle(
-                fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                fontSize = 15.sp, color = fg,
-            ),
-        )
-        Text(
-            subtitle,
-            style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W700,
-                fontSize = 9.sp, color = fg.copy(alpha = 0.65f), letterSpacing = 1.4.sp,
-            ),
-        )
+        seconds < 60 -> "${seconds}s"
+        seconds < 3600 -> "${seconds / 60}m"
+        else -> "${seconds / 3600}h"
     }
 }

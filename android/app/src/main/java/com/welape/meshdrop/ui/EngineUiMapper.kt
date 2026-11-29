@@ -57,6 +57,7 @@ fun Device.toUiDevice(index: Int = 0, fallbackName: String = "Unnamed"): MockDev
         rttMs = 0,
         online = true,
         ip = host ?: "—",
+        isVpn = isVpn,
     )
 }
 
@@ -98,7 +99,7 @@ fun HistoryItem.toUiHistoryItem(): MockHistoryItem {
                 is TransferStatus.Transferring -> if (s.bytesTotal > 0) ((s.bytesDone * 100) / s.bytesTotal).toInt() else null
                 else -> null
             }
-            HistoryKindMock.File(k.name, sizeLabel, ext, progress)
+            HistoryKindMock.File(k.name, sizeLabel, ext, progress, k.uri?.toString())
         }
     }
     return MockHistoryItem(
@@ -182,6 +183,8 @@ fun List<HistoryItem>.toChatMessages(peerId: String): List<MockMessage> =
                         fileExt = kind.name.substringAfterLast('.', "bin").lowercase(),
                         state = state,
                         progress = progress,
+                        fileUri = kind.uri?.toString(),
+                        rawBytes = kind.size,
                     )
                 }
             }

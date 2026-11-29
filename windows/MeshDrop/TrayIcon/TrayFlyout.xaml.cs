@@ -23,14 +23,10 @@ public sealed partial class TrayFlyout : Microsoft.UI.Xaml.Controls.UserControl
         Devices = new ProjectedCollection<MeshDrop.Models.Device, MockDevice>(
             ShareEngine.Shared.Devices, d => d.ToMock());
         InitializeComponent();
-        // 静态分隔条标签（无计数）走本地化串；NEARBY/ONLINE 带计数的在 UpdateOnlineCount 里设。
-        ActionsDivider.Label = I18n.T("tray.actionsDivider");
         Devices.CollectionChanged += OnDevicesChanged;
         UpdateOnlineCount();
     }
 
-    // 每个设备行的「发送」按钮在 DataTemplate 内重复生成、无法 x:Name；
-    // 其 ToolTip 是附加属性也不走 x:Uid，统一在 Loaded 时设置本地化串。
     private void SendButton_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Button b)
@@ -44,16 +40,9 @@ public sealed partial class TrayFlyout : Microsoft.UI.Xaml.Controls.UserControl
 
     private void UpdateOnlineCount()
     {
-        var n = Devices.Count;
-        OnlineCount.Text = I18n.T("tray.onlineCountFormat", n);
-        NearbyDivider.Label = I18n.T("tray.nearbyDividerFormat", n);
+        OnlineCount.Text = I18n.T("tray.onlineCountFormat", Devices.Count);
     }
 
-    /// <summary>
-    /// 便捷发送：从剪贴板抓文本 / URI，立即发给该 peer。
-    /// 这是 Windows 端"便捷发送"的实装入口 —— 因为 unpackaged WinUI 3 没法注册
-    /// Share Target，剪贴板快发是最稳的替代。
-    /// </summary>
     private async void SendClipboard_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button btn || btn.Tag is not string deviceId) return;
@@ -90,7 +79,7 @@ public sealed partial class TrayFlyout : Microsoft.UI.Xaml.Controls.UserControl
                 return uri?.ToString();
             }
         }
-        catch { /* clipboard access can race; ignore */ }
+        catch { }
         return null;
     }
 }

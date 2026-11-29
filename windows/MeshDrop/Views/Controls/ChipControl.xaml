@@ -7,10 +7,10 @@
     <Border x:Name="Pill"
             Height="{StaticResource MdChipHeight}"
             MinWidth="{StaticResource MdChipHeight}"
-            CornerRadius="{StaticResource MdRadiusChip}"
-            Padding="8,0,8,0"
+            CornerRadius="999"
+            Padding="10,0,10,0"
             VerticalAlignment="Center"
-            BorderThickness="0">
+            BorderThickness="1">
         <TextBlock x:Name="Label"
                    Text="{x:Bind Text, Mode=OneWay}"
                    HorizontalAlignment="Center"

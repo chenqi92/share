@@ -142,6 +142,31 @@ public final class GatewayCommands {
             engine.removeHistoryItem(uuid)
             return Self.makeReply(id: cmdID, ok: true)
 
+        case "add_vpn_peer":
+            let raw = (payload["peer"] as? String) ?? (payload["host"] as? String) ?? ""
+            guard engine.addVPNPeer(raw) else {
+                return Self.makeReply(id: cmdID, ok: false, error: "invalid_vpn_peer")
+            }
+            return Self.makeReply(id: cmdID, ok: true, result: [
+                "vpnPeers": engine.vpnPeers,
+                "vpnAddresses": engine.vpnAddresses,
+            ])
+
+        case "remove_vpn_peer":
+            let raw = (payload["peer"] as? String) ?? (payload["host"] as? String) ?? ""
+            engine.removeVPNPeer(raw)
+            return Self.makeReply(id: cmdID, ok: true, result: [
+                "vpnPeers": engine.vpnPeers,
+                "vpnAddresses": engine.vpnAddresses,
+            ])
+
+        case "probe_vpn_peers":
+            engine.probeVPNPeersNow()
+            return Self.makeReply(id: cmdID, ok: true, result: [
+                "vpnPeers": engine.vpnPeers,
+                "vpnAddresses": engine.vpnAddresses,
+            ])
+
         default:
             return Self.makeReply(id: cmdID, ok: false, error: "unsupported_command")
         }
@@ -149,16 +174,16 @@ public final class GatewayCommands {
 
     // MARK: - 下载查找
 
-    /// 在 history 中找匹配的 incoming 文件，返回 (filename, fileURL)。
-    /// 用于 `GET /api/v1/download/<historyId>`。
+    /// 在 history 中找匹配的已完成文件，返回 (filename, fileURL)。
+    /// 用于 `GET /api/v1/download/<historyId>`（支持 Web 端直接内联预览或下载会话文件）。
     public func fileForHistory(id: UUID) -> (name: String, url: URL)? {
         guard let item = engine.history.first(where: { $0.id == id }),
-              item.direction == .incoming,
+              case .completed = item.status,
               case .file(let name, _, let url) = item.kind,
-              let url else {
+              let readable = LocalFileContent.readableURL(url) else {
             return nil
         }
-        return (name, url)
+        return (name, readable)
     }
 
     // MARK: - 事件订阅
@@ -354,11 +379,14 @@ public final class GatewayCommands {
                 "fingerprint": engine.identity.fingerprint,
                 "ip": ip,
                 "hostIp": ip,
+                "vpnIps": engine.vpnAddresses,
             ] as [String: Any],
             "devices": engine.devices.map(deviceWire),
             "history": engine.history.map(Self.historyWire),
             "pendingPairings": engine.pendingPairings.map(pairingWire),
             "pendingOffers": engine.pendingFileOffers.map(offerWire),
+            "vpnAddresses": engine.vpnAddresses,
+            "vpnPeers": engine.vpnPeers,
         ]
     }
 
@@ -372,7 +400,8 @@ public final class GatewayCommands {
             "id": d.id,
             "displayName": d.name,
             "kind": Self.kindString(for: d.os),
-            "ip": "",
+            "ip": d.directHost ?? "",
+            "isVpn": d.isVPNPeer,
             "rttMs": 0,
             "fingerprint": d.fingerprint,
             "online": true,
@@ -387,6 +416,7 @@ public final class GatewayCommands {
         var obj: [String: Any] = [
             "id": h.id.uuidString,
             "direction": h.direction == .outgoing ? "sent" : "received",
+            "peerId": h.peer.id,
             "peerName": h.peer.name,
             "ok": {
                 if case .completed = h.status { return true } else { return false }

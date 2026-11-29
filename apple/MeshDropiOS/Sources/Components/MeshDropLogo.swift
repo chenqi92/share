@@ -28,7 +28,7 @@ public struct MeshDropMark: View {
     }
 }
 
-/// 字标 `meshdrop.` 小写 + lime 实心圆点。
+/// 字标 `meshdrop` 小写。
 public struct MeshDropWordmark: View {
     public var size: CGFloat = 18
     @Environment(\.colorScheme) private var scheme
@@ -37,16 +37,10 @@ public struct MeshDropWordmark: View {
 
     public var body: some View {
         let ink: Color = scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
-
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text("meshdrop")
-                .font(MeshDropFont.display(size, weight: .semibold))
-                .tracking(-size * 0.025)        // letterSpacing -2.5%
-                .foregroundStyle(ink)
-            Text(".")
-                .font(MeshDropFont.display(size, weight: .semibold))
-                .foregroundStyle(MeshDropColor.lime)
-        }
+        Text("meshdrop")
+            .font(MeshDropFont.display(size, weight: .semibold))
+            .tracking(-size * 0.025)
+            .foregroundStyle(ink)
     }
 }
 

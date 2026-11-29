@@ -31,34 +31,29 @@ public struct TransferRow: View {
                     Text(item.name)
                         .font(MeshDropFont.body(14, weight: .semibold))
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     Spacer(minLength: 4)
                     Text(item.size)
                         .font(MeshDropFont.mono(11))
                         .foregroundStyle(muted)
+                        .fixedSize()
                 }
 
                 HStack(spacing: 6) {
                     directionIcon
                     Text(directionText)
                         .font(MeshDropFont.mono(11, weight: .semibold))
-                        .tracking(1.0)
+                        .tracking(0.6)
                         .foregroundStyle(stateColor)
-                    if let speed = item.speed {
-                        Text("· \(speed)")
-                            .font(MeshDropFont.mono(11))
-                            .foregroundStyle(muted)
-                    }
-                    if let eta = item.eta, item.state == .transferring {
-                        Text("· ETA \(eta)")
-                            .font(MeshDropFont.mono(11))
-                            .foregroundStyle(muted)
-                    }
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                     Spacer(minLength: 4)
                     if item.state == .transferring {
                         Text("\(item.progress)%")
                             .font(MeshDropFont.mono(11, weight: .semibold))
                             .foregroundStyle(stateColor)
                             .monospacedDigit()
+                            .fixedSize()
                         if let onCancel {
                             Button(action: onCancel) {
                                 Image(systemName: "xmark.circle.fill")
@@ -86,10 +81,10 @@ public struct TransferRow: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .fixedSize()
                         .accessibilityLabel(MD("transfer.retry.a11y"))
                     }
                     if item.state == .done, let onOpen {
-                        Spacer(minLength: 4)
                         Button(action: onOpen) {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.up.forward.app")
@@ -106,8 +101,27 @@ public struct TransferRow: View {
                             )
                         }
                         .buttonStyle(.plain)
+                        .fixedSize()
                         .accessibilityLabel(MD("transfer.open.a11y"))
                     }
+                }
+
+                if item.state == .transferring, (item.speed != nil || item.eta != nil) {
+                    HStack(spacing: 6) {
+                        if let speed = item.speed {
+                            Text(speed)
+                                .font(MeshDropFont.mono(10.5))
+                                .foregroundStyle(muted)
+                        }
+                        if let eta = item.eta {
+                            Text("· ETA \(eta)")
+                                .font(MeshDropFont.mono(10.5))
+                                .foregroundStyle(muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .lineLimit(1)
+                    .monospacedDigit()
                 }
 
                 if item.state == .transferring || item.state == .done {

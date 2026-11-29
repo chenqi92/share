@@ -14,6 +14,7 @@ license = "MIT"
 
 [workspace.dependencies]
 mdns-sd = "0.21"
+if-addrs = "0.15"
 ed25519-dalek = { version = "3", features = ["rand_core"] }
 rand = "0.10"
 sha2 = "0.11"

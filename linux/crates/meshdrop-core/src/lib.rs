@@ -8,6 +8,7 @@ pub mod identity;
 pub mod paths;
 pub mod txt;
 pub mod discovery;
+pub mod vpn_discovery;
 pub mod protocol;
 pub mod history;
 pub mod trust;

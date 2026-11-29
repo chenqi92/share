@@ -6,11 +6,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:MeshDrop.Views.Controls">
 
-    <Grid x:Name="Root" Margin="0,4,0,4">
+    <Grid x:Name="Root" Margin="0,5,0,5">
         <Border x:Name="Bubble"
-                MaxWidth="520"
-                Padding="12,8,12,8"
-                CornerRadius="16,16,16,6">
+                MaxWidth="560"
+                Padding="14,10,14,10"
+                BorderThickness="1"
+                CornerRadius="20,20,20,6">
             <Border.ContextFlyout>
                 <MenuFlyout Opening="OnMenuOpening">
                     <MenuFlyoutItem x:Name="CopyTextItem" x:Uid="msg/copy" Click="OnCopyText"/>
@@ -21,60 +22,173 @@
                     <MenuFlyoutItem x:Uid="msg/delete" Click="OnDelete"/>
                 </MenuFlyout>
             </Border.ContextFlyout>
-            <StackPanel x:Name="Body" Spacing="6">
-                <!-- 文本气泡 -->
+
+            <StackPanel x:Name="Body" Spacing="8">
+                <!-- 普通短文本 -->
                 <RichTextBlock x:Name="TextRun"
                                Visibility="Collapsed"
                                TextWrapping="Wrap"
                                FontFamily="{StaticResource MdBodyFontFamily}"
                                FontSize="14"
                                local:Linkify.Text="{x:Bind Text, Mode=OneWay}"/>
-                <!-- 文件气泡 -->
-                <Grid x:Name="FileRow" Visibility="Collapsed" ColumnSpacing="10"
+
+                <!-- 结构化 Markdown / 公式 / Mermaid / 超长折叠容器 -->
+                <ContentControl x:Name="RichMarkdownHost"
+                                Visibility="Collapsed"
+                                HorizontalContentAlignment="Stretch"/>
+
+                <!-- 内联图片预览 -->
+                <Border x:Name="ImagePreviewBorder"
+                        Visibility="Collapsed"
+                        CornerRadius="14"
+                        Background="{ThemeResource MdInk06Brush}"
+                        HorizontalAlignment="Left"
+                        Tapped="OnFileTapped">
+                    <Image x:Name="ImagePreview"
+                           Stretch="Uniform"
+                           MaxWidth="460"
+                           MaxHeight="240"/>
+                </Border>
+
+                <!-- 内联视频 / 音频播放器 -->
+                <Border x:Name="MediaPreviewBorder"
+                        Visibility="Collapsed"
+                        CornerRadius="14"
+                        Background="{ThemeResource MdInk06Brush}"
+                        BorderBrush="{ThemeResource MdCardRimBrush}"
+                        BorderThickness="1"
+                        HorizontalAlignment="Stretch">
+                    <MediaPlayerElement x:Name="MediaPreview"
+                                        AreTransportControlsEnabled="True"
+                                        AutoPlay="False"
+                                        Stretch="Uniform"
+                                        MaxWidth="460"
+                                        MaxHeight="240"/>
+                </Border>
+
+                <!-- 内联 Markdown / 代码 / 文本文件摘要 -->
+                <Border x:Name="SnippetBorder"
+                        Visibility="Collapsed"
+                        CornerRadius="12"
+                        BorderThickness="1"
+                        Padding="10,8,10,8"
+                        Tapped="OnFileTapped">
+                    <TextBlock x:Name="SnippetText"
+                               FontFamily="{StaticResource MdMonoFontFamily}"
+                               FontSize="11"
+                               TextWrapping="Wrap"
+                               MaxLines="8"
+                               TextTrimming="CharacterEllipsis"/>
+                </Border>
+
+                <!-- 富媒体/文件信息头 -->
+                <Grid x:Name="FileRow"
+                      Visibility="Collapsed"
+                      ColumnSpacing="10"
                       Tapped="OnFileTapped">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Width="34" Height="42" CornerRadius="4"
-                            Background="{ThemeResource MdCardBrush}"
-                            BorderBrush="{ThemeResource MdLineBrush}"
+                    <Border x:Name="FileBadge"
+                            Grid.Column="0"
+                            Width="40"
+                            Height="44"
+                            CornerRadius="12"
                             BorderThickness="1">
-                        <TextBlock x:Name="FileExtText"
-                                   Text="{x:Bind FileExt, Mode=OneWay}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"
-                                   FontFamily="{StaticResource MdMonoFontFamily}"
-                                   FontSize="9"
-                                   FontWeight="SemiBold"
-                                   Foreground="{ThemeResource MdInk60Brush}"/>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="1">
+                            <FontIcon x:Name="FileKindIcon" Glyph="&#xE8A5;" FontSize="14"/>
+                            <TextBlock x:Name="FileExtText"
+                                       Text="{x:Bind FileExt, Mode=OneWay}"
+                                       HorizontalAlignment="Center"
+                                       FontFamily="{StaticResource MdMonoFontFamily}"
+                                       FontSize="8"
+                                       FontWeight="SemiBold"/>
+                        </StackPanel>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock x:Name="FileNameText" Text="{x:Bind FileName, Mode=OneWay}"
+                        <TextBlock x:Name="FileNameText"
+                                   Text="{x:Bind FileName, Mode=OneWay}"
                                    FontFamily="{StaticResource MdBodyFontFamily}"
-                                   FontSize="13" FontWeight="SemiBold"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="FileSizeText" Text="{x:Bind FileSize, Mode=OneWay}"
+                        <TextBlock x:Name="FileSizeText"
+                                   Text="{x:Bind FileSize, Mode=OneWay}"
                                    FontFamily="{StaticResource MdMonoFontFamily}"
-                                   FontSize="10"
-                                   Opacity="0.6"/>
+                                   FontSize="11"
+                                   Opacity="0.72"/>
                     </StackPanel>
                 </Grid>
-                <!-- 时间戳行 -->
-                <TextBlock x:Name="TransferStatusText" Text="{x:Bind StatusText, Mode=OneWay}"
-                           FontSize="11" TextWrapping="Wrap" Opacity="0.8"/>
-                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+
+                <!-- 一键文件操作栏 -->
+                <StackPanel x:Name="FileActionRow"
+                            Visibility="Collapsed"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                    <Button x:Name="QuickOpenBtn"
+                            Click="OnFileLaunch"
+                            CornerRadius="999"
+                            Padding="10,4,10,4"
+                            BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon Glyph="&#xE8E5;" FontSize="11"/>
+                            <TextBlock x:Uid="file/open" FontSize="11"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="QuickRevealBtn"
+                            Click="OnFileReveal"
+                            CornerRadius="999"
+                            Padding="10,4,10,4"
+                            BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon Glyph="&#xEC50;" FontSize="11"/>
+                            <TextBlock x:Uid="file/reveal" FontSize="11"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="QuickCopyFileBtn"
+                            Click="OnCopyFileClick"
+                            CornerRadius="999"
+                            Padding="10,4,10,4"
+                            BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon Glyph="&#xE8C8;" FontSize="11"/>
+                            <TextBlock x:Uid="common/copy" FontSize="11"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- 传输状态 -->
+                <TextBlock x:Name="TransferStatusText"
+                           Visibility="Collapsed"
+                           Text="{x:Bind StatusText, Mode=OneWay}"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Opacity="0.82"/>
+
+                <!-- 时间戳与一键复制 -->
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="QuickCopyTextBtn"
+                            Visibility="Collapsed"
+                            Click="OnCopyText"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            CornerRadius="999"
+                            Padding="5,2,5,2">
+                        <FontIcon x:Name="QuickCopyTextIcon" Glyph="&#xE8C8;" FontSize="11" Opacity="0.72"/>
+                    </Button>
                     <TextBlock x:Name="TimeText"
                                Text="{x:Bind Time, Mode=OneWay}"
                                FontFamily="{StaticResource MdMonoFontFamily}"
                                FontSize="10"
-                               Opacity="0.55"/>
+                               VerticalAlignment="Center"
+                               Opacity="0.65"/>
                     <TextBlock x:Name="DeliveredText"
                                Visibility="Collapsed"
                                x:Uid="msg/delivered"
                                FontFamily="{StaticResource MdMonoFontFamily}"
                                FontSize="10"
-                               Foreground="{ThemeResource MdLimeDeepBrush}"/>
+                               VerticalAlignment="Center"/>
                 </StackPanel>
             </StackPanel>
         </Border>

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// 5 种 tone 的胶囊标签（高度固定 20，radius 999，padding 0/8）。
 public struct Chip: View {
     public enum Tone { case mute, lime, ink, outline, flame, sky }
 
@@ -25,14 +24,14 @@ public struct Chip: View {
         HStack(spacing: 4) {
             if let icon {
                 Image(systemName: icon)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 8.5, weight: .bold))
             }
             Text(uppercased ? text.uppercased() : text)
                 .font(mono ? MeshDropFont.chipMono : MeshDropFont.chipText)
-                .tracking(uppercased ? 1.5 : 0)
+                .tracking(uppercased ? 0.6 : 0)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 20)
+        .padding(.horizontal, 9)
+        .frame(height: 22)
         .foregroundStyle(textColor)
         .background(backgroundShape)
         .overlay(borderShape)
@@ -40,12 +39,12 @@ public struct Chip: View {
 
     private var textColor: Color {
         switch tone {
-        case .mute:    return scheme == .dark ? Color.white.opacity(0.65) : MeshDropColor.ink60
-        case .lime:    return MeshDropColor.ink
-        case .ink:     return scheme == .dark ? MeshDropColor.ink : MeshDropColor.paper
-        case .outline: return scheme == .dark ? Color.white.opacity(0.65) : MeshDropColor.ink60
-        case .flame:   return .white
-        case .sky:     return .white
+        case .mute, .outline:
+            return scheme == .dark ? Color.white.opacity(0.72) : MeshDropColor.ink60
+        case .lime:
+            return scheme == .dark ? MeshDropColor.lime : MeshDropColor.limeDeep
+        case .ink, .flame, .sky:
+            return .white
         }
     }
 
@@ -55,13 +54,13 @@ public struct Chip: View {
         case .mute:
             Capsule().fill(scheme == .dark ? Color.white.opacity(0.08) : MeshDropColor.ink06)
         case .lime:
-            Capsule().fill(MeshDropColor.lime)
+            Capsule().fill(MeshDropColor.lime.opacity(scheme == .dark ? 0.18 : 0.14))
         case .ink:
-            Capsule().fill(scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink)
+            Capsule().fill(MeshDropColor.limeDeep)
         case .outline:
-            Capsule().fill(Color.clear)
+            Capsule().fill(.ultraThinMaterial)
         case .flame:
-            Capsule().fill(MeshDropColor.flame)
+            Capsule().fill(MeshDropColor.flameDeep)
         case .sky:
             Capsule().fill(MeshDropColor.sky)
         }
@@ -69,8 +68,13 @@ public struct Chip: View {
 
     @ViewBuilder
     private var borderShape: some View {
-        if tone == .outline {
+        switch tone {
+        case .outline:
             Capsule().strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 1)
+        case .lime:
+            Capsule().strokeBorder(MeshDropColor.lime.opacity(0.32), lineWidth: 0.8)
+        default:
+            EmptyView()
         }
     }
 }

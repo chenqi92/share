@@ -2,6 +2,9 @@ import Foundation
 import MeshDropKit
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(iOS)
+import UIKit
+#endif
 
 extension MockDevice {
     var conversationID: String { Device.conversationID(id: id, fingerprint: fingerprint) }
@@ -28,7 +31,9 @@ extension Device {
             initials: Self.initials(name),
             os: Self.osLabel(os),
             rtt: 12 + bucket % 40,
-            isOnline: isOnline
+            isOnline: isOnline,
+            isVPN: isVPNPeer,
+            hostIP: directHost ?? ""
         )
     }
 
@@ -321,6 +326,7 @@ extension TrustRecord {
 // MARK: - Identity / self 设备
 
 extension Identity {
+    @MainActor
     public func displaySelf(name: String, ip: String) -> MockMe {
         MockMe(
             name: name,
@@ -331,9 +337,14 @@ extension Identity {
         )
     }
 
+    @MainActor
     private static var osLabel: String {
         #if os(iOS)
-        return "iOS 26"
+        let ver = ProcessInfo.processInfo.operatingSystemVersion
+        let name = UIDevice.current.userInterfaceIdiom == .pad ? "iPadOS" : "iOS"
+        return ver.minorVersion > 0
+            ? "\(name) \(ver.majorVersion).\(ver.minorVersion)"
+            : "\(name) \(ver.majorVersion)"
         #else
         return "macOS"
         #endif

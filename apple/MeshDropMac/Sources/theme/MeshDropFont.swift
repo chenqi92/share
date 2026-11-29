@@ -53,25 +53,15 @@ enum MeshDropFont {
     // MARK: 原子
 
     static func display(size: CGFloat, weight: Font.Weight = .bold) -> Font {
-        if registeredFamily(named: "Space Grotesk") {
-            return .custom("Space Grotesk", size: size).weight(weight)
-        }
-        // SF Pro Display rounded 几何感最接近 Space Grotesk
-        return .system(size: size, weight: weight, design: .rounded)
+        .system(size: size, weight: weight, design: .rounded)
     }
 
     static func body(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        if registeredFamily(named: "Geist") {
-            return .custom("Geist", size: size).weight(weight)
-        }
-        return .system(size: size, weight: weight, design: .default)
+        .system(size: size, weight: weight, design: .default)
     }
 
     static func mono(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        if registeredFamily(named: "Geist Mono") {
-            return .custom("Geist Mono", size: size).weight(weight)
-        }
-        return .system(size: size, weight: weight, design: .monospaced)
+        .system(size: size, weight: weight, design: .monospaced)
     }
 
     // MARK: 注册

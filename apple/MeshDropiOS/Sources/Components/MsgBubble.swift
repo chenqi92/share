@@ -1,124 +1,151 @@
 import SwiftUI
 import MeshDropKit
 
-/// 聊天气泡（COMMON §7.6）。
-/// - 圆角 16，非尖角方向圆角 6
-/// - incoming: white (dark `rgba(255,255,255,.07)`) + ink
-/// - outgoing: ink + paper (dark: lime + ink)
-/// - 时间戳行 mono 10，"· 已送达" 加 limeDeep
+/// iOS / iPadOS 冰川水滴聊天气泡：直接内联渲染视频、音频、PDF、Markdown、代码与图片。
 public struct MsgBubble: View {
     public enum Kind { case text, file, image }
 
     let message: MockMessage
+    var progress: Double? = nil
+    var onCancel: (() -> Void)? = nil
+    var onRetry: (() -> Void)? = nil
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var hSize
 
-    public init(_ message: MockMessage) { self.message = message }
+    public init(
+        _ message: MockMessage,
+        progress: Double? = nil,
+        onCancel: (() -> Void)? = nil,
+        onRetry: (() -> Void)? = nil
+    ) {
+        self.message = message
+        self.progress = progress
+        self.onCancel = onCancel
+        self.onRetry = onRetry
+    }
 
     public var body: some View {
+        let shape = BubbleShape(side: message.dir)
+        let opposingGap: CGFloat = hSize == .regular ? 110 : 36
         HStack(alignment: .bottom, spacing: 0) {
-            if message.dir == .outgoing { Spacer(minLength: 56) }
-            VStack(alignment: message.dir == .outgoing ? .trailing : .leading, spacing: 4) {
+            if message.dir == .outgoing { Spacer(minLength: opposingGap) }
+            VStack(alignment: message.dir == .outgoing ? .trailing : .leading, spacing: 5) {
                 bubbleContent
                     .background(bubbleFill)
                     .foregroundStyle(textColor)
-                    .clipShape(BubbleShape(side: message.dir))
-                    .messageActions(text: message.kind == .text ? (message.text ?? "") : nil,
-                                    fileURL: message.fileURL, completed: message.delivered,
-                                    historyID: UUID(uuidString: message.id))
+                    .clipShape(shape)
+                    .overlay(
+                        shape.stroke(
+                            LinearGradient(
+                                colors: message.dir == .outgoing
+                                    ? [Color.white.opacity(0.42), Color.white.opacity(0.08)]
+                                    : (scheme == .dark
+                                        ? [Color.white.opacity(0.24), Color.white.opacity(0.05)]
+                                        : [Color.white.opacity(0.92), MeshDropColor.lime.opacity(0.18)]),
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.9
+                        )
+                    )
+                    .shadow(
+                        color: message.dir == .outgoing
+                            ? MeshDropColor.limeDeep.opacity(0.22)
+                            : Color.black.opacity(scheme == .dark ? 0.25 : 0.06),
+                        radius: 10,
+                        x: 0,
+                        y: 4
+                    )
+                    .messageActions(
+                        text: message.kind == .text ? (message.text ?? "") : nil,
+                        fileURL: message.fileURL,
+                        completed: message.delivered,
+                        historyID: UUID(uuidString: message.id),
+                        retry: onRetry
+                    )
 
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    if message.kind == .text, let txt = message.text {
+                        CopyTextButton(txt)
+                            .labelStyle(.iconOnly)
+                            .font(.system(size: 10))
+                            .foregroundStyle(timeColor)
+                    }
                     Text(message.time)
                         .font(MeshDropFont.mono(10))
                         .foregroundStyle(timeColor)
                     if message.dir == .outgoing && message.delivered {
-                        Text("· \(MD("chat.message.delivered"))")
-                            .font(MeshDropFont.mono(10))
-                            .foregroundStyle(MeshDropColor.limeDeep)
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 10))
+                            .foregroundStyle(MeshDropColor.online)
                     }
                 }
             }
-            if message.dir == .incoming { Spacer(minLength: 56) }
+            if message.dir == .incoming { Spacer(minLength: opposingGap) }
         }
-    }
-
-    private var availableFileURL: URL? {
-        guard message.delivered else { return nil }
-        return LocalFileContent.readableURL(message.fileURL)
     }
 
     @ViewBuilder private var bubbleContent: some View {
         switch message.kind {
         case .text:
-            MarkdownContentView(message.text ?? "")
+            let txt = message.text ?? ""
+            let isStructured = ParsedRichDocument(txt).isStructuredCardPreferred
+            CollapsibleRichMessageView(txt, isOutgoing: message.dir == .outgoing)
                 .font(MeshDropFont.body(14.5))
                 .lineSpacing(2)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 12)
+                .padding(.vertical, isStructured ? 6 : 10)
+                .padding(.horizontal, isStructured ? 6 : 14)
                 .fixedSize(horizontal: false, vertical: true)
-        case .file:
-            if LocalFileContent.isVideo(name: message.fileName ?? "") {
-                mediaContent(isVideo: true)
-            } else {
-                HStack(spacing: 10) {
-                    FileTile(ext: message.fileExt ?? "?", size: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(message.fileName ?? "")
-                            .font(MeshDropFont.body(13, weight: .semibold))
-                            .lineLimit(1)
-                        Text(message.fileSize ?? "")
-                            .font(MeshDropFont.mono(11))
-                            .opacity(0.65)
-                    }
-                }
-                .padding(10)
-            }
-        case .image:
-            mediaContent(isVideo: false)
+        case .file, .image:
+            RichFileBubbleView(
+                fileName: message.fileName ?? "",
+                sizeLabel: message.fileSize ?? "",
+                url: message.fileURL,
+                previewBase64: message.previewBase64,
+                completed: message.delivered,
+                progress: progress,
+                isOutgoing: message.dir == .outgoing,
+                onCancel: onCancel,
+                onRetry: onRetry
+            )
+            .padding(7)
         }
     }
 
-    private func mediaContent(isVideo: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ImagePreview(url: availableFileURL, base64: message.previewBase64, cornerRadius: 12, isVideo: isVideo)
-                .frame(width: 220, height: 160)
-            if let name = message.fileName {
-                HStack(spacing: 6) {
-                    Text(name)
-                        .font(MeshDropFont.body(12, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let size = message.fileSize {
-                        Text("· \(size)")
-                            .font(MeshDropFont.mono(10.5))
-                            .opacity(0.65)
-                    }
-                }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 4)
-            }
-        }
-        .padding(4)
-        .frame(width: 228)
-    }
-
-    private var bubbleFill: Color {
+    @ViewBuilder
+    private var bubbleFill: some View {
         if message.dir == .outgoing {
-            return scheme == .dark ? MeshDropColor.lime : MeshDropColor.ink
+            LinearGradient(
+                colors: scheme == .dark
+                    ? [MeshDropColor.limeDeep.opacity(0.88), MeshDropColor.lime.opacity(0.72)]
+                    : [MeshDropColor.limeDeep, MeshDropColor.lime],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         } else {
-            return scheme == .dark ? Color.white.opacity(0.07) : Color.white
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    colors: scheme == .dark
+                        ? [Color(red: 0.086, green: 0.145, blue: 0.243).opacity(0.72), Color(red: 0.055, green: 0.094, blue: 0.161).opacity(0.56)]
+                        : [Color.white.opacity(0.88), Color(red: 0.94, green: 0.97, blue: 1.0).opacity(0.72)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
         }
     }
 
     private var textColor: Color {
         if message.dir == .outgoing {
-            return scheme == .dark ? MeshDropColor.ink : MeshDropColor.paper
+            return .white
         } else {
             return scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
         }
     }
 
     private var timeColor: Color {
-        scheme == .dark ? Color.white.opacity(0.4) : MeshDropColor.ink45
+        scheme == .dark ? Color.white.opacity(0.46) : MeshDropColor.ink45
     }
 }
 
@@ -126,18 +153,13 @@ private struct BubbleShape: Shape {
     let side: MockDir
 
     func path(in rect: CGRect) -> Path {
-        let big: CGFloat = 16
+        let big: CGFloat = 20
         let small: CGFloat = 6
         let tl: CGFloat = side == .incoming ? small : big
         let tr: CGFloat = side == .outgoing ? small : big
         let bl: CGFloat = big
         let br: CGFloat = big
 
-        let path = UIBezierPath(roundedRect: rect,
-                                byRoundingCorners: [.topLeft, .topRight, .bottomLeft, .bottomRight],
-                                cornerRadii: CGSize(width: big, height: big))
-        // 简化：用 UIBezierPath 不能直接每个角不同，需要手算路径。
-        _ = path
         var p = Path()
         p.move(to: CGPoint(x: rect.minX + tl, y: rect.minY))
         p.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY))

@@ -14,17 +14,19 @@ data class DeviceUi(
     val angleDeg: Float,
     val dist: Float,
     val kindLabel: String,
+    val ip: String = "",
+    val isVpn: Boolean = false,
 )
 
 private val deviceColors = listOf(
-    Color(0xFFFFB4A1),
-    Color(0xFFB7E5C8),
-    Color(0xFFC7B8FF),
-    Color(0xFFFFD970),
-    Color(0xFF9AD0FF),
-    Color(0xFFE6A0FF),
-    Color(0xFFFF9C7A),
-    Color(0xFF7AD8C5),
+    Color(0xFFBAE6FD),
+    Color(0xFFA7F3D0),
+    Color(0xFFC7D2FE),
+    Color(0xFF99F6E4),
+    Color(0xFFDDD6FE),
+    Color(0xFF7DD3FC),
+    Color(0xFF6EE7B7),
+    Color(0xFFA5B4FC),
 )
 
 private fun Device.initials(): String {
@@ -65,8 +67,19 @@ fun List<Device>.toUi(): List<DeviceUi> {
             angleDeg = angle,
             dist = dist,
             kindLabel = d.kindLabel(),
+            ip = d.ip,
+            isVpn = isLikelyVpnAddress(d.ip),
         )
     }
+}
+
+internal fun isLikelyVpnAddress(ip: String): Boolean {
+    val parts = ip.trim().split('.')
+    if (parts.size != 4) return false
+    val b0 = parts[0].toIntOrNull() ?: return false
+    val b1 = parts[1].toIntOrNull() ?: return false
+    if (b0 == 198 && (b1 == 18 || b1 == 19)) return false
+    return (b0 == 100 && b1 in 64..127) || b0 == 10
 }
 
 private fun String.stableSeed(): Long {

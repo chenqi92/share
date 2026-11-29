@@ -1,5 +1,6 @@
 package com.welape.meshdrop.ui.tabs
 
+import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,29 +19,41 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.stringResource
-import com.welape.meshdrop.R
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.welape.meshdrop.R
 import com.welape.meshdrop.mock.MockDevice
 import com.welape.meshdrop.mock.MockDevices
 import com.welape.meshdrop.mock.MockMeData
@@ -48,18 +61,18 @@ import com.welape.meshdrop.ui.components.AsciiDivider
 import com.welape.meshdrop.ui.components.ChipTone
 import com.welape.meshdrop.ui.components.DeviceRow
 import com.welape.meshdrop.ui.components.MeshChip
-import com.welape.meshdrop.ui.components.MeshDropWordmark
+import com.welape.meshdrop.ui.components.MeshDropLockup
 import com.welape.meshdrop.ui.components.MeshIconBtn
-import com.welape.meshdrop.ui.components.MonoLabel
 import com.welape.meshdrop.ui.components.Radar
 import com.welape.meshdrop.ui.components.RadarVariant
 import com.welape.meshdrop.ui.theme.ErrorRed
-import com.welape.meshdrop.ui.theme.Flame
+import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Lime
-import com.welape.meshdrop.ui.theme.LimeDeep
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
+import com.welape.meshdrop.ui.theme.dropletCapsule
+import com.welape.meshdrop.ui.theme.waterDroplet
+import kotlinx.coroutines.launch
 
 @Composable
 fun DiscoverScreen(
@@ -71,38 +84,93 @@ fun DiscoverScreen(
     lastError: String? = null,
     onDismissError: () -> Unit = {},
     onOpenMore: () -> Unit = {},
+    vpnAddresses: List<String> = emptyList(),
+    vpnPeers: List<String> = emptyList(),
+    listenPort: Int = 9580,
+    onAddVpnPeer: (String) -> Unit = {},
+    onRemoveVpnPeer: (String) -> Unit = {},
+    onRefreshDiscovery: () -> Unit = {},
 ) {
     val mesh = MeshTheme.colors
     var searchOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
+    var showVpnDialog by remember { mutableStateOf(false) }
+
     val devices = remember(allDevices, query) {
         if (query.isBlank()) allDevices
         else allDevices.filter {
-            it.who.contains(query, true) || it.name.contains(query, true) || it.os.contains(query, true)
+            it.who.contains(query, true) ||
+                it.name.contains(query, true) ||
+                it.os.contains(query, true) ||
+                it.ip.contains(query, true)
         }
     }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(mesh.canvas)
             .verticalScroll(rememberScrollState())
             .padding(PaddingValues(horizontal = 20.dp)),
     ) {
-        Spacer(Modifier.height(12.dp))
-        // Top bar
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            MeshDropWordmark(fontSize = 22.sp)
+            MeshDropLockup(markSize = 24.dp, fontSize = 21.sp)
             Spacer(Modifier.weight(1f))
+            MeshChip(
+                text = if (isStarting) stringResource(R.string.discovery_scanning) else "${devices.size}",
+                tone = ChipTone.LIME,
+                mono = true,
+            )
+            Spacer(Modifier.width(6.dp))
+            MeshChip(
+                text = stringResource(R.string.vpn_quick_btn),
+                tone = if (vpnAddresses.isNotEmpty() || vpnPeers.isNotEmpty()) ChipTone.FLAME else ChipTone.OUTLINE,
+                mono = true,
+                modifier = Modifier.clickable { showVpnDialog = true },
+            )
+            Spacer(Modifier.width(6.dp))
             MeshIconBtn(
-                icon = Icons.Outlined.Search, contentDescription = stringResource(R.string.common_search),
-                bordered = true, sizeDp = 36.dp,
+                icon = Icons.Outlined.Search,
+                contentDescription = stringResource(R.string.common_search),
+                bordered = true,
+                sizeDp = 34.dp,
                 onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" },
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             MeshIconBtn(
-                icon = Icons.Outlined.Settings, contentDescription = stringResource(R.string.common_settings),
-                bordered = true, sizeDp = 36.dp, onClick = onOpenMore,
+                icon = Icons.Outlined.Settings,
+                contentDescription = stringResource(R.string.common_settings),
+                bordered = true,
+                sizeDp = 34.dp,
+                onClick = onOpenMore,
             )
+        }
+
+        if (vpnAddresses.isNotEmpty() || vpnPeers.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .waterDroplet(corner = 14.dp)
+                    .clickable { showVpnDialog = true }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Outlined.Lan, contentDescription = null, tint = mesh.flame, modifier = Modifier.size(16.dp))
+                Text(
+                    text = vpnAddresses.firstOrNull()?.let { "VPN · $it" }
+                        ?: stringResource(R.string.vpn_saved_peers, vpnPeers.size),
+                    style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 11.5.sp, color = mesh.textPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.Outlined.Refresh,
+                    contentDescription = stringResource(R.string.vpn_probe_now),
+                    tint = mesh.accent,
+                    modifier = Modifier.size(16.dp).clickable { onRefreshDiscovery() },
+                )
+            }
         }
 
         if (searchOpen) {
@@ -110,145 +178,254 @@ fun DiscoverScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(mesh.surface)
-                    .padding(PaddingValues(horizontal = 12.dp, vertical = 10.dp)),
+                    .dropletCapsule()
+                    .padding(PaddingValues(horizontal = 16.dp, vertical = 10.dp)),
             ) {
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(fontFamily = GeistMono, fontSize = 13.sp, color = mesh.textPrimary),
-                    cursorBrush = SolidColor(mesh.textPrimary),
+                    textStyle = TextStyle(fontFamily = Geist, fontSize = 13.5.sp, color = mesh.textPrimary),
+                    cursorBrush = SolidColor(mesh.accent),
                     modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) Text(
-                            stringResource(R.string.common_search),
-                            style = TextStyle(fontFamily = GeistMono, fontSize = 12.sp, color = mesh.textTertiary),
-                        )
+                        if (query.isEmpty()) {
+                            Text(
+                                stringResource(R.string.common_search),
+                                style = TextStyle(fontFamily = Geist, fontSize = 13.sp, color = mesh.textTertiary),
+                            )
+                        }
                         inner()
                     },
                 )
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        if (lastError != null) {
+            Spacer(Modifier.height(12.dp))
+            ErrorSnack(lastError, onDismissError)
+        }
 
-        if (isStarting) ScanningBanner()
-        if (lastError != null) ErrorSnack(lastError, onDismissError)
+        Spacer(Modifier.height(16.dp))
 
-        // 状态条
-        StatusStrip(visibility = stringResource(R.string.me_visibility_chip), peers = devices.size)
-
-        Spacer(Modifier.height(18.dp))
-
-        // Hero 标题
-        Text(
-            text = stringResource(R.string.discovery_hero_title),
-            style = TextStyle(
-                fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                fontSize = 26.sp, color = mesh.textPrimary, letterSpacing = (-0.5).sp,
-            ),
-        )
-
-        // 渐变数字（flame -> lime）
-        val gradient = Brush.horizontalGradient(listOf(Flame, LimeDeep, Lime))
+        val gradient = Brush.horizontalGradient(listOf(mesh.accent, mesh.online))
         Text(
             text = stringResource(R.string.discovery_device_count, devices.size),
             style = TextStyle(
-                fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                fontSize = 38.sp, letterSpacing = (-0.6).sp,
+                fontFamily = SpaceGrotesk,
+                fontWeight = FontWeight.W700,
+                fontSize = 32.sp,
+                letterSpacing = (-0.6).sp,
                 brush = gradient,
             ),
         )
-        Text(
-            text = if (isStarting) stringResource(R.string.discovery_scanning) else stringResource(R.string.discovery_lan_peers, devices.size),
-            style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                fontSize = 11.sp, color = mesh.textTertiary, letterSpacing = 0.4.sp,
-            ),
-        )
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
 
-        // 雷达
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 6.dp),
+                .waterDroplet(corner = 26.dp)
+                .padding(vertical = 18.dp),
             contentAlignment = Alignment.Center,
         ) {
             Radar(
                 devices = devices,
                 selectedId = selectedId,
                 variant = if (selectedId != null) RadarVariant.SWEEP else RadarVariant.PULSE,
-                sizeDp = 300.dp,
-                myIp = MockMeData.ip,
+                sizeDp = 268.dp,
+                myIp = vpnAddresses.firstOrNull() ?: MockMeData.ip,
                 onSelect = onSelect,
             )
         }
 
-        Spacer(Modifier.height(10.dp))
-
-        Text(
-            text = if (devices.isEmpty() && !isStarting) stringResource(R.string.discovery_radar_hint_empty) else stringResource(R.string.discovery_radar_hint_longpress),
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-            style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                fontSize = 10.sp, color = mesh.textTertiary, letterSpacing = 1.2.sp,
-            ),
-        )
-
-        Spacer(Modifier.height(20.dp))
-
         AsciiDivider(label = stringResource(R.string.discovery_section_nearby, devices.size))
 
         if (devices.isEmpty() && !isStarting) {
-            EmptyNearbyCard()
+            EmptyNearbyCard(onOpenVpn = { showVpnDialog = true })
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 devices.forEach { dev ->
                     DeviceRow(
                         device = dev,
-                        selected = dev.id == selectedId,
-                        onClick = { onTapDevice(dev.fingerprint) },
+                        selected = dev.id == selectedId || dev.fingerprint == selectedId,
+                        onClick = { onTapDevice(dev.fingerprint.ifBlank { dev.id }) },
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(80.dp))
+        Spacer(Modifier.height(84.dp))
+    }
+
+    if (showVpnDialog) {
+        VpnQuickConnectDialog(
+            vpnAddresses = vpnAddresses,
+            vpnPeers = vpnPeers,
+            listenPort = listenPort,
+            onAddPeer = { hostPort ->
+                onAddVpnPeer(hostPort)
+            },
+            onRemovePeer = onRemoveVpnPeer,
+            onProbeNow = onRefreshDiscovery,
+            onDismiss = { showVpnDialog = false },
+        )
     }
 }
 
 @Composable
-private fun ScanningBanner() {
+internal fun VpnQuickConnectDialog(
+    vpnAddresses: List<String>,
+    vpnPeers: List<String>,
+    listenPort: Int,
+    onAddPeer: (String) -> Unit,
+    onRemovePeer: (String) -> Unit,
+    onProbeNow: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val mesh = MeshTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(mesh.limeFill)
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 10.dp)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(LimeDeep),
-        )
-        Text(
-            text = stringResource(R.string.discovery_scanning),
-            style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W700,
-                fontSize = 11.sp, color = mesh.textPrimary, letterSpacing = 1.0.sp,
-            ),
-        )
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var input by remember { mutableStateOf("") }
+
+    fun submitInput() {
+        val trimmed = input.trim()
+        if (trimmed.isNotEmpty()) {
+            onAddPeer(trimmed)
+            input = ""
+        }
     }
-    Spacer(Modifier.height(10.dp))
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.vpn_dialog_title),
+                    style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700, fontSize = 18.sp, color = mesh.textPrimary),
+                    modifier = Modifier.weight(1f),
+                )
+                MeshChip(
+                    text = stringResource(R.string.vpn_ports_info, if (listenPort > 0) listenPort else 9580),
+                    tone = ChipTone.LIME,
+                    mono = true,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Active local VPN interface IPs
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(mesh.surface)
+                        .border(1.dp, mesh.outline, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.vpn_local_tunnel),
+                            style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 11.5.sp, color = mesh.textSecondary),
+                        )
+                        Text(
+                            text = if (vpnAddresses.isEmpty()) stringResource(R.string.vpn_no_tunnel) else vpnAddresses.joinToString(", "),
+                            style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 12.5.sp, color = mesh.textPrimary),
+                        )
+                    }
+                    if (vpnAddresses.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Outlined.ContentCopy,
+                            contentDescription = stringResource(R.string.common_copy),
+                            tint = mesh.accent,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable {
+                                    scope.launch {
+                                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("vpn_ip", vpnAddresses.first())))
+                                    }
+                                },
+                        )
+                    }
+                }
+
+                // Input field for host or host:9581
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(mesh.surface)
+                        .border(1.dp, mesh.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                ) {
+                    BasicTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        textStyle = TextStyle(fontFamily = GeistMono, fontSize = 13.sp, color = mesh.textPrimary),
+                        cursorBrush = SolidColor(mesh.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submitInput() }),
+                        modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            if (input.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.vpn_input_hint),
+                                    style = TextStyle(fontFamily = Geist, fontSize = 12.sp, color = mesh.textTertiary),
+                                )
+                            }
+                            inner()
+                        },
+                    )
+                }
+
+                if (vpnPeers.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.vpn_saved_peers, vpnPeers.size),
+                        style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 11.5.sp, color = mesh.textTertiary),
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        vpnPeers.forEach { peer ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(mesh.surface)
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = peer,
+                                    style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 12.sp, color = mesh.textPrimary),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.common_close),
+                                    tint = mesh.danger,
+                                    modifier = Modifier.size(16.dp).clickable { onRemovePeer(peer) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (input.isNotBlank()) submitInput() else onProbeNow()
+                onDismiss()
+            }) {
+                Text(stringResource(if (input.isNotBlank()) R.string.vpn_add_connect else R.string.vpn_probe_now))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
+            }
+        },
+    )
 }
 
 @Composable
@@ -257,95 +434,52 @@ private fun ErrorSnack(message: String, onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, ErrorRed.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, ErrorRed.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .background(ErrorRed.copy(alpha = 0.08f))
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 10.dp)),
+            .padding(PaddingValues(horizontal = 14.dp, vertical = 10.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.discovery_error_title),
-                style = TextStyle(
-                    fontFamily = GeistMono, fontWeight = FontWeight.W700,
-                    fontSize = 11.sp, color = ErrorRed, letterSpacing = 1.0.sp,
-                ),
+                style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W700, fontSize = 12.sp, color = ErrorRed),
             )
             Text(
                 text = message,
-                style = TextStyle(
-                    fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                    fontSize = 11.sp, color = mesh.textSecondary,
-                ),
+                style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W500, fontSize = 11.sp, color = mesh.textSecondary),
             )
         }
         MeshIconBtn(icon = Icons.Outlined.Close, contentDescription = stringResource(R.string.common_close), sizeDp = 28.dp, onClick = onDismiss)
     }
-    Spacer(Modifier.height(10.dp))
 }
 
 @Composable
-private fun EmptyNearbyCard() {
+private fun EmptyNearbyCard(onOpenVpn: () -> Unit = {}) {
     val mesh = MeshTheme.colors
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, mesh.outline, RoundedCornerShape(14.dp))
-            .background(mesh.card)
+            .waterDroplet(corner = 18.dp)
             .padding(PaddingValues(horizontal = 18.dp, vertical = 22.dp)),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringResource(R.string.discovery_empty_title),
-                style = TextStyle(
-                    fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                    fontSize = 16.sp, color = mesh.textPrimary,
-                ),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.discovery_empty_subtitle),
-                style = TextStyle(
-                    fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                    fontSize = 11.sp, color = mesh.textTertiary,
-                ),
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatusStrip(visibility: String, peers: Int) {
-    val mesh = MeshTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(mesh.surface)
-            .border(1.dp, mesh.outline, RoundedCornerShape(12.dp))
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 10.dp)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Lime),
-        )
-        MonoLabel("LIVE")
-        Spacer(Modifier.width(8.dp))
         Text(
-            text = visibility,
+            text = stringResource(R.string.discovery_empty_title),
             style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                fontSize = 11.sp, color = mesh.textSecondary,
+                fontFamily = Geist,
+                fontWeight = FontWeight.W600,
+                fontSize = 14.5.sp,
+                color = mesh.textSecondary,
             ),
+            textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.weight(1f))
-        MeshChip(text = "LAN ONLY", tone = ChipTone.OUTLINE, mono = true)
+        MeshChip(
+            text = stringResource(R.string.vpn_quick_btn),
+            tone = ChipTone.LIME,
+            mono = true,
+            modifier = Modifier.clickable { onOpenVpn() },
+        )
     }
 }

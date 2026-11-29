@@ -2,12 +2,71 @@ import SwiftUI
 import AppKit
 import MeshDropKit
 
+final class MeshDropAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard ProcessInfo.processInfo.environment["MESHDROP_SCREENSHOT"] != "1" else { return }
+        NSWindow.allowsAutomaticWindowTabbing = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            Task { @MainActor in
+                Self.ensureMainWindowVisible()
+            }
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            Task { @MainActor in
+                Self.ensureMainWindowVisible()
+            }
+        }
+        return true
+    }
+
+    @MainActor
+    static func configureSeamlessChrome(_ window: NSWindow) {
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.styleMask.insert(.fullSizeContentView)
+        window.isMovableByWindowBackground = false
+        window.backgroundColor = .clear
+    }
+
+    @MainActor
+    static func ensureMainWindowVisible() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let existing = NSApp.windows.first(where: { $0.canBecomeMain && ($0.title == "MeshDrop" || $0.frame.width >= 800) }) {
+            configureSeamlessChrome(existing)
+            existing.makeKeyAndOrderFront(nil)
+            return
+        }
+        if let mainMenu = NSApp.mainMenu {
+            for topItem in mainMenu.items {
+                if let submenu = topItem.submenu,
+                   let winItem = submenu.items.first(where: { $0.title == "MeshDrop" && $0.action != nil }) {
+                    NSApp.sendAction(winItem.action!, to: winItem.target, from: winItem)
+                    break
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            NSApp.activate(ignoringOtherApps: true)
+            if let win = NSApp.windows.first(where: { $0.canBecomeMain }) {
+                configureSeamlessChrome(win)
+                win.makeKeyAndOrderFront(nil)
+            }
+        }
+    }
+}
+
 @main
 struct MeshDropMacApp: App {
+    @NSApplicationDelegateAdaptor(MeshDropAppDelegate.self) private var appDelegate
     @StateObject private var state = AppState()
     @StateObject private var gateway = GatewayService()
 
     init() {
+        UserDefaults.standard.set(false, forKey: "NSQuitAlwaysKeepsWindows")
         MeshDropFont.register()
         DispatchQueue.main.async {
             ScreenshotRunner.runIfRequested()
@@ -15,11 +74,11 @@ struct MeshDropMacApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("MeshDrop") {
+        Window("MeshDrop", id: "main") {
             AppShell()
                 .environmentObject(state)
                 .environmentObject(gateway)
-                .preferredColorScheme(nil)   // 跟随系统
+                .preferredColorScheme(nil)
                 .onAppear {
                     ShareEngine.shared.start()
                     IncomingNotifier.startShared(engine: ShareEngine.shared)
@@ -27,39 +86,33 @@ struct MeshDropMacApp: App {
                 }
         }
         .windowStyle(.hiddenTitleBar)
-        .windowToolbarStyle(.unifiedCompact)
+        .defaultSize(width: 1180, height: 780)
         .commands {
-            CommandGroup(replacing: .newItem) {}
+            CommandGroup(replacing: .appSettings) {
+                Button(String(localized: "sidebar.nav.settings")) {
+                    state.tab = .settings
+                    MeshDropAppDelegate.ensureMainWindowVisible()
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
             CommandGroup(after: .appInfo) {
                 Button("menu.pairNewDevice") {
                     state.tab = .pairing
+                    MeshDropAppDelegate.ensureMainWindowVisible()
                 }
                 .keyboardShortcut("p", modifiers: [.option, .shift])
             }
         }
 
-        Settings {
-            SettingsPage()
-                .environmentObject(state)
-                .environmentObject(gateway)
-                .frame(minWidth: 720, minHeight: 560)
-        }
-
-        // 菜单栏项常驻。注意：不要用 MenuBarExtra(isInserted:)——它在 .window 样式下
-        // 会与主菜单重建相互触发，启动即无限刷新菜单、主线程卡死。显隐开关需改用手动
-        // 管理的 NSStatusItem，留待后续。
         MenuBarExtra {
             MenuBarDropdown()
                 .environmentObject(state)
-                .padding(8)
         } label: {
-            // 菜单栏 icon — 复用 MeshDropMark，确保 lime dot 在
             Image(nsImage: MeshDropMacApp.menuBarIcon)
         }
         .menuBarExtraStyle(.window)
     }
 
-    /// 渲染 18×18 的菜单栏图标（含 lime dot）。
     static var menuBarIcon: NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size)
@@ -77,7 +130,7 @@ struct MeshDropMacApp: App {
         NSBezierPath(ovalIn: rightRect).lineWidth = lw
         NSBezierPath(ovalIn: rightRect).stroke()
 
-        NSColor(MeshDropColor.lime).setFill()
+        NSColor(MeshDropColor.accent).setFill()
         NSBezierPath(ovalIn: NSRect(x: 7.5, y: 7.5, width: 3, height: 3)).fill()
 
         return img

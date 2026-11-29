@@ -93,11 +93,21 @@ public final class ShareEngine: ObservableObject {
             UserDefaults.standard.set(visibleOnLan, forKey: "meshdrop.visibleOnLan")
             discovery?.setAdvertising(enabled: visibleOnLan)
             directDiscovery?.setAdvertising(enabled: visibleOnLan)
+            vpnDiscovery?.updateState(visible: visibleOnLan)
             #if os(iOS) || os(macOS)
             bluetoothDiscovery?.setVisible(visibleOnLan)
             #endif
         }
     }
+
+    private static let vpnPeersDefaultsKey = "meshdrop.vpnPeers"
+
+    /// 本机当前检测到的活跃 VPN / 隧道网卡 IPv4 地址（如 Tailscale `100.x.y.z`、WireGuard `10.x.y.z`）。
+    @Published public private(set) var vpnAddresses: [String] = VPNInterfaceScanner.activeVPNAddresses()
+
+    /// 用户保存的跨 VPN / 跨网段单播探测目标（支持 IP 或 MagicDNS 域名，持久化）。
+    @Published public private(set) var vpnPeers: [String] =
+        VPNPeerDiscovery.normalizePeerList(UserDefaults.standard.stringArray(forKey: "meshdrop.vpnPeers") ?? [])
 
     @Published public var bluetoothEnabled: Bool = UserDefaults.standard.bool(forKey: "meshdrop.bluetoothEnabled") {
         didSet {
@@ -119,7 +129,15 @@ public final class ShareEngine: ObservableObject {
     public var routeLabel: String { preferredRoute.title }
     public func routeLabel(for device: Device?) -> String {
         guard let device else { return preferredRoute.title }
-        return (DeviceRoutes.select(device, preference: preferredRoute) ?? preferredRoute).title
+        let selected = DeviceRoutes.select(device, preference: preferredRoute) ?? preferredRoute
+        if selected == .lan, device.isVPNPeer {
+            let tag = RegionCompliance.isMainlandChina ? "直连" : "跨网段"
+            if let host = device.directHost, !host.isEmpty {
+                return "\(tag) · \(host)"
+            }
+            return tag
+        }
+        return selected.title
     }
 
     /// 是否处于"启动 / 扫描 LAN"阶段。UI 顶部 banner 用。
@@ -133,7 +151,9 @@ public final class ShareEngine: ObservableObject {
     private var transportCertificateCreatedAt = Date.distantPast
     private var directDiscovery: Discovery?
     private var directTask: Task<Void, Never>?
+    private var vpnDiscovery: VPNPeerDiscovery?
     private var lanDevices: [Device] = []
+    private var vpnDevices: [Device] = []
     private var directDevices: [Device] = []
     private var bluetoothDevices: [Device] = []
     private var running = false
@@ -295,6 +315,7 @@ public final class ShareEngine: ObservableObject {
         running = true
         startDiscovery()
         startDirectDiscovery()
+        startVPNDiscovery()
         updateBluetoothDiscovery()
         throughputTask?.cancel()
         heartbeatTask?.cancel()
@@ -327,11 +348,15 @@ public final class ShareEngine: ObservableObject {
         directDiscovery?.stop()
         directDiscovery = nil
         directTask?.cancel()
+        vpnDiscovery?.stop()
+        vpnDiscovery = nil
         lanDevices = []
+        vpnDevices = []
         directDevices = []
         publishDevices()
         startDiscovery()
         startDirectDiscovery()
+        startVPNDiscovery()
     }
 
     private func startDiscovery() {
@@ -347,6 +372,12 @@ public final class ShareEngine: ObservableObject {
             d.onIncomingConnection = { [weak self] nwConn in
                 guard let self else { nwConn.cancel(); return }
                 Task { @MainActor in await self.acceptIncoming(nwConn) }
+            }
+            d.onReadyPort = { [weak self] port in
+                Task { @MainActor [weak self] in
+                    self?.vpnDiscovery?.updateState(tcpPort: port)
+                    self?.vpnDiscovery?.probeNow()
+                }
             }
             // 发现层失败（最常见：本地网络权限被拒）反映到 UI，避免「看着在等配对、其实没在广播」的无限加载。
             d.onError = { [weak self, weak d] msg in
@@ -451,8 +482,58 @@ public final class ShareEngine: ObservableObject {
         #endif
     }
 
+    private func startVPNDiscovery() {
+        vpnAddresses = VPNInterfaceScanner.activeVPNAddresses()
+        let vd = VPNPeerDiscovery(
+            identity: identity,
+            displayName: displayName,
+            model: Self.systemModel()
+        )
+        vd.onDevicesChanged = { [weak self, weak vd] list in
+            Task { @MainActor [weak self, weak vd] in
+                guard let self, let vd, self.vpnDiscovery === vd else { return }
+                self.vpnDevices = list
+                self.publishDevices()
+            }
+        }
+        vd.onVPNAddressesChanged = { [weak self, weak vd] addrs in
+            Task { @MainActor [weak self, weak vd] in
+                guard let self, let vd, self.vpnDiscovery === vd else { return }
+                if self.vpnAddresses != addrs {
+                    self.vpnAddresses = addrs
+                }
+            }
+        }
+        vpnDiscovery = vd
+        vd.start(initialPeers: vpnPeers, visible: visibleOnLan)
+    }
+
+    @discardableResult
+    public func addVPNPeer(_ raw: String) -> Bool {
+        guard let normalized = VPNPeerDiscovery.normalizePeerEntry(raw) else { return false }
+        if !vpnPeers.contains(where: { $0.caseInsensitiveCompare(normalized) == .orderedSame }) {
+            vpnPeers.append(normalized)
+            UserDefaults.standard.set(vpnPeers, forKey: Self.vpnPeersDefaultsKey)
+        }
+        vpnDiscovery?.setManualPeers(vpnPeers)
+        vpnDiscovery?.probeNow()
+        return true
+    }
+
+    public func removeVPNPeer(_ entry: String) {
+        let trimmed = entry.trimmingCharacters(in: .whitespacesAndNewlines)
+        vpnPeers.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
+        UserDefaults.standard.set(vpnPeers, forKey: Self.vpnPeersDefaultsKey)
+        vpnDiscovery?.setManualPeers(vpnPeers)
+    }
+
+    public func probeVPNPeersNow() {
+        vpnAddresses = VPNInterfaceScanner.activeVPNAddresses()
+        vpnDiscovery?.probeNow()
+    }
+
     private func publishDevices() {
-        devices = DeviceRoutes.merge([lanDevices, directDevices, bluetoothDevices], preference: preferredRoute)
+        devices = DeviceRoutes.merge([lanDevices, vpnDevices, directDevices, bluetoothDevices], preference: preferredRoute)
     }
 
     private func makeConnection(to device: Device) -> Connection {
@@ -481,11 +562,14 @@ public final class ShareEngine: ObservableObject {
         directDiscovery = nil
         directTask?.cancel()
         directTask = nil
+        vpnDiscovery?.stop()
+        vpnDiscovery = nil
         #if os(iOS) || os(macOS)
         bluetoothDiscovery?.stop()
         bluetoothDiscovery = nil
         #endif
         lanDevices = []
+        vpnDevices = []
         directDevices = []
         bluetoothDevices = []
         discovery?.stop()
@@ -549,6 +633,7 @@ public final class ShareEngine: ObservableObject {
 
     public func setDisplayName(_ name: String) {
         displayName = name
+        vpnDiscovery?.updateState(displayName: name)
     }
 
     /// 重置设备身份（security.md §设备身份）。
@@ -825,41 +910,41 @@ public final class ShareEngine: ObservableObject {
 
     public func respondToPairing(_ requestID: UUID, decision: PairingDecision) {
         guard let req = pendingPairings.first(where: { $0.id == requestID }) else { return }
-        pendingPairings.removeAll { $0.id == requestID }
+        let targetFingerprint = req.peer.fingerprint
+        pendingPairings.removeAll { $0.id == requestID || $0.peer.fingerprint == targetFingerprint }
 
-        let entry = contexts.first { _, c in
-            if case .awaitingPairApproval(let r) = c.state, r.id == requestID { return true }
-            return false
+        let matching = contexts.compactMap { id, c -> (UUID, ConnectionContext, PairingRequest)? in
+            if case .awaitingPairApproval(let r) = c.state,
+               r.id == requestID || r.peer.fingerprint == targetFingerprint {
+                return (id, c, r)
+            }
+            return nil
         }
-        guard let (ctxID, ctx) = entry else { return }
+        guard !matching.isEmpty else { return }
         Task {
             switch decision {
             case .reject:
-                await closeContext(id: ctxID, error: nil)
+                for (id, _, _) in matching {
+                    await closeContext(id: id, error: nil)
+                }
             case .allowOnce:
-                await sendAckAndReady(contextID: ctxID, peer: req.peer)
-            case .trust where ctx.verifiedIdentity:
-                guard await trustStore.trust(fingerprint: req.peer.fingerprint, name: req.peer.name) else {
-                    await sendAckAndReady(contextID: ctxID, peer: req.peer)
-                    return
+                for (id, c, r) in matching {
+                    c.sessionApproved = true
+                    await sendAckAndReady(contextID: id, peer: r.peer)
                 }
-                await refreshTrusted()
-                // Several files may already be waiting on separate authenticated connections.
-                let pendingIDs = Set(pendingPairings.map(\.id))
-                let waiting = contexts.values.compactMap { other -> (UUID, PairingRequest)? in
-                    guard other.verifiedIdentity, case .awaitingPairApproval(let pending) = other.state,
-                          pending.peer.fingerprint == req.peer.fingerprint,
-                          pendingIDs.contains(pending.id) else { return nil }
-                    return (other.id, pending)
-                }
-                let approved = Set(waiting.map { $0.1.id })
-                pendingPairings.removeAll { approved.contains($0.id) }
-                for (id, pending) in waiting {
-                    await sendAckAndReady(contextID: id, peer: pending.peer, remembered: true)
-                }
-                await sendAckAndReady(contextID: ctxID, peer: req.peer, remembered: true)
             case .trust:
-                await sendAckAndReady(contextID: ctxID, peer: req.peer)
+                let anyVerified = matching.contains { $0.1.verifiedIdentity }
+                let remembered: Bool
+                if anyVerified {
+                    remembered = await trustStore.trust(fingerprint: targetFingerprint, name: req.peer.name)
+                    if remembered { await refreshTrusted() }
+                } else {
+                    remembered = false
+                }
+                for (id, c, r) in matching {
+                    c.sessionApproved = true
+                    await sendAckAndReady(contextID: id, peer: r.peer, remembered: remembered && c.verifiedIdentity)
+                }
             }
         }
     }
@@ -940,6 +1025,16 @@ public final class ShareEngine: ObservableObject {
         respondToFileOffer(offer, accept: accept)
     }
 
+    public func respondToAllFileOffers(from fingerprint: String? = nil, accept: Bool) {
+        let matching = pendingFileOffers.filter { fingerprint == nil || $0.peer.fingerprint == fingerprint }
+        guard !matching.isEmpty else { return }
+        let ids = Set(matching.map(\.id))
+        pendingFileOffers.removeAll { ids.contains($0.id) }
+        for offer in matching {
+            respondToFileOffer(offer, accept: accept)
+        }
+    }
+
     private func respondToFileOffer(_ offer: PendingFileOffer, accept: Bool) {
         let offerID = offer.id
 
@@ -1005,6 +1100,9 @@ public final class ShareEngine: ObservableObject {
     // MARK: - 入站连接
 
     func acceptIncoming(_ nwConn: NWConnection, route: TransferRoute = .lan) async {
+        if route == .lan, case let .hostPort(host, _) = nwConn.endpoint {
+            vpnDiscovery?.noteInboundRemoteHost("\(host)")
+        }
         let conn = Connection(nwConnection: nwConn, route: route)
         await acceptIncomingConnection(conn)
     }
@@ -1159,9 +1257,13 @@ public final class ShareEngine: ObservableObject {
             log.info("trustedOnly: reject unknown fp")
             await closeContext(id: contextID, error: nil)
         } else {
-            let req = PairingRequest(peer: peer, canRemember: ctx.verifiedIdentity)
-            ctx.state = .awaitingPairApproval(req)
-            pendingPairings.append(req)
+            if let existing = pendingPairings.first(where: { $0.peer.fingerprint == peer.fingerprint }) {
+                ctx.state = .awaitingPairApproval(existing)
+            } else {
+                let req = PairingRequest(peer: peer, canRemember: ctx.verifiedIdentity)
+                ctx.state = .awaitingPairApproval(req)
+                pendingPairings.append(req)
+            }
         }
     }
 
@@ -1201,12 +1303,12 @@ public final class ShareEngine: ObservableObject {
         }
         ctx.peer = target
         ctx.state = .ready
+        var remembered = false
+        if ack.pairing_remembered == true {
+            remembered = await trustStore.trust(fingerprint: target.fingerprint, name: target.name)
+            await refreshTrusted()
+        }
         if case .pair = payload {
-            var remembered = false
-            if ack.pairing_remembered == true && authenticated == target.fingerprint.lowercased() {
-                remembered = await trustStore.trust(fingerprint: target.fingerprint, name: target.name)
-                await refreshTrusted()
-            }
             ctx.pairingResult?.resume(returning: remembered)
             ctx.pairingResult = nil
             await closeContext(id: contextID, error: nil)
@@ -1476,7 +1578,7 @@ public final class ShareEngine: ObservableObject {
                 let isTrusted = await self.trustStore.isTrusted(peer.fingerprint)
                 guard self.contexts[contextID] === ctx else { return }
                 ctx.pendingOfferID = pending.id
-                if ReceivePolicy.shouldAutoAccept(isTrusted: isTrusted && ctx.verifiedIdentity, enabled: self.autoAcceptFromTrusted) {
+                if ctx.sessionApproved || ReceivePolicy.shouldAutoAccept(isTrusted: isTrusted && ctx.verifiedIdentity, enabled: self.autoAcceptFromTrusted) {
                     self.respondToFileOffer(pending, accept: true)
                 } else {
                     self.pendingFileOffers.append(pending)
@@ -1670,7 +1772,13 @@ public final class ShareEngine: ObservableObject {
         // 释放本连接占用的 transfer_id 归属，允许后续合法连接复用该 id。
         transferOwners = transferOwners.filter { $0.value != id }
         if case .awaitingPairApproval(let req) = ctx.state {
-            pendingPairings.removeAll { $0.id == req.id }
+            let stillWaiting = contexts.values.contains {
+                if case .awaitingPairApproval(let other) = $0.state, other.id == req.id { return true }
+                return false
+            }
+            if !stillWaiting {
+                pendingPairings.removeAll { $0.id == req.id }
+            }
         }
         if let pid = ctx.pendingOfferID {
             pendingFileOffers.removeAll { $0.id == pid }
@@ -2125,6 +2233,7 @@ final class ConnectionContext {
     var state: State
     var peer: Device?
     var verifiedIdentity = false
+    var sessionApproved = false
     var pairingResult: CheckedContinuation<Bool, Never>?
 
     /// ctx 创建时刻：握手超时判定基准。

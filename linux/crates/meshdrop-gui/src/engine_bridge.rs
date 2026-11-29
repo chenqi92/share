@@ -155,6 +155,14 @@ impl AppHandle {
     pub fn save_dir(&self) -> Option<PathBuf> { self.engine.save_dir() }
     pub fn set_save_dir(&self, dir: Option<PathBuf>) { self.engine.set_save_dir(dir); }
 
+    // ── VPN / 直连 IP 单播发现透传 ──────────────────────────────────────
+    pub fn add_vpn_peer(&self, addr: &str) -> bool { self.engine.add_vpn_peer(addr) }
+    pub fn remove_vpn_peer(&self, addr: &str) -> bool { self.engine.remove_vpn_peer(addr) }
+    pub fn refresh_vpn_discovery(&self) { self.engine.refresh_vpn_discovery(); }
+    pub fn vpn_addresses(&self) -> Vec<String> { self.engine.vpn_addresses() }
+    pub fn vpn_peers(&self) -> Vec<String> { self.engine.vpn_peers() }
+    pub fn vpn_peers_rx(&self) -> watch::Receiver<Vec<String>> { self.engine.vpn_peers_rx() }
+
     /// 重置身份（security.md §设备身份）。
     /// 删除磁盘上的 id / 私钥文件；当前 engine 仍持旧身份运行，需要 app 重启
     /// 才能让新身份生效。UI 应在 Settings 里点完后提示用户重启。

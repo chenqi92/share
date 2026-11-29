@@ -4,6 +4,7 @@ import MeshDropKit
 struct DiscoveryPage: View {
     @EnvironmentObject var state: AppState
     @ObservedObject private var engine = ShareEngine.shared
+    @StateObject private var preview = ContentPreviewPresenter()
     private var screenshotTime: Double? {
         ProcessInfo.processInfo.environment["MESHDROP_SCREENSHOT"] == "1" ? 1.4 : nil
     }
@@ -11,262 +12,169 @@ struct DiscoveryPage: View {
     var body: some View {
         PageScroll {
             VStack(alignment: .leading, spacing: 18) {
-                // 标题区
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        Text(String(format: String(localized: "discovery.title"), state.engineDevices.count))
-                            .font(MeshDropFont.hero(26))
-                            .tracking(-1)
-                            .foregroundStyle(MeshDropColor.textPrimary)
-                        Spacer()
-                        Button {
-                            ShareEngine.shared.refreshDiscovery()
-                        } label: {
-                            Label("discovery.refresh", systemImage: "arrow.clockwise")
+                if (!RegionCompliance.isMainlandChina && !engine.vpnAddresses.isEmpty) || !engine.vpnPeers.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .foregroundStyle(MeshDropColor.accent)
+                        if !RegionCompliance.isMainlandChina, let vpnIP = engine.vpnAddresses.first {
+                            Text("虚拟网段 \(vpnIP)")
+                                .font(MeshDropFont.mono(size: 11.5, weight: .semibold))
                         }
-                        .disabled(state.isScanning)
-                        Chip(text: engine.routeLabel, tone: .outline, mono: true)
-                    }
-                    HStack(spacing: 6) {
-                        Text("⟳")
-                            .font(MeshDropFont.mono(size: 12, weight: .bold))
-                            .foregroundStyle(state.isScanning ? MeshDropColor.flame : MeshDropColor.limeDeep)
-                        Text(state.isScanning
-                             ? String(format: String(localized: "discovery.status.scanning"), state.localIPSummary)
-                             : String(format: String(localized: "discovery.status.ready"), state.localIPSummary))
-                            .font(MeshDropFont.mono(size: 11))
-                            .foregroundStyle(MeshDropColor.textMuted)
-                    }
-                    if let err = state.lastError {
-                        HStack(spacing: 6) {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(MeshDropColor.error)
-                            Text(String(format: String(localized: "discovery.error"), err))
-                                .font(MeshDropFont.body(size: 11.5))
-                                .foregroundStyle(MeshDropColor.error)
-                            Spacer()
-                            Text("common.close")
-                                .font(MeshDropFont.body(size: 11, weight: .semibold))
-                                .foregroundStyle(MeshDropColor.textSecondary)
-                                .onTapGesture { state.clearError() }
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(MeshDropColor.error.opacity(0.08))
-                        )
-                    }
-                }
-
-                // 主网格：左 stats + 右 radar
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 14) {
-                        statBlock(label: String(localized: "status.online"),   value: "\(state.engineDevices.filter { $0.online }.count)", color: MeshDropColor.limeDeep)
-                        statBlock(label: String(localized: "status.trusted"),  value: "\(state.engineTrusted.count)", color: MeshDropColor.flame)
-                        statBlock(label: String(localized: "status.pending"),  value: "\((state.enginePairing != nil ? 1 : 0) + (state.engineOffer != nil ? 1 : 0))", color: MeshDropColor.ink45)
-
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("discovery.quickActions")
-                                .font(MeshDropFont.body(size: 11, weight: .semibold))
-                                .foregroundStyle(MeshDropColor.textMuted)
-                            quickAction(text: String(localized: "discovery.quick.clipboard")) { state.tab = .clipboard }
-                            quickAction(text: String(localized: "discovery.quick.note")) { state.tab = .chat }
-                            quickAction(text: String(localized: "discovery.quick.transfers")) { state.tab = .transfers }
-                            quickAction(text: String(localized: "discovery.quick.pair")) { state.tab = .pairing }
-                        }
-                    }
-                    .frame(width: 190)
-
-                    VStack(spacing: 0) {
-                        if state.engineDevices.isEmpty {
-                            emptyDeviceCard
-                                .frame(height: 300)
-                        } else {
-                            Radar(devices: state.engineDevices,
-                                  variant: .sweep,
-                                  selectedDeviceID: state.selectedDeviceID,
-                                  staticTime: screenshotTime,
-                                  onSelect: { id in state.selectedDeviceID = id; state.tab = .chat },
-                                  onFiles: { id, urls in state.sendFiles(toDeviceID: id, fileURLs: urls) })
-                                .frame(height: 300)
-                        }
-
-                        HStack(spacing: 8) {
-                            Text("⤓")
-                                .font(MeshDropFont.mono(size: 13, weight: .bold))
-                                .foregroundStyle(MeshDropColor.limeDeep)
-                            Text("discovery.dropHint")
+                        if !engine.vpnPeers.isEmpty {
+                            Text("已配置 \(engine.vpnPeers.count) 个跨网段直连节点")
                                 .font(MeshDropFont.body(size: 12))
                                 .foregroundStyle(MeshDropColor.textSecondary)
                         }
-                        .padding(8)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10)
-                                .fill(MeshDropColor.cardBg)
-                        )
-                        .padding(.top, 8)
+                        Spacer()
+                        Button {
+                            engine.probeVPNPeersNow()
+                        } label: {
+                            Text("探测")
+                                .font(MeshDropFont.body(size: 11.5, weight: .semibold))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .dropletCapsule()
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16)
-                            .fill(MeshDropColor.cardBg)
-                            .shadow(color: MeshDropColor.ink06, radius: 6, x: 0, y: 2)
-                    )
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .waterDroplet(cornerRadius: 14, elevated: false)
                 }
 
-                AsciiDivider(text: String(format: String(localized: "discovery.divider.today"), state.engineHistory.count))
+                if let err = state.lastError {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(MeshDropColor.error)
+                        Text(err)
+                            .font(MeshDropFont.body(size: 12))
+                            .foregroundStyle(MeshDropColor.error)
+                        Spacer()
+                        Button("common.close") { state.clearError() }
+                            .buttonStyle(.plain)
+                            .font(MeshDropFont.body(size: 11.5, weight: .semibold))
+                    }
+                    .padding(12)
+                    .waterDroplet(cornerRadius: 14, tint: MeshDropColor.error, elevated: false)
+                }
 
-                // 今日活动
-                if state.engineHistory.isEmpty {
-                    emptyHistoryCard
-                } else {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        ForEach(state.engineHistory.prefix(4)) { h in
-                            historyCardCompact(h)
+                // 冰川水滴雷达主画布（点选即开对话，拖入文件即发送）
+                ZStack {
+                    if state.engineDevices.isEmpty {
+                        emptyDeviceCard
+                            .frame(height: 360)
+                    } else {
+                        Radar(
+                            devices: state.engineDevices,
+                            variant: .sweep,
+                            selectedDeviceID: state.selectedDeviceID,
+                            staticTime: screenshotTime,
+                            onSelect: { id in
+                                state.selectedDeviceID = id
+                                state.tab = .chat
+                            },
+                            onFiles: { id, urls in
+                                state.selectedDeviceID = id
+                                state.sendFiles(toDeviceID: id, fileURLs: urls)
+                                state.tab = .chat
+                            }
+                        )
+                        .frame(height: 360)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(16)
+                .waterDroplet(cornerRadius: 26)
+
+                // 最近活动流（支持直接打开/预览）
+                if !state.engineHistoryItems.isEmpty {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                        ForEach(state.engineHistoryItems.prefix(4)) { item in
+                            recentActivityCard(item)
                         }
                     }
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 22)
-            .padding(.leading, 8)
+            .padding(.horizontal, 26)
+            .padding(.top, 6)
+            .padding(.bottom, 22)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(MeshDropColor.background)
+        .contentPreviewHost(preview)
     }
 
     private var emptyDeviceCard: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Image(systemName: "antenna.radiowaves.left.and.right")
-                .font(.system(size: 48, weight: .light))
-                .foregroundStyle(MeshDropColor.textMuted)
-            Text("discovery.empty.title")
-                .font(MeshDropFont.body(size: 14, weight: .semibold))
-                .foregroundStyle(MeshDropColor.textPrimary)
-            Text("discovery.empty.detail")
-                .font(MeshDropFont.body(size: 12))
-                .foregroundStyle(MeshDropColor.textMuted)
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var emptyHistoryCard: some View {
-        VStack(spacing: 6) {
-            Text("discovery.history.empty.title")
-                .font(MeshDropFont.body(size: 12.5, weight: .semibold))
-                .foregroundStyle(MeshDropColor.textSecondary)
-            Text("discovery.history.empty.detail")
-                .font(MeshDropFont.body(size: 11))
-                .foregroundStyle(MeshDropColor.textMuted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(MeshDropColor.cardBg)
-        )
-    }
-
-    @ViewBuilder
-    private func statBlock(label: String, value: String, color: Color) -> some View {
-        HStack {
-            Text(label)
-                .meshTag()
-                .foregroundStyle(MeshDropColor.textSecondary)
-            Spacer()
-            Text(value)
-                .font(MeshDropFont.display(size: 26, weight: .bold))
-                .foregroundStyle(color)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(MeshDropColor.cardBg)
-                .shadow(color: MeshDropColor.ink06, radius: 3, x: 0, y: 1)
-        )
-    }
-
-    @ViewBuilder
-    private func quickAction(text: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(text)
-                    .font(MeshDropFont.body(size: 12))
-                    .foregroundStyle(MeshDropColor.textPrimary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(MeshDropColor.textMuted)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(MeshDropColor.cardBg)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    @ViewBuilder
-    private func historyCardCompact(_ h: MockHistory) -> some View {
-        HStack(spacing: 10) {
+        VStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(h.dir == .outgoing ? MeshDropColor.flame.opacity(0.12)
-                                              : MeshDropColor.sky.opacity(0.12))
-                    .frame(width: 34, height: 34)
-                Text(h.dir == .outgoing ? "↑" : "↓")
-                    .font(MeshDropFont.mono(size: 16, weight: .bold))
-                    .foregroundStyle(h.dir == .outgoing ? MeshDropColor.flame : MeshDropColor.sky)
+                Circle()
+                    .fill(MeshDropColor.limeFill)
+                    .frame(width: 72, height: 72)
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(MeshDropColor.limeDeep)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(historyLine(h))
-                    .font(MeshDropFont.body(size: 12.5, weight: .semibold))
+            Text("discovery.empty.title")
+                .font(MeshDropFont.body(size: 15, weight: .semibold))
+                .foregroundStyle(MeshDropColor.textPrimary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder
+    private func recentActivityCard(_ item: HistoryItem) -> some View {
+        let outgoing = item.direction == .outgoing
+        HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(outgoing ? MeshDropColor.limeFill : MeshDropColor.sky.opacity(0.14))
+                    .frame(width: 36, height: 36)
+                Image(systemName: outgoing ? "arrow.up.right" : "arrow.down.left")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(outgoing ? MeshDropColor.limeDeep : MeshDropColor.sky)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summaryText(for: item))
+                    .font(MeshDropFont.body(size: 13, weight: .semibold))
                     .foregroundStyle(MeshDropColor.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                HStack(spacing: 4) {
-                    Text(h.peer)
-                        .font(MeshDropFont.mono(size: 10))
-                        .foregroundStyle(MeshDropColor.textMuted)
-                    Text("·").foregroundStyle(MeshDropColor.textMuted)
-                    Text(h.time)
-                        .font(MeshDropFont.mono(size: 10))
-                        .foregroundStyle(MeshDropColor.textMuted)
+                Text(item.peer.name)
+                    .font(MeshDropFont.mono(size: 10.5))
+                    .foregroundStyle(MeshDropColor.textMuted)
+            }
+            Spacer(minLength: 4)
+            switch item.kind {
+            case .text(let text):
+                CopyTextButton(text)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(MeshDropColor.textSecondary)
+            case .file(_, _, let url):
+                if item.status == .completed, let readable = LocalFileContent.readableURL(url) {
+                    Button {
+                        NSWorkspace.shared.open(readable)
+                    } label: {
+                        Image(systemName: "arrow.up.forward.app")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(MeshDropColor.limeDeep)
+                            .frame(width: 28, height: 28)
+                            .dropletCapsule()
+                    }
+                    .buttonStyle(.plain)
                 }
             }
-            Spacer(minLength: 0)
-            statusBadge(h.status)
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(MeshDropColor.cardBg)
-        )
-    }
-
-    private func historyLine(_ h: MockHistory) -> String {
-        switch h.kind {
-        case .text:  return h.content ?? ""
-        case .file:  return h.name ?? ""
-        case .image: return String(format: String(localized: "discovery.images.count"), h.count ?? 0)
+        .padding(12)
+        .waterDroplet(cornerRadius: 18, elevated: false)
+        .onTapGesture {
+            state.selectedDeviceID = item.peer.id
+            state.tab = .chat
         }
     }
 
-    @ViewBuilder
-    private func statusBadge(_ s: HistoryStatus) -> some View {
-        switch s {
-        case .done:         Chip(text: String(localized: "status.done"),    tone: .lime,    mono: true)
-        case .transferring: Chip(text: String(localized: "status.transferring"), tone: .flame,   mono: true)
-        case .queued:       Chip(text: String(localized: "status.queued"),  tone: .outline, mono: true)
-        case .failed:       Chip(text: String(localized: "status.failed"),  tone: .flame,   mono: true)
+    private func summaryText(for item: HistoryItem) -> String {
+        switch item.kind {
+        case .text(let t): return t
+        case .file(let name, _, _): return name
         }
     }
 }

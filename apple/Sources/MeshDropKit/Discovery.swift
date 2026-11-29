@@ -18,7 +18,11 @@ public final class Discovery: @unchecked Sendable {
     private let displayName: String
     private let model: String?
     public static let peerToPeerServiceType = "_meshdrop-p2p._tcp"
+    public static let defaultTCPPort: UInt16 = VPNPeerDiscovery.defaultTCPPort
     private let peerToPeer: Bool
+    private let requestedPort: UInt16
+    private let listenerParams: NWParameters
+    private var didFallbackToAnyPort: Bool = false
     private var serviceType: String { peerToPeer ? Self.peerToPeerServiceType : TXTRecord.serviceType }
 
     private var listener: NWListener?
@@ -38,6 +42,9 @@ public final class Discovery: @unchecked Sendable {
     /// 入站 TCP 连接钩子。由 [ShareEngine] 接管握手与业务路由。
     public var onIncomingConnection: (@Sendable (NWConnection) -> Void)?
 
+    /// 实际绑定的 TCP/TLS 监听端口回调（默认优先 9580，冲突时自动回退系统分配端口）。
+    public var onReadyPort: (@Sendable (UInt16) -> Void)?
+
     /// 发现层致命错误（listener/browser 失败，最常见是本地网络权限被拒）。
     /// 由 [ShareEngine] 接管并反映到 UI，避免「看着在等配对、实际没在广播」的无限加载。
     public var onError: (@Sendable (String) -> Void)?
@@ -46,13 +53,14 @@ public final class Discovery: @unchecked Sendable {
         identity: Identity,
         displayName: String,
         model: String? = nil,
-        port: UInt16 = 0,   // 0 = 让系统分配
+        port: UInt16 = 0,   // 0 = 优先固定 9580，若被占用回退系统分配
         peerToPeer: Bool = false
     ) throws {
         self.identity = identity
         self.displayName = displayName
         self.model = model
         self.peerToPeer = peerToPeer
+        self.requestedPort = port
 
         let (stream, continuation) = AsyncStream.makeStream(of: [Device].self)
         self.devices = stream
@@ -66,7 +74,16 @@ public final class Discovery: @unchecked Sendable {
         #else
         params.includePeerToPeer = true
         #endif
-        self.listener = try NWListener(using: params, on: NWEndpoint.Port(rawValue: port) ?? .any)
+        self.listenerParams = params
+        let targetPort: NWEndpoint.Port
+        if port != 0 {
+            targetPort = NWEndpoint.Port(rawValue: port) ?? .any
+        } else if !peerToPeer, let preferred = NWEndpoint.Port(rawValue: Self.defaultTCPPort) {
+            targetPort = preferred
+        } else {
+            targetPort = .any
+        }
+        self.listener = try NWListener(using: params, on: targetPort)
     }
 
     public func start() throws {
@@ -143,6 +160,7 @@ public final class Discovery: @unchecked Sendable {
                 self.advertisedPort = actualPort
                 let shouldAdvertise = self.advertising
                 self.lock.unlock()
+                self.onReadyPort?(actualPort)
                 // 端口已知后，按「局域网可见」状态决定是否注册 mDNS 服务。
                 // 关闭时 listener 照常接受入站连接，只是不发布服务（不被发现）。
                 if shouldAdvertise {
@@ -154,6 +172,19 @@ public final class Discovery: @unchecked Sendable {
                     )
                 }
             case .waiting(let err), .failed(let err):
+                self.lock.lock()
+                let canFallback = (self.requestedPort == 0 && !self.peerToPeer && !self.didFallbackToAnyPort && self.advertisedPort == 0)
+                if canFallback { self.didFallbackToAnyPort = true }
+                self.lock.unlock()
+                if canFallback, let fallback = try? NWListener(using: self.listenerParams, on: .any) {
+                    log.info("port \(Self.defaultTCPPort) busy (\(err.localizedDescription)); falling back to ephemeral port")
+                    listener.stateUpdateHandler = nil
+                    listener.newConnectionHandler = nil
+                    listener.cancel()
+                    self.listener = fallback
+                    try? self.startResponder()
+                    return
+                }
                 log.error("listener \(self.serviceType, privacy: .public) failed: \(err.localizedDescription, privacy: .public)")
                 self.onError?(L10n.discoveryUnavailable)
             default:

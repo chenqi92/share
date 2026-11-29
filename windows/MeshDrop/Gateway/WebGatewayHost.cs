@@ -209,7 +209,7 @@ public sealed class WebGatewayHost
                 {
                     ResetPairFailures(clientIp);
                     var sid = NewSessionId();
-                    _sessions[sid] = DateTimeOffset.UtcNow.AddHours(24);
+                    _sessions[sid] = DateTimeOffset.UtcNow.AddDays(30);
                     // body 含 token：web 客户端把它存 localStorage 再以 ?token= / x-meshdrop-token 用；
                     // 同时 Set-Cookie 让浏览器自动带（companion-bridges §4.3）
                     var bodyJson = $"{{\"ok\":true,\"token\":\"{sid}\"}}";
@@ -217,7 +217,7 @@ public sealed class WebGatewayHost
                         new Dictionary<string, string>
                         {
                             ["Content-Type"] = "application/json; charset=utf-8",
-                            ["Set-Cookie"] = $"meshdrop_session={sid}; Path=/; HttpOnly; Secure; Max-Age=86400; SameSite=Strict",
+                            ["Set-Cookie"] = $"meshdrop_session={sid}; Path=/; HttpOnly; Secure; Max-Age=2592000; SameSite=Strict",
                         },
                         Encoding.UTF8.GetBytes(bodyJson), ct);
                 }
@@ -292,7 +292,7 @@ public sealed class WebGatewayHost
         }
 
         var file = await OnUiAsync(() => _engine.History.FirstOrDefault(h =>
-            h.Id == historyId && h.Direction == TransferDirection.Incoming &&
+            h.Id == historyId &&
             h.Status is TransferStatus.Completed)?.Kind as HistoryKind.File, ct);
         if (string.IsNullOrEmpty(file?.LocalPath) || !File.Exists(file.LocalPath))
         {
@@ -302,11 +302,12 @@ public sealed class WebGatewayHost
 
         var info = new FileInfo(file.LocalPath);
         var safeName = Rfc5987Encode(file.Name);
+        var mime = GuessMimeType(file.Name);
         var head = "HTTP/1.1 200 OK\r\n"
                  + $"Access-Control-Allow-Origin: {DeveloperOrigin}\r\n"
-                 + "Content-Type: application/octet-stream\r\n"
+                 + $"Content-Type: {mime}\r\n"
                  + $"Content-Length: {info.Length}\r\n"
-                 + $"Content-Disposition: attachment; filename*=UTF-8''{safeName}\r\n"
+                 + $"Content-Disposition: inline; filename*=UTF-8''{safeName}\r\n"
                  + "Server: MeshDrop-Gateway-Win/0.1\r\n"
                  + "Connection: close\r\n\r\n";
         var headBytes = Encoding.ASCII.GetBytes(head);
@@ -347,6 +348,33 @@ public sealed class WebGatewayHost
             }
         }
         return sb.ToString();
+    }
+
+    private static string GuessMimeType(string name)
+    {
+        var ext = Path.GetExtension(name ?? "").ToLowerInvariant();
+        return ext switch
+        {
+            ".mp4" or ".m4v" => "video/mp4",
+            ".mov" => "video/quicktime",
+            ".webm" => "video/webm",
+            ".mkv" => "video/x-matroska",
+            ".mp3" => "audio/mpeg",
+            ".m4a" or ".aac" => "audio/mp4",
+            ".wav" => "audio/wav",
+            ".ogg" => "audio/ogg",
+            ".flac" => "audio/flac",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            ".gif" => "image/gif",
+            ".svg" => "image/svg+xml",
+            ".pdf" => "application/pdf",
+            ".md" or ".markdown" => "text/markdown; charset=utf-8",
+            ".txt" or ".log" or ".csv" => "text/plain; charset=utf-8",
+            ".json" => "application/json; charset=utf-8",
+            _ => "application/octet-stream",
+        };
     }
 
     // ─── WebSocket ─────────────────────────────────────────────────────

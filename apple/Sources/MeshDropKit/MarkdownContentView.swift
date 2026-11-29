@@ -3,14 +3,14 @@ import SwiftUI
 
 public struct MarkdownContentView: View {
     private let source: String
-    @State private var document: MarkdownDocument?
+    @State private var richDoc: ParsedRichDocument?
 
     public init(_ source: String) { self.source = source }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let document {
-                ForEach(document.blocks) { MarkdownBlockView(block: $0) }
+            if let richDoc {
+                RichBlocksStackView(blocks: richDoc.blocks)
             } else {
                 Text(verbatim: source)
             }
@@ -19,9 +19,9 @@ public struct MarkdownContentView: View {
         .fixedSize(horizontal: false, vertical: true)
         .task(id: source) {
             let source = source
-            let parsed = await Task.detached(priority: .userInitiated) { MarkdownDocument(source) }.value
+            let parsed = await Task.detached(priority: .userInitiated) { ParsedRichDocument(source) }.value
             guard !Task.isCancelled else { return }
-            document = parsed
+            richDoc = parsed
         }
     }
 }

@@ -8,54 +8,58 @@
         <ResourceDictionary Source="MeshDropFonts.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
-    <!-- 常用半径 / 间距 -->
-    <CornerRadius x:Key="MdRadiusSmall">6</CornerRadius>
-    <CornerRadius x:Key="MdRadiusCard">14</CornerRadius>
-    <CornerRadius x:Key="MdRadiusBubble">16</CornerRadius>
-    <!-- 半径 = chip 高度的一半（MdChipHeight=20）。WinUI 的 Border 不裁剪过大的 CornerRadius，
-         999 会让四角圆弧互相超出形成尖角（畸形椭圆），故用 10。 -->
-    <CornerRadius x:Key="MdRadiusChip">10</CornerRadius>
+    <!-- Glacier Liquid Glass Geometry & Spacing -->
+    <CornerRadius x:Key="MdRadiusSmall">10</CornerRadius>
+    <CornerRadius x:Key="MdRadiusCard">20</CornerRadius>
+    <CornerRadius x:Key="MdRadiusBubble">20</CornerRadius>
+    <CornerRadius x:Key="MdRadiusChip">999</CornerRadius>
 
     <Thickness x:Key="MdPagePadding">24,20,24,20</Thickness>
-    <Thickness x:Key="MdCardPadding">14,12,14,12</Thickness>
+    <Thickness x:Key="MdCardPadding">16,14,16,14</Thickness>
 
-    <!-- chip 高度 (COMMON §7.3) -->
-    <x:Double x:Key="MdChipHeight">20</x:Double>
+    <x:Double x:Key="MdChipHeight">22</x:Double>
+    <x:Double x:Key="MdStatusBarHeight">28</x:Double>
 
-    <!-- 状态栏 -->
-    <x:Double x:Key="MdStatusBarHeight">26</x:Double>
-
-    <!-- ASCII Divider 样式 -->
-    <Style x:Key="MdAsciiDividerStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
-        <Setter Property="FontSize" Value="10"/>
-        <Setter Property="Opacity" Value="0.45"/>
-        <Setter Property="CharacterSpacing" Value="150"/>
+    <!-- Reusable Glacier Droplet Card Style -->
+    <Style x:Key="MdDropletCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="Padding" Value="16,14,16,14"/>
     </Style>
 
-    <!-- 大写 mono tag 样式 -->
+    <!-- Clean Section Label Style (replaces noisy ASCII divider) -->
+    <Style x:Key="MdAsciiDividerStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Opacity" Value="0.62"/>
+    </Style>
+
+    <!-- Mono Tag Style -->
     <Style x:Key="MdMonoTagStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
         <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="CharacterSpacing" Value="150"/>
-        <Setter Property="Opacity" Value="0.7"/>
+        <Setter Property="CharacterSpacing" Value="60"/>
+        <Setter Property="Opacity" Value="0.72"/>
     </Style>
 
-    <!-- 终端字段标签样式 -->
+    <!-- Diagnostic Card Labels -->
     <Style x:Key="MdTerminalLabelStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
         <Setter Property="FontSize" Value="10"/>
-        <Setter Property="Foreground" Value="#FF606060"/>
+        <Setter Property="Foreground" Value="#99E2EEFC"/>
     </Style>
 
     <Style x:Key="MdTerminalValueStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="#FFDDF94B"/>
+        <Setter Property="Foreground" Value="#FF38BDF8"/>
     </Style>
 
-    <!-- Sidebar nav 按钮基础样式 -->
+    <!-- Sidebar Nav Button -->
     <Style x:Key="MdNavButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
@@ -63,17 +67,17 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Padding" Value="14,9,12,9"/>
         <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="14"/>
     </Style>
 
-    <!-- 主按钮（accent=lime）。自带 ControlTemplate：不用 WinUI 默认模板，避免 PointerOver
-         时系统资源 ButtonBackgroundPointerOver 覆盖掉 lime 背景（浅色主题下会变系统灰）。 -->
+    <!-- Primary Glacier Droplet Pill Button -->
     <Style x:Key="MdAccentButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{ThemeResource MdLimeBrush}"/>
-        <Setter Property="Foreground" Value="#FF0A0A0A"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="14,8,14,8"/>
-        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{ThemeResource MdPrimaryBgBrush}"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdPrimaryFgBrush}"/>
+        <Setter Property="BorderBrush" Value="#47FFFFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="18,8,18,8"/>
+        <Setter Property="CornerRadius" Value="999"/>
         <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -98,13 +102,13 @@
                                 <VisualState x:Name="Normal"/>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeDeepBrush}"/>
+                                        <Setter Target="Root.Background" Value="{ThemeResource MdPrimaryHoverBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeDeepBrush}"/>
-                                        <Setter Target="Root.Opacity" Value="0.85"/>
+                                        <Setter Target="Root.Background" Value="{ThemeResource MdPrimaryHoverBrush}"/>
+                                        <Setter Target="Root.Opacity" Value="0.88"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -121,14 +125,15 @@
         </Setter>
     </Style>
 
-    <!-- 次按钮（描边）。同样自带模板：PointerOver 用淡墨反馈而非系统色，并补 Disabled 态。 -->
+    <!-- Secondary Translucent Droplet Pill Button -->
     <Style x:Key="MdOutlineButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderBrush" Value="{ThemeResource MdLineBrush}"/>
+        <Setter Property="Background" Value="{ThemeResource MdGlassBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="14,8,14,8"/>
-        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="16,8,16,8"/>
+        <Setter Property="CornerRadius" Value="999"/>
         <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Foreground" Value="{ThemeResource MdInkBrush}"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -152,12 +157,13 @@
                                 <VisualState x:Name="Normal"/>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdInk06Brush}"/>
+                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeFaintBrush}"/>
+                                        <Setter Target="Root.BorderBrush" Value="{ThemeResource MdLimeBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdInk12Brush}"/>
+                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeFillBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">

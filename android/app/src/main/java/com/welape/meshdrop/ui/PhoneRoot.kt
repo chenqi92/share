@@ -1,5 +1,8 @@
 package com.welape.meshdrop.ui
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.ContentPaste
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.SwapVert
@@ -39,16 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.welape.meshdrop.R
+import com.welape.meshdrop.data.TransferStatus
 import com.welape.meshdrop.mock.MockChatPreviews
 import com.welape.meshdrop.mock.MockDevices
 import com.welape.meshdrop.mock.MockHistory
-import com.welape.meshdrop.data.TransferStatus
 import com.welape.meshdrop.transport.ShareEngine
 import com.welape.meshdrop.ui.components.MeshIconBtn
 import com.welape.meshdrop.ui.sheets.DevicePickerSheet
@@ -65,13 +66,13 @@ import com.welape.meshdrop.ui.tabs.MeScreen
 import com.welape.meshdrop.ui.tabs.TransferScreen
 import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.Lime
+import com.welape.meshdrop.ui.theme.GlacierBackdrop
 import com.welape.meshdrop.ui.theme.MeshTheme
+import com.welape.meshdrop.ui.theme.dropletCapsule
 
 @Composable
 fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
-    val mesh = MeshTheme.colors
+    val context = LocalContext.current
     var inChatDetail by remember { mutableStateOf(false) }
     var inHistory by remember { mutableStateOf(false) }
 
@@ -81,6 +82,9 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
     val pendingFileOffers = engine?.pendingFileOffers?.collectAsState()?.value ?: emptyList()
     val isStarting = engine?.isStarting?.collectAsState()?.value ?: false
     val lastError = engine?.lastError?.collectAsState()?.value
+    val vpnAddresses = engine?.vpnAddresses?.collectAsState()?.value ?: emptyList()
+    val vpnPeers = engine?.vpnPeers?.collectAsState()?.value ?: emptyList()
+    val listenPort = engine?.listenPort?.collectAsState()?.value ?: 9580
 
     val unnamedFallback = stringResource(R.string.common_unnamed)
     val devicesUi = realDevicesRaw?.mapIndexed { i, d -> d.toUiDevice(i, unnamedFallback) }
@@ -89,10 +93,10 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
         ?: if (engine == null) MockHistory else emptyList()
     val chatPreviewsUi = realHistoryRaw?.toChatPreviews()
         ?: if (engine == null) MockChatPreviews else emptyList()
-    fun uiDeviceFor(id: String) = devicesUi.firstOrNull { it.fingerprint == id }
+
+    fun uiDeviceFor(id: String) = devicesUi.firstOrNull { it.fingerprint == id || it.id == id }
         ?: realHistoryRaw?.firstOrNull { it.peer.fingerprint == id }?.peer?.toUiDevice(fallbackName = unnamedFallback)
 
-    // 角标：聊天 = 未读入站文本数，传输 = 进行中任务数（真实数据，引擎缺席时为 0）
     val chatUnread = (engine?.unreadByPeer?.collectAsState()?.value ?: emptyMap()).values.sum()
     val activeTransfers = realHistoryRaw?.count { it.status is TransferStatus.Transferring } ?: 0
     var promptedPairingId by remember { mutableStateOf<String?>(null) }
@@ -118,7 +122,7 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(mesh.canvas)) {
+    GlacierBackdrop {
         Column(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             Box(modifier = Modifier.weight(1f)) {
                 when (state.tab) {
@@ -133,24 +137,35 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
                             messages = realHistoryRaw?.toChatMessages(chatId),
                             useMockFallback = engine == null,
                             onSendText = { text ->
-                                realDevicesRaw?.firstOrNull { it.fingerprint == chatId }?.let { engine.sendText(it, text) }
+                                realDevicesRaw?.firstOrNull { it.fingerprint == chatId || it.id == chatId }?.let { engine.sendText(it, text) }
                             },
                             onAttachFile = { state.sheet = MeshSheet.SEND },
                         )
                     } else {
                         DiscoverScreen(
                             selectedId = state.selectedDeviceId,
-                            onSelect = { state.selectedDeviceId = it },
-                            onTapDevice = {
-                                state.openChatDeviceId = it
+                            onSelect = { id ->
+                                state.selectedDeviceId = id
+                                state.openChatDeviceId = id
                                 inChatDetail = true
-                                engine?.markRead(it)
+                                engine?.markRead(id)
+                            },
+                            onTapDevice = { id ->
+                                state.openChatDeviceId = id
+                                inChatDetail = true
+                                engine?.markRead(id)
                             },
                             allDevices = devicesUi,
                             isStarting = isStarting,
                             lastError = lastError,
                             onDismissError = { engine?.clearLastError() },
                             onOpenMore = { state.tab = MeshTab.ME },
+                            vpnAddresses = vpnAddresses,
+                            vpnPeers = vpnPeers,
+                            listenPort = listenPort,
+                            onAddVpnPeer = { engine?.addVpnPeer(it) },
+                            onRemoveVpnPeer = { engine?.removeVpnPeer(it) },
+                            onRefreshDiscovery = { engine?.refreshDiscovery() },
                         )
                     }
                     MeshTab.CHAT -> if (inChatDetail && state.openChatDeviceId != null) {
@@ -164,7 +179,7 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
                             messages = realHistoryRaw?.toChatMessages(chatId),
                             useMockFallback = engine == null,
                             onSendText = { text ->
-                                realDevicesRaw?.firstOrNull { it.fingerprint == chatId }?.let { engine.sendText(it, text) }
+                                realDevicesRaw?.firstOrNull { it.fingerprint == chatId || it.id == chatId }?.let { engine.sendText(it, text) }
                             },
                             onAttachFile = { state.sheet = MeshSheet.SEND },
                         )
@@ -180,9 +195,12 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
                         )
                     }
                     MeshTab.TRANSFER -> TransferScreen(engine = engine)
-                    MeshTab.CLIPBOARD -> ClipboardScreen(engine = engine)
+                    MeshTab.CLIPBOARD -> ClipboardScreen(
+                        engine = engine,
+                        onBack = { state.tab = MeshTab.ME },
+                    )
                     MeshTab.ME -> if (inHistory) {
-                        HistoryPane(
+                        HistoryScreen(
                             items = historyUi,
                             onBack = { inHistory = false },
                             onOpen = { key ->
@@ -200,65 +218,76 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
                             onOpenPairing = { state.sheet = MeshSheet.PAIRING },
                             onOpenOnboarding = { state.sheet = MeshSheet.ONBOARDING },
                             onOpenHistory = { inHistory = true },
+                            onOpenClipboard = { state.tab = MeshTab.CLIPBOARD },
                             engine = engine,
                         )
                     }
                 }
 
-                // FAB
                 if (!inChatDetail && state.tab == MeshTab.DISCOVER) {
                     Box(
                         Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 24.dp, bottom = 24.dp),
+                            .padding(end = 20.dp, bottom = 18.dp),
                     ) {
-                        Box(
-                            Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(Lime),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            MeshIconBtn(
-                                icon = Icons.Outlined.Add,
-                                contentDescription = stringResource(R.string.common_send),
-                                sizeDp = 64.dp,
-                                accent = true,
-                                onClick = { state.sheet = MeshSheet.SEND },
-                            )
-                        }
+                        MeshIconBtn(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = stringResource(R.string.common_send),
+                            sizeDp = 58.dp,
+                            accent = true,
+                            onClick = { state.sheet = MeshSheet.SEND },
+                        )
                     }
                 }
             }
-            // 进入单设备对话时隐藏底部导航，给 composer 让出全宽（对话是详情页）。
+
             if (!inChatDetail) {
-                BottomNavBar(state = state, chatUnread = chatUnread, activeTransfers = activeTransfers, onPickTab = {
-                    state.tab = it
-                    inChatDetail = false
-                    inHistory = false
-                })
+                BottomNavBar(
+                    state = state,
+                    chatUnread = chatUnread,
+                    activeTransfers = activeTransfers,
+                    onPickTab = {
+                        state.tab = it
+                        inChatDetail = false
+                        inHistory = false
+                    },
+                )
             }
         }
 
         var pendingDraft by remember { mutableStateOf("") }
+        var pendingUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
         when (state.sheet) {
             MeshSheet.SEND -> SendBottomSheet(
                 onDismiss = { state.sheet = MeshSheet.NONE },
                 onPickDevices = { state.sheet = MeshSheet.PICKER },
                 onSendTextDraft = { pendingDraft = it },
+                onPickFiles = { uris ->
+                    pendingUris = uris
+                    state.sheet = MeshSheet.PICKER
+                },
             )
             MeshSheet.PICKER -> DevicePickerSheet(
                 state = state,
                 onClose = { state.sheet = MeshSheet.NONE },
                 devices = devicesUi,
                 onSendToSelected = { picked ->
-                    val draft = pendingDraft
-                    if (draft.isNotBlank() && engine != null) {
+                    if (engine != null) {
                         val byId = (realDevicesRaw ?: emptyList()).associateBy { it.id }
+                        val draft = pendingDraft
+                        val uris = pendingUris
                         picked.forEach { ui ->
-                            byId[ui.id]?.let { engine.sendText(it, draft) }
+                            val target = byId[ui.id] ?: realDevicesRaw?.firstOrNull { it.fingerprint == ui.fingerprint }
+                            if (target != null) {
+                                if (draft.isNotBlank()) engine.sendText(target, draft)
+                                uris.forEach { uri ->
+                                    val (name, size) = queryUriMeta(context, uri)
+                                    engine.sendFile(target, uri, name, size)
+                                }
+                            }
                         }
                         pendingDraft = ""
+                        pendingUris = emptyList()
                     }
                 },
             )
@@ -275,8 +304,15 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
                 val offer = pendingFileOffers.firstOrNull()
                 FileOfferSheet(
                     offer = offer,
+                    pendingCount = pendingFileOffers.size,
                     useMockFallback = engine == null,
-                    onRespond = { accept -> offer?.id?.let { engine?.respondToFileOffer(it, accept) } },
+                    onRespond = { accept ->
+                        if (accept && pendingFileOffers.size > 1) {
+                            pendingFileOffers.forEach { engine?.respondToFileOffer(it.id, true) }
+                        } else {
+                            offer?.id?.let { engine?.respondToFileOffer(it, accept) }
+                        }
+                    },
                     onClose = { state.sheet = MeshSheet.NONE },
                 )
             }
@@ -286,35 +322,20 @@ fun PhoneRoot(state: MeshAppState, engine: ShareEngine? = null) {
     }
 }
 
-/** 历史页：带返回头的 [HistoryScreen] 包装，从「我」页进入，使 §4 必备的历史页在真实导航中可达。 */
-@Composable
-private fun HistoryPane(
-    items: List<com.welape.meshdrop.mock.MockHistoryItem>,
-    onBack: () -> Unit,
-    onOpen: (String) -> Unit = {},
-) {
-    val mesh = MeshTheme.colors
-    Column(modifier = Modifier.fillMaxSize().background(mesh.canvas)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(mesh.canvas)
-                .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MeshIconBtn(
-                icon = Icons.AutoMirrored.Outlined.ArrowBack,
-                contentDescription = stringResource(R.string.common_back),
-                bordered = true,
-                sizeDp = 36.dp,
-                onClick = onBack,
-            )
-            Spacer(Modifier.weight(1f))
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            HistoryScreen(items = items, onOpen = onOpen)
+internal fun queryUriMeta(ctx: Context, uri: Uri): Pair<String, Long> {
+    var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+    var size = 0L
+    runCatching {
+        ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (c.moveToFirst()) {
+                val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
+                if (nameIdx >= 0) name = c.getString(nameIdx) ?: name
+                if (sizeIdx >= 0) size = c.getLong(sizeIdx)
+            }
         }
     }
+    return name to size
 }
 
 @Composable
@@ -324,34 +345,39 @@ fun BottomNavBar(
     activeTransfers: Int = 0,
     onPickTab: (MeshTab) -> Unit,
 ) {
-    val mesh = MeshTheme.colors
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(mesh.surface)
-            .padding(PaddingValues(horizontal = 8.dp, vertical = 6.dp)),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        val tabs = listOf(
-            Triple(MeshTab.DISCOVER, Icons.Outlined.Radar, stringResource(R.string.nav_discovery)),
-            Triple(MeshTab.CHAT, Icons.Outlined.ChatBubbleOutline, stringResource(R.string.nav_chat)),
-            Triple(MeshTab.TRANSFER, Icons.Outlined.SwapVert, stringResource(R.string.nav_transfer)),
-            Triple(MeshTab.ME, Icons.Outlined.Person, stringResource(R.string.nav_me)),
-        )
-        tabs.forEach { (tab, icon, label) ->
-            NavTabItem(
-                icon = icon,
-                label = label,
-                badge = when (tab) {
-                    MeshTab.CHAT -> chatUnread
-                    MeshTab.TRANSFER -> activeTransfers
-                    else -> 0
-                },
-                selected = state.tab == tab,
-                onClick = { onPickTab(tab) },
-                modifier = Modifier.weight(1f),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .dropletCapsule()
+                .padding(PaddingValues(horizontal = 6.dp, vertical = 5.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val tabs = listOf(
+                Triple(MeshTab.DISCOVER, Icons.Outlined.Radar, stringResource(R.string.nav_discovery_short)),
+                Triple(MeshTab.CHAT, Icons.Outlined.ChatBubbleOutline, stringResource(R.string.nav_chat_short)),
+                Triple(MeshTab.TRANSFER, Icons.Outlined.SwapVert, stringResource(R.string.nav_transfer_short)),
+                Triple(MeshTab.ME, Icons.Outlined.Person, stringResource(R.string.nav_me_short)),
             )
+            tabs.forEach { (tab, icon, label) ->
+                NavTabItem(
+                    icon = icon,
+                    label = label,
+                    badge = when (tab) {
+                        MeshTab.CHAT -> chatUnread
+                        MeshTab.TRANSFER -> activeTransfers
+                        else -> 0
+                    },
+                    selected = state.tab == tab,
+                    onClick = { onPickTab(tab) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -367,12 +393,12 @@ private fun NavTabItem(
 ) {
     val mesh = MeshTheme.colors
     val bg = if (selected) mesh.limeFill else Color.Transparent
-    val fg = if (selected) Ink else mesh.textSecondary
+    val fg = if (selected) mesh.accent else mesh.textSecondary
     Box(
         modifier = modifier
-            .height(64.dp)
-            .padding(horizontal = 4.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(52.dp)
+            .padding(horizontal = 3.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(999.dp))
             .clickable(onClick = onClick)
             .background(bg),
         contentAlignment = Alignment.Center,
@@ -382,31 +408,35 @@ private fun NavTabItem(
             verticalArrangement = Arrangement.Center,
         ) {
             Box(contentAlignment = Alignment.TopEnd) {
-                Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(22.dp))
+                Icon(imageVector = icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
                 if (badge > 0) {
                     Box(
                         Modifier
-                            .size(12.dp)
+                            .size(13.dp)
                             .clip(CircleShape)
-                            .background(MeshTheme.colors.flame),
+                            .background(mesh.accent),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = badge.toString(),
                             style = TextStyle(
-                                fontFamily = GeistMono, fontWeight = FontWeight.W700,
-                                fontSize = 8.sp, color = androidx.compose.ui.graphics.Color.White,
+                                fontFamily = GeistMono,
+                                fontWeight = FontWeight.W700,
+                                fontSize = 8.sp,
+                                color = mesh.onAccent,
                             ),
                         )
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = Geist, fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
-                    fontSize = 10.sp, color = fg, letterSpacing = 0.4.sp,
+                    fontFamily = Geist,
+                    fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
+                    fontSize = 10.5.sp,
+                    color = fg,
                 ),
             )
         }

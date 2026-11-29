@@ -1,10 +1,6 @@
 import SwiftUI
+import MeshDropKit
 
-/// Radar — MeshDrop 核心组件。
-/// - 中心 60×60 实心黑圆 + YOU + 小 mono IP
-/// - 3 环同心圆
-/// - sweep（旋转扫描臂 4.5s）+ pulse（设备点 halo 2.6s）
-/// - 设备点 lime halo (52×52) + avatar dot + label
 public struct Radar: View {
     public enum Mode { case sweep, pulse }
 
@@ -12,7 +8,8 @@ public struct Radar: View {
     var mode: Mode = .sweep
     var selectedDevice: MockDevice? = nil
     var meIP: String = "—"
-    var diameter: CGFloat = 310
+    var diameter: CGFloat = 300
+    var onSelect: ((MockDevice) -> Void)? = nil
 
     @Environment(\.colorScheme) private var scheme
     @State private var sweepAngle: Double = 0
@@ -21,199 +18,186 @@ public struct Radar: View {
     public init(devices: [MockDevice], mode: Mode = .sweep,
                 selectedDevice: MockDevice? = nil,
                 meIP: String = "—",
-                diameter: CGFloat = 310) {
+                diameter: CGFloat = 300,
+                onSelect: ((MockDevice) -> Void)? = nil) {
         self.devices = devices
         self.mode = mode
         self.selectedDevice = selectedDevice
         self.meIP = meIP
         self.diameter = diameter
+        self.onSelect = onSelect
     }
 
     public var body: some View {
         ZStack {
-            // 背景 + 环
             radarBackground
-
-            // 同心环 + 罗盘字母
             radarRings
-
-            // sweep arm
             if mode == .sweep {
                 sweepArm
             }
-
-            // 设备点
-            ForEach(devices) { d in
-                deviceDot(d)
-            }
-
-            // 中心 YOU
-            centerNode
-
-            // 选中设备的虚线连接
             if let sel = selectedDevice {
                 selectionLine(to: sel)
             }
+            ForEach(devices) { d in
+                deviceDot(d)
+            }
+            centerNode
         }
         .frame(width: diameter, height: diameter)
         .onAppear {
-            withAnimation(.linear(duration: 4.5).repeatForever(autoreverses: false)) {
+            withAnimation(.linear(duration: 5.5).repeatForever(autoreverses: false)) {
                 sweepAngle = 360
             }
-            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
                 pulseStep = 1
             }
         }
     }
 
     private var ringColor: Color {
-        scheme == .dark ? Color.white.opacity(0.12) : MeshDropColor.ink12
-    }
-
-    private var bgColor: Color {
-        scheme == .dark ? MeshDropColor.dink2.opacity(0.6) : MeshDropColor.card.opacity(0.5)
+        scheme == .dark ? Color.white.opacity(0.14) : MeshDropColor.limeDeep.opacity(0.18)
     }
 
     private var radarBackground: some View {
         Circle()
-            .fill(bgColor)
+            .fill(.ultraThinMaterial)
             .overlay(
-                Circle().strokeBorder(ringColor, lineWidth: 1)
+                RadialGradient(
+                    colors: [
+                        MeshDropColor.lime.opacity(scheme == .dark ? 0.16 : 0.14),
+                        .clear
+                    ],
+                    center: .center,
+                    startRadius: 8,
+                    endRadius: diameter * 0.5
+                )
+                .clipShape(Circle())
             )
             .overlay(
-                // 内部 gradient 微光
-                RadialGradient(colors: [
-                    MeshDropColor.lime.opacity(scheme == .dark ? 0.08 : 0.12),
-                    .clear
-                ], center: .center, startRadius: 0, endRadius: diameter * 0.5)
+                Circle().strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(scheme == .dark ? 0.28 : 0.92),
+                            MeshDropColor.lime.opacity(0.20),
+                            Color.white.opacity(scheme == .dark ? 0.05 : 0.35)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
             )
+            .shadow(color: Color.black.opacity(scheme == .dark ? 0.36 : 0.08), radius: 18, x: 0, y: 8)
     }
 
-    @ViewBuilder
     private var radarRings: some View {
         ZStack {
-            ForEach([1.0, 0.66, 0.33], id: \.self) { factor in
-                Circle().stroke(ringColor, style: StrokeStyle(lineWidth: 0.7, dash: [3, 4]))
+            ForEach([0.68, 0.36], id: \.self) { factor in
+                Circle()
+                    .stroke(ringColor, lineWidth: 0.8)
                     .frame(width: diameter * factor, height: diameter * factor)
             }
-            // 十字线
-            Path { p in
-                let r = diameter / 2
-                p.move(to: CGPoint(x: 0, y: r)); p.addLine(to: CGPoint(x: diameter, y: r))
-                p.move(to: CGPoint(x: r, y: 0)); p.addLine(to: CGPoint(x: r, y: diameter))
-            }
-            .stroke(ringColor, style: StrokeStyle(lineWidth: 0.5, dash: [2, 4]))
-
-            // N / E / S / W
-            ForEach(["N", "E", "S", "W"], id: \.self) { dir in
-                Text(dir)
-                    .font(MeshDropFont.mono(9.5, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.35) : MeshDropColor.ink45)
-                    .offset(compassOffset(dir))
-            }
         }
     }
 
-    private func compassOffset(_ dir: String) -> CGSize {
-        let inset: CGFloat = 8
-        let r = diameter / 2 - inset
-        switch dir {
-        case "N": return CGSize(width: 0, height: -r)
-        case "E": return CGSize(width: r, height: 0)
-        case "S": return CGSize(width: 0, height: r)
-        case "W": return CGSize(width: -r, height: 0)
-        default:  return .zero
-        }
-    }
-
-    @ViewBuilder
     private var sweepArm: some View {
-        ZStack {
-            // 扇形渐变臂
-            AngularGradient(
-                gradient: Gradient(stops: [
-                    .init(color: MeshDropColor.lime.opacity(0), location: 0.0),
-                    .init(color: MeshDropColor.lime.opacity(0.32), location: 0.10),
-                    .init(color: MeshDropColor.lime.opacity(0.0), location: 0.20),
-                    .init(color: .clear, location: 1.0)
-                ]),
-                center: .center,
-                startAngle: .degrees(0),
-                endAngle: .degrees(360)
-            )
-            .mask(Circle().frame(width: diameter, height: diameter))
-            .frame(width: diameter, height: diameter)
-            .rotationEffect(.degrees(sweepAngle))
-        }
+        AngularGradient(
+            gradient: Gradient(stops: [
+                .init(color: MeshDropColor.lime.opacity(0), location: 0.0),
+                .init(color: MeshDropColor.lime.opacity(0.24), location: 0.12),
+                .init(color: .clear, location: 0.22),
+                .init(color: .clear, location: 1.0)
+            ]),
+            center: .center,
+            startAngle: .degrees(0),
+            endAngle: .degrees(360)
+        )
+        .clipShape(Circle())
+        .frame(width: diameter, height: diameter)
+        .rotationEffect(.degrees(sweepAngle))
+        .allowsHitTesting(false)
+    }
+
+    private var centerNodeDiameter: CGFloat {
+        min(56, max(40, diameter * 0.20))
+    }
+
+    private var dotAvatarSize: CGFloat {
+        diameter < 220 ? 28 : 34
+    }
+
+    private func deviceOffset(_ d: MockDevice) -> CGPoint {
+        let r = max(1, diameter / 2 - 32)
+        let normDist = DuoLayoutPolicy.radarNormalizedDistance(d.dist, diameter: diameter)
+        let angleRad = (d.angle - 90) * .pi / 180
+        return CGPoint(
+            x: cos(angleRad) * normDist * r,
+            y: sin(angleRad) * normDist * r
+        )
     }
 
     private func deviceDot(_ d: MockDevice) -> some View {
-        let r = diameter / 2 - 30
-        let angleRad = (d.angle - 90) * .pi / 180        // 顶部=N
-        let x = cos(angleRad) * d.dist * r
-        let y = sin(angleRad) * d.dist * r
+        let pt = deviceOffset(d)
         let isSel = selectedDevice?.id == d.id
+        let avatarSize = dotAvatarSize
 
         return ZStack {
-            // halo
             Circle()
-                .fill((isSel ? MeshDropColor.flame : MeshDropColor.lime).opacity(0.18))
-                .frame(width: 52, height: 52)
-                .scaleEffect(0.85 + 0.25 * pulseStep)
-                .opacity(0.7 - 0.5 * pulseStep)
+                .fill(MeshDropColor.lime.opacity(0.18))
+                .frame(width: avatarSize + 14, height: avatarSize + 14)
+                .scaleEffect(0.88 + 0.22 * pulseStep)
+                .opacity(0.65 - 0.4 * pulseStep)
 
-            // avatar
-            Avatar(initials: d.initials, color: d.color, size: 30)
+            Avatar(initials: d.initials, color: d.color, size: avatarSize, ring: isSel ? .lime : .none)
 
-            // label
-            HStack(spacing: 4) {
-                Text(d.who).font(MeshDropFont.body(11, weight: .semibold))
-                Text("\(d.rtt)ms").font(MeshDropFont.mono(9.5))
-                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.6) : MeshDropColor.ink60)
-                    .monospacedDigit()
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(
-                Capsule().fill(scheme == .dark ? MeshDropColor.dink2.opacity(0.92) : MeshDropColor.card.opacity(0.92))
-            )
-            .overlay(
-                Capsule().strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 0.5)
-            )
-            .offset(x: 0, y: 28)
+            Text(d.who)
+                .font(MeshDropFont.body(diameter < 220 ? 10 : 11, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(
+                    Capsule().strokeBorder(
+                        isSel ? MeshDropColor.lime : Color.white.opacity(scheme == .dark ? 0.16 : 0.75),
+                        lineWidth: 0.8
+                    )
+                )
+                .offset(x: 0, y: avatarSize * 0.5 + 10)
         }
-        .offset(x: x, y: y)
+        .offset(x: pt.x, y: pt.y)
+        .onTapGesture { onSelect?(d) }
     }
 
     private var centerNode: some View {
-        ZStack {
-            Circle().fill(scheme == .dark ? MeshDropColor.dink : MeshDropColor.ink)
-                .frame(width: 60, height: 60)
-            VStack(spacing: 0) {
-                Text("YOU")
-                    .font(MeshDropFont.mono(10, weight: .bold))
-                    .tracking(1.5)
-                    .foregroundStyle(MeshDropColor.lime)
-                Text(meIP)
-                    .font(MeshDropFont.mono(8))
-                    .foregroundStyle(scheme == .dark ? MeshDropColor.dpaper.opacity(0.7) : MeshDropColor.paper.opacity(0.8))
-                    .padding(.top, 1)
-            }
+        let size = centerNodeDiameter
+        return ZStack {
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [MeshDropColor.limeDeep, MeshDropColor.lime],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size, height: size)
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.45), lineWidth: 1))
+                .shadow(color: MeshDropColor.limeDeep.opacity(0.35), radius: 10, x: 0, y: 4)
+            Image(systemName: "iphone.radiowaves.left.and.right")
+                .font(.system(size: size * 0.36, weight: .semibold))
+                .foregroundStyle(.white)
         }
+        .allowsHitTesting(false)
     }
 
     private func selectionLine(to d: MockDevice) -> some View {
-        let r = diameter / 2 - 30
-        let angleRad = (d.angle - 90) * .pi / 180
-        let x = cos(angleRad) * d.dist * r
-        let y = sin(angleRad) * d.dist * r
+        let pt = deviceOffset(d)
 
         return Path { p in
-            p.move(to: CGPoint(x: diameter/2, y: diameter/2))
-            p.addLine(to: CGPoint(x: diameter/2 + x, y: diameter/2 + y))
+            p.move(to: CGPoint(x: diameter / 2, y: diameter / 2))
+            p.addLine(to: CGPoint(x: diameter / 2 + pt.x, y: diameter / 2 + pt.y))
         }
-        .stroke(MeshDropColor.flame, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        .stroke(MeshDropColor.lime.opacity(0.65), style: StrokeStyle(lineWidth: 1.3, dash: [4, 4]))
         .frame(width: diameter, height: diameter)
+        .allowsHitTesting(false)
     }
 }

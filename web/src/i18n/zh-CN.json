@@ -1,131 +1,206 @@
 {
   "common": {
-    "accept": "接受",
+    "accept": "接收",
     "cancel": "取消",
     "reject": "拒绝",
     "send": "发送",
+    "close": "关闭",
     "online": "在线",
     "offline": "离线",
     "retry": "重试",
     "delete": "删除",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyFailed": "复制失败",
+    "download": "保存",
+    "preview": "预览",
+    "expand": "展开",
+    "openNewTab": "新标签打开",
     "me": "我",
-    "sessionOnly": "仅本会话",
-    "guest": "访客身份",
-    "guestDuo": "浏览器访问",
-    "destroyOnClose": "局域网连接",
-    "gatewayTLS": "HTTPS · TLS 1.3",
-    "lanOnly": "LAN ONLY",
-    "sha256Verify": "SHA-256 校验",
-    "count": "{{n}} 件",
-    "noOnlineDevices": "无在线设备"
+    "sessionOnly": "当前会话",
+    "guest": "浏览器会话",
+    "guestDuo": "浏览器",
+    "destroyOnClose": "局域网直连",
+    "gatewayTLS": "TLS 1.3",
+    "lanOnly": "局域网",
+    "sha256Verify": "SHA-256",
+    "count": "{{n}} 项",
+    "noOnlineDevices": "暂无附近设备"
   },
   "app": {
-    "previewBanner": "MESHDROP · WEB",
-    "roomLiving": "客厅",
+    "previewBanner": "MeshDrop",
+    "roomLiving": "局域网",
     "nav": {
-      "main": "主页",
-      "chat": "聊天",
+      "main": "工作台",
+      "chat": "对话",
       "receive": "接收",
       "transfer": "传输",
       "clipboard": "剪贴板",
-      "history": "历史",
-      "pairing": "配对",
+      "history": "记录",
+      "pairing": "连接",
       "settings": "设置"
     },
     "theme": {
       "light": "浅色",
       "dark": "深色",
-      "system": "跟随系统"
+      "system": "自动"
+    },
+    "lang": {
+      "label": "语言"
     }
+  },
+  "workspace": {
+    "devices": "附近设备",
+    "radar": "冰川雷达",
+    "clipboard": "剪贴板",
+    "transfers": "传输与记录",
+    "settings": "偏好设置",
+    "dropToPeer": "松开立即发送给 {{who}}",
+    "dropAnywhere": "拖放文件到这里发送",
+    "attachFiles": "选择文件或媒体",
+    "pushClipboard": "推送剪贴板",
+    "pasteFilesSent": "已粘贴并发送 {{count}} 个文件",
+    "clipboardPushed": "已推送剪贴板给 {{who}}",
+    "clipboardEmpty": "剪贴板为空，可直接粘贴内容发送",
+    "emptyStream": "拖入任意文件、直接粘贴截图，或输入消息开始分享",
+    "radarHint": "点击设备开启对话，或直接将文件拖到设备水滴上发送",
+    "gatewayHost": "网关 · {{name}}"
+  },
+  "media": {
+    "loading": "正在载入预览…",
+    "loadPreview": "载入预览",
+    "loadFailed": "无法在线预览，可保存至本地查看",
+    "truncated": "仅预览前 256 KB",
+    "readerTitle": "{{name}}",
+    "lightboxLabel": "图片预览：{{name}}",
+    "copyContent": "复制内容",
+    "expandReader": "展开阅读",
+    "expandLines": "展开全文 ({{n}} 行)",
+    "collapseText": "收起",
+    "readerView": "阅读视图",
+    "pdfPreview": "PDF 预览",
+    "audioTrack": "音频",
+    "videoClip": "视频",
+    "markdownDoc": "文档",
+    "codeSnippet": "代码 / 文本"
+  },
+  "composer": {
+    "emoji": "插入表情",
+    "emojiCat": {
+      "recent": "最近使用",
+      "smileys": "笑脸与情绪",
+      "gestures": "手势动作",
+      "objects": "设备与文件",
+      "symbols": "符号标记"
+    },
+    "recordVoice": "录制语音消息",
+    "recordingVoice": "正在录音…",
+    "sendVoice": "发送语音",
+    "micDenied": "无法访问麦克风，请检查浏览器权限",
+    "attachPhotoVideo": "照片与视频",
+    "attachAudio": "音频文件",
+    "attachDocs": "PDF 与文档",
+    "attachAny": "任意文件"
+  },
+  "vpn": {
+    "section": "跨网段与 IP 直连",
+    "active": "跨网段直连已启用",
+    "standby": "支持指定 IP 直连",
+    "addTitle": "连接跨网段 / 直连 IP",
+    "placeholder": "对端内网 IP 或主机名:端口",
+    "connectBtn": "连接",
+    "savedEndpoints": "已配置的直连节点",
+    "connectedToast": "已添加直连节点 {{endpoint}}",
+    "invalidHost": "请输入有效的 IP 或主机地址"
   },
   "statusBar": {
     "connected": "已连接",
-    "offline": "离线",
-    "gatewayWss": "GATEWAY · WSS",
-    "peers": "{{n}} 台设备"
+    "offline": "未连接",
+    "gatewayWss": "WSS",
+    "peers": "{{n}} 台在线"
   },
   "browserChrome": {
-    "roomHint": "房间 · {{room}}"
+    "roomHint": "{{room}}"
   },
   "hero": {
     "onlineCount": "{{n}} 在线",
-    "noInstall": "无需安装",
-    "guest": "浏览器访问",
-    "titleLine1": "你的浏览器,",
-    "titleLine2": "通过桌面端，连接附近设备。",
-    "body": "通过 <mono>{{host}}</mono> 上的 MeshDrop 收发文件。请选择附近设备，并保持接收端 MeshDrop 打开；首次传输需要对方确认配对。",
-    "dragToSend": "拖即发",
-    "lanZeroCloud": "LAN ONLY · 零云",
-    "pasteToShare": "粘贴即分享",
-    "hostUnknown": "本 gateway"
+    "noInstall": "免安装",
+    "guest": "局域网",
+    "titleLine1": "附近设备，",
+    "titleLine2": "即拖即达。",
+    "body": "已通过 <mono>{{host}}</mono> 接入局域网。",
+    "dragToSend": "拖放发送",
+    "lanZeroCloud": "局域网直连",
+    "pasteToShare": "粘贴即发",
+    "hostUnknown": "本地网关"
   },
   "discovery": {
-    "nearby": "附近",
-    "whoAreYou": "中转设备",
-    "visibleStatus": "网关已连接",
-    "anonymousVisitor": "文件由这台设备转发",
-    "selectedHint": "已选中 {{who}}，拖文件或粘贴文字发送"
+    "nearby": "设备",
+    "whoAreYou": "本机网关",
+    "visibleStatus": "已连接",
+    "anonymousVisitor": "局域网桥接",
+    "selectedHint": "已选中 {{who}}"
   },
   "session": {
-    "title": "最近传输",
-    "open": "open",
-    "live": "live · {{state}}",
-    "preview": "离线预览"
+    "title": "传输动态",
+    "open": "在线",
+    "live": "{{state}}",
+    "preview": "演示模式"
   },
   "dropZone": {
-    "dropToSend": "放手即发",
-    "dragZone": "拖即发",
-    "dropAnything": "把任何东西拖进来",
-    "dragAnythingHere": "把任何东西拖到这里",
-    "toPeer": "→ {{who}}",
-    "targetHint": "当前目标：{{who}} · 拖文件 / 文件夹直接发送",
-    "defaultHint": "⤓ 文件夹也行 · 单文件最大 4 GB · 文字 / 链接也接受",
-    "chooseFiles": "选择文件…",
-    "pasteTextLink": "贴文字 / 链接"
+    "dropToSend": "松开即发",
+    "dragZone": "发送文件",
+    "dropAnything": "松开立即发送",
+    "dragAnythingHere": "拖放文件到这里",
+    "toPeer": "发送给 {{who}}",
+    "targetHint": "发送至 {{who}}",
+    "defaultHint": "支持视频、音频、图片、PDF、Markdown 及任意文件",
+    "chooseFiles": "选择文件",
+    "pasteTextLink": "发送文本"
   },
   "paste": {
-    "title": "贴文字 / 链接",
-    "placeholder": "粘贴文字、链接、代码片段，发给当前选中的设备…",
-    "sendArrow": "发送 →"
+    "title": "发送文本",
+    "placeholder": "粘贴文字、链接或代码片段…",
+    "sendArrow": "发送"
   },
   "toast": {
     "filesSent": "已发送 {{count}} 个文件给 {{who}}",
     "sendFailed": "发送失败：{{error}}",
-    "noDevice": "没有可发送的设备",
-    "textSent": "已发送文字给 {{who}}",
-    "selectDeviceFirst": "请先选择一台设备",
-    "filesQueued": "已提交 {{count}} 个文件给 {{who}}，请查看下方传输结果，并在手机确认配对或接收。",
-    "uploading": "正在上传文件到 Mac…"
+    "noDevice": "暂无可用设备",
+    "textSent": "已发送给 {{who}}",
+    "selectDeviceFirst": "请先选择设备",
+    "filesQueued": "正在发送 {{count}} 个文件给 {{who}}",
+    "uploading": "正在上传…"
   },
   "chat": {
     "peers": "设备",
-    "selectToStart": "选择设备开始对话",
-    "noMessages": "还没有文字消息",
-    "composerPlaceholder": "写一条消息… · Enter 发送",
-    "composerSelectFirst": "先选一个设备"
+    "selectToStart": "选择一台设备开始",
+    "noMessages": "拖放文件、粘贴图片或输入文字立即发送",
+    "composerPlaceholder": "输入消息，粘贴图片或拖入文件…",
+    "composerSelectFirst": "请先在左侧选择设备"
   },
   "receive": {
-    "noPendingOffer": "没有待审项",
-    "mainPaused": "MainPage 已暂停 · paused",
-    "incomingWantsToSend": "对方想发给你 · {{who}}",
-    "unknownPeer": "未知设备",
-    "paired": "已配对",
-    "noteLabel": "文字便签",
-    "confirmAccept": "你确认接收吗？",
-    "reject": "× 不接收",
-    "acceptAndOpen": "接收并打开 →",
-    "fileMeta": "{{pages}} 页 · HTTPS · TLS 1.3"
+    "noPendingOffer": "暂无待确认文件",
+    "mainPaused": "待接收",
+    "incomingWantsToSend": "{{who}} 发来文件",
+    "unknownPeer": "局域网设备",
+    "paired": "已信任",
+    "noteLabel": "附言",
+    "confirmAccept": "接收确认",
+    "reject": "拒绝",
+    "acceptAndOpen": "接收",
+    "fileMeta": "{{pages}} 页"
   },
   "transfer": {
     "eyebrow": "传输",
-    "headline": "{{total}} 个任务{{progress}} · <done>{{done}}</done>",
-    "headlineProgressSuffix": "在路上",
-    "headlineDone": "{{n}} 已完成",
-    "queue": "队列 · {{n}} 件",
-    "active": "ACTIVE · 进行中 · {{n}} 件",
-    "waitingToSend": "等待发送",
-    "cancel": "取消传输",
-    "retry": "重试发送",
+    "headline": "{{total}} 项传输{{progress}} · <done>{{done}}</done>",
+    "headlineProgressSuffix": "进行中",
+    "headlineDone": "{{n}} 完成",
+    "queue": "排队 {{n}}",
+    "active": "{{n}} 项",
+    "waitingToSend": "等待对方确认",
+    "cancel": "取消",
+    "retry": "重试",
     "filter": {
       "all": "全部",
       "send": "发送",
@@ -138,195 +213,177 @@
       "receiving": "接收中",
       "done": "已完成",
       "failed": "失败",
-      "queued": "排队中"
+      "queued": "等待中"
     },
-    "waitingApproval": "等待对方连接、配对或接收，请打开对方设备的 MeshDrop 并确认。",
-    "canceled": "传输已取消"
+    "waitingApproval": "等待对方确认接收",
+    "canceled": "已取消"
   },
   "speedChart": {
-    "title": "实时吞吐",
-    "up": "↑ 上行",
-    "down": "↓ 下行",
-    "peakUp": "peak ↑ {{value}}",
-    "peakDown": "peak ↓ {{value}}",
-    "liveSamples": "live samples",
-    "waitingSamples": "waiting for samples"
+    "title": "实时速率",
+    "up": "发送",
+    "down": "接收",
+    "peakUp": "↑ {{value}}",
+    "peakDown": "↓ {{value}}",
+    "liveSamples": "实时",
+    "waitingSamples": "空闲"
   },
   "clipboard": {
     "eyebrow": "剪贴板",
-    "headline": "推送一段文字到附近设备",
-    "subtitle": "显式推送 —— 由你点一下才发送，不是后台静默同步。链接 / 代码 / 普通文本会自动归类。",
+    "headline": "跨设备剪贴板",
+    "subtitle": "",
     "itemCount": "{{n}} 条",
-    "pushTo": "推送到",
-    "readSystem": "⎘ 读取系统剪贴板",
-    "composerPlaceholder": "粘贴或输入要推送的内容…",
+    "pushTo": "发送至",
+    "readSystem": "读取系统剪贴板",
+    "composerPlaceholder": "粘贴文本、链接或代码推送至目标设备…",
     "pushing": "推送中…",
-    "push": "↑ 推送 · PUSH",
-    "inbox": "收到的剪贴板",
-    "empty": "还没有收到剪贴板",
-    "fromMe": "↑ 我",
-    "fromPeer": "↓ {{who}}",
-    "copy": "⌘C COPY"
+    "push": "推送",
+    "inbox": "收到的内容",
+    "empty": "暂无收到的剪贴板内容",
+    "fromMe": "我",
+    "fromPeer": "{{who}}",
+    "copy": "复制"
   },
   "history": {
-    "eyebrow": "历史",
-    "headline": "这台浏览器上发生过的 {{total}} 件事",
-    "subtitle": "访客身份下，历史只保留在内存里 — 关掉浏览器即清空。永久记录请在 native 端开启。",
-    "recvSendCount": "{{recv}} 收 / {{send}} 发",
+    "eyebrow": "记录",
+    "headline": "共 {{total}} 条记录",
+    "subtitle": "",
+    "recvSendCount": "{{recv}} 收 · {{send}} 发",
     "failedCount": "{{n}} 失败",
-    "empty": "还没有任何收发",
-    "transferring": "↑ {{progress}}% · 进行中",
-    "queued": "· 排队中",
-    "failed": "✕ 失败",
-    "done": "✓ 已完成",
-    "imageCount": "{{n}} 张 · HEIC",
-    "download": "下载",
-    "fromPeer": "↓ FROM {{peer}}",
-    "toPeer": "↑ TO {{peer}}",
-    "incoming": "INCOMING · 收到",
-    "outgoing": "OUTGOING · 发出",
+    "empty": "暂无收发记录",
+    "transferring": "{{progress}}%",
+    "queued": "等待中",
+    "failed": "失败",
+    "done": "已完成",
+    "imageCount": "{{n}} 张图片",
+    "download": "保存",
+    "clearAll": "清空记录",
+    "fromPeer": "来自 {{peer}}",
+    "toPeer": "发给 {{peer}}",
+    "incoming": "收到",
+    "outgoing": "发出",
     "day": {
-      "today": "今天 · {{n}} 件",
-      "yesterday": "昨天 · {{n}} 件",
-      "earlier": "早些时候 · {{n}} 件"
+      "today": "今天 · {{n}}",
+      "yesterday": "昨天 · {{n}}",
+      "earlier": "更早 · {{n}}"
     }
   },
   "pairing": {
-    "eyebrow": "配对",
-    "titleLine1": "把这台浏览器,",
-    "titleLine2": "加入你的 MeshDrop 网",
-    "intro": "输入桌面端「设置 → Web 访问」中显示的 6 字符配对码，即可通过这台设备使用局域网传输。",
+    "eyebrow": "连接网关",
+    "titleLine1": "连接本地网关",
+    "titleLine2": "输入 6 位配对码",
+    "intro": "打开桌面端 MeshDrop「设置 → Web 访问」获取配对码。",
     "gateway": {
-      "notConfigured": "当前未配置 native Web Gateway。输入运行 MeshDrop native 端的地址后再配对。",
+      "label": "网关地址",
+      "edit": "更改地址",
+      "notConfigured": "请输入运行 MeshDrop 桌面端的局域网 HTTPS 地址",
       "placeholder": "https://192.168.1.12:7384",
-      "save": "保存 gateway",
-      "saved": "gateway · {{endpoint}}",
-      "example": "例: https://192.168.1.12:7384 或 https://127.0.0.1:7384",
-      "online": "● ONLINE · 已连接 gateway",
-      "unpaired": "○ 未配对 · UNPAIRED",
-      "connecting": "◌ 连接中 · CONNECTING",
-      "controlPath": "WEB GATEWAY · /api/v1/control",
-      "unpair": "解配 · UNPAIR",
-      "needGateway": "请先设置 native Web Gateway 地址",
-      "urlInvalid": "gateway URL 无效",
-      "urlLocal": "请输入当前页面的源地址、localhost 或局域网私有 IP 地址。",
-      "urlScheme": "gateway URL 必须以 https:// 开头"
+      "save": "保存",
+      "saved": "{{endpoint}}",
+      "example": "例如 https://192.168.1.12:7384",
+      "online": "已连接",
+      "unpaired": "未配对",
+      "connecting": "连接中…",
+      "controlPath": "/api/v1/control",
+      "unpair": "断开连接",
+      "needGateway": "请先填写有效的网关地址",
+      "urlInvalid": "网关地址格式无效",
+      "urlLocal": "请输入当前页面源地址、localhost 或局域网私有 IP 地址",
+      "urlScheme": "网关地址必须以 https:// 开头"
     },
     "code": {
-      "placeholder": "LR · 4K7M",
-      "pairing": "配对中…",
-      "submit": "配对 →",
-      "invalid": "代码无效或已过期",
-      "hint": "在桌面端「设置 → Web 访问」中找到 6 字符配对码，输入这里",
-      "label": "● 6 字符代码 · 30s",
-      "sessionLimited": "限本会话",
-      "unknown": "gateway 尚未下发配对代码。"
+      "placeholder": "输入 6 位配对码",
+      "pairing": "正在连接…",
+      "submit": "连接",
+      "invalid": "配对码无效或已过期",
+      "hint": "按 Enter 直接连接",
+      "label": "6 位配对码",
+      "sessionLimited": "当前会话",
+      "unknown": "—"
     },
     "pending": {
-      "title": "待审配对 · {{who}}",
+      "title": "{{who}} 请求配对",
       "reject": "拒绝",
-      "trust": "信任并记住"
+      "trust": "信任并连接"
     },
-    "fingerprint": "当前网关设备指纹",
-    "fingerprintPeerSame": "对方应看到同样 8 组",
-    "fingerprintUnknown": "gateway 尚未上报指纹，暂无可核对的内容。",
-    "scanWithApp": "用 native app 扫码",
-    "qrUnavailable": "二维码不可用 —— 请改用 6 字符代码。",
-    "qrAlt": "配对二维码",
-    "steps": {
-      "title": "三步说明 · 3-STEP GUIDE",
-      "step": "STEP {{idx}} / 3",
-      "s1": {
-        "title": "同一局域网",
-        "body": "确认两台设备连在同一 Wi-Fi 或交换机下，没有客户端隔离。"
-      },
-      "s2": {
-        "title": "连接浏览器",
-        "body": "使用 Mac「设置 → Web 访问」中的地址和配对码登录。浏览器不会生成手机配对码。"
-      },
-      "s3": {
-        "title": "在手机确认接收",
-        "body": "打开手机 MeshDrop。首次发送时核对网关指纹、确认配对，再接受文件；结果会显示在传输列表。"
-      }
-    },
-    "connectedTitle": "已连接到",
-    "connectedBody": "浏览器通过这台设备收发文件。首次发送到手机时，请在手机 MeshDrop 中确认配对与接收请求。",
-    "startSending": "选择设备并发送文件"
+    "fingerprint": "网关安全指纹",
+    "fingerprintPeerSame": "SHA-256",
+    "fingerprintUnknown": "连接后显示网关指纹",
+    "connectedTitle": "已连接至",
+    "connectedBody": "",
+    "startSending": "进入工作台"
   },
   "settings": {
     "eyebrow": "设置",
-    "titleLead": "浏览器即用,",
-    "titleTail": " 但仍然可以调.",
-    "subtitle": "访客身份下的偏好只对当前标签页生效；想跨设备同步的偏好请在 native 端配置。",
+    "titleLead": "偏好与连接",
+    "titleTail": "",
+    "subtitle": "",
+    "appearance": {
+      "section": "外观与语言",
+      "theme": "外观主题",
+      "language": "界面语言"
+    },
     "visibility": {
-      "section": "可见性 · VISIBILITY",
-      "showInRadar": "在他人雷达里露脸",
-      "showInRadarHint": "仅本端偏好 · 实际 mDNS 广播由 native 端控制。关闭只在本浏览器记住选择。",
-      "scope": "可被谁连接",
-      "scopeHint": "仅本端偏好 · 真正的接入控制需在 native 端设置；这里只跨刷新记住。",
-      "rememberBrowser": "访客身份记住浏览器",
-      "rememberBrowserHint": "关闭即关页清空（推荐）。打开后保留 session token 让自动重连工作；关闭会立即清掉。",
+      "section": "设备与会话",
+      "showInRadar": "在雷达中可见",
+      "scope": "允许连接范围",
+      "rememberBrowser": "保持当前浏览器登录",
       "scopeOptions": {
-        "lanAll": "LAN 内全部",
-        "paired": "已配对设备",
-        "inviteLink": "邀请链接"
+        "lanAll": "局域网全部",
+        "paired": "已信任设备",
+        "inviteLink": "仅邀请"
       }
     },
     "security": {
-      "section": "安全 · SECURITY",
-      "mockSession": "● MOCK SESSION",
-      "fingerprintVerify": "SHA-256 指纹校验",
-      "gatewayWss": "GATEWAY · WSS",
-      "fingerprintLabel": "指纹 · {{fingerprint}}",
-      "autoAccept": "未配对设备的文件 offer 自动接收",
-      "autoAcceptHint": "不推荐 · 仅在你完全控制 LAN 时打开。",
-      "notify": "收到文件 / 剪贴板时弹通知",
-      "notifyHint": "需要浏览器通知权限；关闭后即使有权限也不弹。"
+      "section": "接收与通知",
+      "mockSession": "演示模式",
+      "fingerprintVerify": "指纹核验",
+      "gatewayWss": "WSS",
+      "fingerprintLabel": "安全指纹",
+      "autoAccept": "自动接收发来的文件",
+      "notify": "收到新内容时发送桌面通知"
     },
     "session": {
-      "section": "会话 · SESSION",
-      "gatewayLabel": "gateway · {{endpoint}}",
-      "reconnect": "断开 / 重新配对",
-      "confirmText": "断开会清掉本地 session token；下次访问需要重新输入 6 字符配对码。继续？",
-      "confirmDisconnect": "确认断开",
+      "section": "网关连接",
+      "gatewayLabel": "{{endpoint}}",
+      "reconnect": "断开重连",
+      "confirmText": "断开后需重新输入 6 位配对码连接，是否继续？",
+      "confirmDisconnect": "断开",
       "conn": {
         "open": "已连接",
         "connecting": "连接中…",
         "closed": "已断开",
         "unpaired": "未配对",
-        "idle": "空闲"
+        "idle": "待机"
       }
     },
     "receiveBehavior": {
-      "section": "接收行为 · RECEIVE BEHAVIOR",
-      "defaultPath": "默认保存到",
-      "defaultPathHint": "仅本端偏好 · 浏览器只能写到下载文件夹；要其他路径请走 native。",
-      "keepHistory": "本会话历史保留到关页",
-      "keepHistoryHint": "仅本端偏好 · 历史只在内存里，永远不会写盘；关页即清空。",
+      "section": "存储",
+      "defaultPath": "文件保存方式",
+      "keepHistory": "关闭页面前保留记录",
       "pathOptions": {
-        "browserDownloads": "浏览器下载",
-        "sandbox": "当前域名 sandbox",
-        "askEveryTime": "弹窗每次询问"
+        "browserDownloads": "浏览器默认下载",
+        "sandbox": "页面内预览缓存",
+        "askEveryTime": "每次询问"
       }
     },
     "about": {
-      "section": "关于 · ABOUT",
-      "engine": "engine · Native Web Gateway · TLS 1.3 · {{mode}}",
-      "modeLive": "LIVE MODE",
-      "modeMock": "MOCK MODE"
+      "section": "系统信息",
+      "engine": "MeshDrop Web · {{mode}}",
+      "modeLive": "实时网关",
+      "modeMock": "离线演示"
     }
   },
   "fileCard": {
     "pageUnit": "页"
   },
   "engine": {
-    "thisDevice": "本机",
-    "lanNotReported": "局域网（host 未上报）",
-    "textPayload": "（文本）"
+    "thisDevice": "本机网关",
+    "lanNotReported": "局域网",
+    "textPayload": "文本消息"
   },
   "notify": {
     "from": "来自 {{who}}",
-    "fileFallback": "文件",
-    "clipboardPushed": "{{who}} 推送了剪贴板"
+    "fileFallback": "新文件",
+    "clipboardPushed": "{{who}} 分享了剪贴板"
   }
 }

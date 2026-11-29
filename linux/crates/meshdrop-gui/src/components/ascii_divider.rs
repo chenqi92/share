@@ -1,5 +1,6 @@
-//! ASCII divider：两条 hr + 中间 mono uppercase label。
-//! 例：── TODAY · 今天 · 5 件 ──
+//! Clean section label (retired noisy `+ - - - +` / `──` ASCII divider lines).
+
+#![allow(dead_code)]
 
 use adw::prelude::*;
 
@@ -9,33 +10,32 @@ pub struct Divider {
 }
 
 impl Divider {
-    pub fn set_text(&self, t: &str) { self.label.set_text(t); }
+    pub fn set_text(&self, t: &str) {
+        let cleaned = clean_label(t);
+        self.label.set_text(&cleaned);
+        self.root.set_visible(!cleaned.is_empty());
+    }
 }
 
 pub fn build(label: &str) -> Divider {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let cleaned = clean_label(label);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.set_valign(gtk::Align::Center);
+    row.set_visible(!cleaned.is_empty());
 
-    let l_line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    l_line.add_css_class("meshdrop-divider-line");
-    l_line.set_hexpand(true);
-    l_line.set_valign(gtk::Align::Center);
+    let lb = gtk::Label::new(Some(&cleaned));
+    lb.add_css_class("meshdrop-section-label");
+    lb.set_halign(gtk::Align::Start);
 
-    let r_line = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    r_line.add_css_class("meshdrop-divider-line");
-    r_line.set_hexpand(true);
-    r_line.set_valign(gtk::Align::Center);
-
-    let lb = gtk::Label::new(Some(label));
-    lb.add_css_class("meshdrop-ascii-divider");
-
-    row.append(&l_line);
     row.append(&lb);
-    row.append(&r_line);
     Divider { root: row, label: lb }
 }
 
-/// 老接口：返回 Box，便于现有 callsite 直接 append。
 pub fn divider(label: &str) -> gtk::Box {
     build(label).root
+}
+
+fn clean_label(raw: &str) -> String {
+    raw.trim_matches(|c: char| c == '─' || c == '-' || c == '+' || c.is_whitespace())
+        .to_string()
 }

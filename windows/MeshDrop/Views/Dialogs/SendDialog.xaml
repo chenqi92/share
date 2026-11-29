@@ -6,33 +6,31 @@
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     Title=""
     DefaultButton="Primary"
-    Background="{ThemeResource MdCardBrush}"
-    Width="540">
+    CornerRadius="24"
+    Background="{ThemeResource MdCardStrongBrush}"
+    BorderBrush="{ThemeResource MdCardRimBrush}"
+    Width="520">
 
-    <StackPanel Spacing="14" MinWidth="480">
-        <!-- Header：目标设备 -->
+    <StackPanel Spacing="14" MinWidth="460">
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <ctrl:AvatarControl Grid.Column="0" Size="42" Initials="LL" ColorHex="#FFB4A1" ShowRing="Visible"/>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
+            <ctrl:AvatarControl Grid.Column="0" Size="40" Initials="LL" ColorHex="#7DD3FC" ShowRing="Visible"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                 <TextBlock x:Uid="send/toFormat"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="SemiBold"
-                           FontSize="18"
-                           CharacterSpacing="-25"/>
-                <TextBlock Text="Lily's MacBook · macOS 15.3 · 18 ms"
+                           FontSize="18"/>
+                <TextBlock Text="Lily's MacBook"
                            FontFamily="{StaticResource MdMonoFontFamily}"
                            FontSize="10"
                            Opacity="0.6"/>
             </StackPanel>
             <ctrl:ChipControl Grid.Column="2" x:Name="PlaintextChip" Tone="Outline" Mono="True" VerticalAlignment="Center"/>
         </Grid>
-
-        <ctrl:AsciiDivider x:Name="KindDivider"/>
 
         <SelectorBar x:Name="Modes">
             <SelectorBarItem x:Uid="send/kindText" Tag="text" IsSelected="True"/>
@@ -44,30 +42,12 @@
             <TextBox x:Uid="send/editor"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
-                     Height="160"
+                     Height="150"
                      FontFamily="{StaticResource MdBodyFontFamily}"
                      FontSize="13"
-                     Background="{ThemeResource MdPaperBrush}"
-                     BorderBrush="{ThemeResource MdLineBrush}"
-                     CornerRadius="8"/>
-            <TextBlock x:Uid="send/shortcutHint"
-                       FontFamily="{StaticResource MdMonoFontFamily}"
-                       FontSize="10"
-                       Opacity="0.45"/>
+                     Background="{ThemeResource MdCardBrush}"
+                     BorderBrush="{ThemeResource MdCardRimBrush}"
+                     CornerRadius="16"/>
         </StackPanel>
-
-        <Border CornerRadius="8"
-                Background="{ThemeResource MdLimeFaintBrush}"
-                BorderBrush="{ThemeResource MdLimeBrush}"
-                BorderThickness="1"
-                Padding="10,8,10,8">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon Glyph="&#xE73E;" FontSize="13" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                <TextBlock x:Uid="send/securityNote"
-                           FontFamily="{StaticResource MdMonoFontFamily}"
-                           FontSize="10"
-                           Opacity="0.75"/>
-            </StackPanel>
-        </Border>
     </StackPanel>
 </ContentDialog>

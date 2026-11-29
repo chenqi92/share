@@ -2,15 +2,19 @@ using System;
 using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
-using Microsoft.UI;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Windowing;
 using MeshDrop.Models;
 using MeshDrop.Transport;
 using MeshDrop.TrayIcon;
 using MeshDrop.ViewModels;
+using MeshDrop.Views.Controls;
 using MeshDrop.Views.Shell;
+using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
 using WinRT.Interop;
 
 namespace MeshDrop;
@@ -23,9 +27,11 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = "meshdrop · MeshDrop";
-        SetWindowIcon();
+        Title = "MeshDrop";
+        TryApplyGlacierBackdrop();
+        ConfigureFluentTitleBar();
         SetInitialSize();
+
         Sidebar.SectionChanged += OnSectionChanged;
         Sidebar.PeerChosen += OnPeerChosen;
         DiscoveryPg.StartSessionRequested += OnPeerChosen;
@@ -33,16 +39,124 @@ public sealed partial class MainWindow : Window
         _tray.OpenSettingsRequested += (_, _) =>
         {
             Activate();
+            Sidebar.SetActiveSection(ShellSection.Settings);
             ShowSection(ShellSection.Settings);
         };
         Activated += OnActivated;
         Closed += OnClosed;
+        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
 
         ShareEngine.Shared.PendingPairings.CollectionChanged += OnPendingChanged;
         ShareEngine.Shared.PendingFileOffers.CollectionChanged += OnPendingChanged;
+        ShareEngine.Shared.Devices.CollectionChanged += (_, _) => RefreshTitleNetworkBadge();
+        ShareEngine.Shared.VpnPeers.CollectionChanged += (_, _) => RefreshTitleNetworkBadge();
+        ShareEngine.Shared.PropertyChanged += (_, _) => RefreshTitleNetworkBadge();
+
         AllowOnceButton.Content = I18n.T("toast.allowOnce");
         RejectButton.Content = I18n.T("toast.reject");
         RefreshIncoming();
+        RefreshTitleNetworkBadge();
+    }
+
+    private void TryApplyGlacierBackdrop()
+    {
+        try
+        {
+            if (MicaController.IsSupported())
+                SystemBackdrop = new MicaBackdrop();
+            else if (DesktopAcrylicController.IsSupported())
+                SystemBackdrop = new DesktopAcrylicBackdrop();
+        }
+        catch { }
+    }
+
+    private void ConfigureFluentTitleBar()
+    {
+        try
+        {
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(AppTitleBar);
+
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var id = Win32Interop.GetWindowIdFromWindow(hwnd);
+            var aw = AppWindow.GetFromWindowId(id);
+            aw?.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+            if (aw?.TitleBar is { } tb && AppWindowTitleBar.IsCustomizationSupported())
+            {
+                tb.ExtendsContentIntoTitleBar = true;
+                tb.ButtonBackgroundColor = Colors.Transparent;
+                tb.ButtonInactiveBackgroundColor = Colors.Transparent;
+                if (tb.RightInset > 0)
+                    RightInsetColumn.Width = new GridLength(Math.Max(138, tb.RightInset));
+            }
+            UpdateCaptionButtonColors();
+        }
+        catch { }
+    }
+
+    private void UpdateCaptionButtonColors()
+    {
+        try
+        {
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var id = Win32Interop.GetWindowIdFromWindow(hwnd);
+            var aw = AppWindow.GetFromWindowId(id);
+            if (aw?.TitleBar is not { } tb || !AppWindowTitleBar.IsCustomizationSupported()) return;
+            var dark = ThemeRes.IsDark(RootGrid);
+            tb.ButtonForegroundColor = dark
+                ? Windows.UI.Color.FromArgb(0xFF, 0xF0, 0xF6, 0xFC)
+                : Windows.UI.Color.FromArgb(0xFF, 0x0B, 0x19, 0x2C);
+            tb.ButtonHoverBackgroundColor = dark
+                ? Windows.UI.Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)
+                : Windows.UI.Color.FromArgb(0x18, 0x0B, 0x19, 0x2C);
+            tb.ButtonHoverForegroundColor = tb.ButtonForegroundColor;
+        }
+        catch { }
+    }
+
+    private void RefreshTitleNetworkBadge()
+    {
+        var engine = ShareEngine.Shared;
+        var vpnIps = engine.VpnAddresses;
+        var hasVpn = vpnIps.Count > 0 || engine.Devices.Any(d => d.ViaVpn);
+        var ip = engine.LocalIp;
+        TitleNetworkPillText.Text = hasVpn
+            ? $"VPN + LAN · {engine.Devices.Count}"
+            : $"LAN · {(string.IsNullOrEmpty(ip) ? "—" : ip)}";
+        TitleLocalVpnText.Text = vpnIps.Count > 0
+            ? $"VPN IP: {string.Join(", ", vpnIps)}"
+            : I18n.T("settings.vpnNone");
+    }
+
+    private void OnTitleVpnAddClick(object sender, RoutedEventArgs e) => SubmitTitleVpnPeer();
+
+    private void OnTitleVpnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        SubmitTitleVpnPeer();
+    }
+
+    private void SubmitTitleVpnPeer()
+    {
+        var raw = TitleVpnPeerBox.Text?.Trim() ?? "";
+        if (raw.Length == 0) return;
+        ShareEngine.Shared.AddVpnPeer(raw);
+        TitleVpnPeerBox.Text = "";
+        RefreshTitleNetworkBadge();
+    }
+
+    private void OnTitleVpnRescanClick(object sender, RoutedEventArgs e)
+    {
+        ShareEngine.Shared.RefreshVpnDiscovery();
+        RefreshTitleNetworkBadge();
+    }
+
+    private void OnTitleVpnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        TitleVpnFlyout.Hide();
+        Sidebar.SetActiveSection(ShellSection.Settings);
+        ShowSection(ShellSection.Settings);
     }
 
     private bool _trayReady;
@@ -56,13 +170,9 @@ public sealed partial class MainWindow : Window
         try
         {
             _tray.Initialize();
-            // 托盘 tooltip 随活跃传输数刷新（受 settings.trayBadge 门控）。
             _tray.Attach(ShareEngine.Shared);
         }
-        catch
-        {
-            // Tray init 在 unpackaged 早期失败容忍：UI 仍可用
-        }
+        catch { }
     }
 
     private void OnClosed(object sender, WindowEventArgs args)
@@ -112,7 +222,6 @@ public sealed partial class MainWindow : Window
 
     private void OnPeerChosen(object? sender, string peerId)
     {
-        // 把选中的对端喂给 ChatViewModel，否则 Chat 页只会显示设备表里的第一台。
         if (!string.IsNullOrEmpty(peerId))
             ChatPg.ViewModel.PeerId = peerId;
         Sidebar.SetActiveSection(ShellSection.Chat);
@@ -141,22 +250,6 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void SetWindowIcon()
-    {
-        try
-        {
-            var hwnd = WindowNative.GetWindowHandle(this);
-            var id = Win32Interop.GetWindowIdFromWindow(hwnd);
-            var aw = AppWindow.GetFromWindowId(id);
-            aw?.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-            if (aw?.TitleBar is { } tb)
-            {
-                tb.ExtendsContentIntoTitleBar = false;
-            }
-        }
-        catch { }
-    }
-
     private void SetInitialSize()
     {
         try
@@ -165,7 +258,6 @@ public sealed partial class MainWindow : Window
             var id = Win32Interop.GetWindowIdFromWindow(hwnd);
             var aw = AppWindow.GetFromWindowId(id);
             if (aw is null) return;
-            // 默认按显示器工作区的 82% × 86% 取尺寸并居中（跨分辨率/DPI 自适应，避免默认窗口过小）。
             var da = DisplayArea.GetFromWindowId(id, DisplayAreaFallback.Primary);
             if (da is not null)
             {

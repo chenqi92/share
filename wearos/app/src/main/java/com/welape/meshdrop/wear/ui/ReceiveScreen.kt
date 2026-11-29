@@ -44,10 +44,14 @@ fun ReceiveScreen(
 ) {
     val proxy = remember { WearEngineProxy.instance }
     val offers by proxy.pendingOffers.collectAsState()
+    val devices by proxy.devices.collectAsState()
     val isOnline by proxy.isOnline.collectAsState()
     val scope = rememberCoroutineScope()
 
     val offer = offers.firstOrNull()
+    val offerFromVpn = offer?.let { o ->
+        devices.firstOrNull { it.id == o.peerId }?.let { isLikelyVpnAddress(it.ip) }
+    } == true
 
     Box(
         modifier = Modifier
@@ -60,6 +64,7 @@ fun ReceiveScreen(
             offer == null -> EmptyHint(onBack = onAccept)
             else -> OfferCard(
                 offer = offer,
+                isVpn = offerFromVpn,
                 onAccept = {
                     scope.launch {
                         proxy.acceptOffer(offer.id)
@@ -80,6 +85,7 @@ fun ReceiveScreen(
 @Composable
 private fun OfferCard(
     offer: Offer,
+    isVpn: Boolean = false,
     onAccept: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -108,7 +114,7 @@ private fun OfferCard(
                     style = MDType.mono(9f, FontWeight.Bold, tracking = 1.6f),
                 )
             }
-            MonoTag(text = "LAN", tone = Tone.Ink)
+            MonoTag(text = if (isVpn) "VPN" else "LAN", tone = Tone.Ink)
         }
 
         Row(

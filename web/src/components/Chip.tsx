@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type ChipTone = 'mute' | 'lime' | 'ink' | 'outline' | 'flame' | 'sky'
+export type ChipTone = 'mute' | 'lime' | 'ink' | 'outline' | 'flame' | 'sky' | 'emerald'
 
 interface Props {
   tone?: ChipTone
@@ -8,13 +8,14 @@ interface Props {
   children: ReactNode
 }
 
-const toneStyles: Record<ChipTone, { bg: string; fg: string; border?: string }> = {
-  mute: { bg: 'var(--ink-06)', fg: 'var(--text-mute)' },
-  lime: { bg: 'var(--lime)', fg: 'var(--ink)' },
-  ink: { bg: 'var(--ink)', fg: 'var(--paper)' },
-  outline: { bg: 'transparent', fg: 'var(--text-mute)', border: 'var(--border)' },
-  flame: { bg: 'var(--flame)', fg: '#fff' },
-  sky: { bg: 'var(--sky)', fg: '#082338' },
+const toneStyles: Record<ChipTone, { bg: string; fg: string; border: string }> = {
+  mute: { bg: 'var(--ink-06)', fg: 'var(--text-mute)', border: 'transparent' },
+  lime: { bg: 'var(--lime-fill)', fg: 'var(--accent)', border: 'rgba(14, 165, 233, 0.26)' },
+  emerald: { bg: 'var(--emerald-fill)', fg: 'var(--online)', border: 'rgba(16, 185, 129, 0.26)' },
+  ink: { bg: 'var(--surface-strong)', fg: 'var(--text)', border: 'var(--glass-border)' },
+  outline: { bg: 'var(--surface)', fg: 'var(--text-mute)', border: 'var(--border)' },
+  flame: { bg: 'var(--flame-fill)', fg: 'var(--flame)', border: 'rgba(6, 182, 212, 0.26)' },
+  sky: { bg: 'var(--sky-fill)', fg: 'var(--sky)', border: 'rgba(99, 102, 241, 0.24)' },
 }
 
 export function Chip({ tone = 'mute', mono = false, children }: Props) {
@@ -22,19 +23,21 @@ export function Chip({ tone = 'mute', mono = false, children }: Props) {
   return (
     <span
       style={{
-        height: 20,
+        height: 22,
         display: 'inline-flex',
         alignItems: 'center',
-        padding: '0 8px',
-        borderRadius: '999px',
+        gap: 4,
+        padding: '0 10px',
+        borderRadius: 9999,
         background: s.bg,
         color: s.fg,
-        border: s.border ? `1px solid ${s.border}` : 'none',
+        border: `1px solid ${s.border}`,
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
         fontFamily: mono ? '"Geist Mono", ui-monospace, Menlo, monospace' : 'Geist, system-ui, sans-serif',
         fontWeight: 600,
-        fontSize: 10.5,
-        letterSpacing: mono ? '0.08em' : '-0.005em',
-        textTransform: mono ? 'uppercase' : 'none',
+        fontSize: 11,
+        letterSpacing: mono ? '0.03em' : '-0.005em',
         whiteSpace: 'nowrap',
         lineHeight: 1,
       }}

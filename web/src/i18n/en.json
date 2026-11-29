@@ -4,291 +4,350 @@
     "cancel": "Cancel",
     "reject": "Reject",
     "send": "Send",
+    "close": "Close",
     "online": "Online",
     "offline": "Offline",
     "retry": "Retry",
     "delete": "Delete",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "download": "Save",
+    "preview": "Preview",
+    "expand": "Expand",
+    "openNewTab": "Open in tab",
     "me": "Me",
-    "sessionOnly": "This session only",
-    "guest": "Guest",
-    "guestDuo": "Browser access",
-    "destroyOnClose": "LAN connection",
-    "gatewayTLS": "HTTPS · TLS 1.3",
-    "lanOnly": "LAN ONLY",
-    "sha256Verify": "SHA-256 verified",
+    "sessionOnly": "Current session",
+    "guest": "Browser session",
+    "guestDuo": "Browser",
+    "destroyOnClose": "LAN Direct",
+    "gatewayTLS": "TLS 1.3",
+    "lanOnly": "LAN",
+    "sha256Verify": "SHA-256",
     "count": "{{n}} items",
-    "noOnlineDevices": "No devices online"
+    "noOnlineDevices": "No nearby devices"
   },
   "app": {
-    "previewBanner": "MESHDROP · WEB",
-    "roomLiving": "Living Room",
+    "previewBanner": "MeshDrop",
+    "roomLiving": "Local Network",
     "nav": {
-      "main": "Main",
+      "main": "Workspace",
       "chat": "Chat",
       "receive": "Receive",
-      "transfer": "Transfer",
+      "transfer": "Transfers",
       "clipboard": "Clipboard",
       "history": "History",
-      "pairing": "Pairing",
+      "pairing": "Connect",
       "settings": "Settings"
     },
     "theme": {
       "light": "Light",
       "dark": "Dark",
-      "system": "System"
+      "system": "Auto"
+    },
+    "lang": {
+      "label": "Language"
     }
+  },
+  "workspace": {
+    "devices": "Devices",
+    "radar": "Glacier Radar",
+    "clipboard": "Clipboard",
+    "transfers": "Transfers",
+    "settings": "Settings",
+    "dropToPeer": "Release to send to {{who}}",
+    "dropAnywhere": "Drop files here to send",
+    "attachFiles": "Attach files or media",
+    "pushClipboard": "Push clipboard",
+    "pasteFilesSent": "Pasted & sent {{count}} file(s)",
+    "clipboardPushed": "Pushed clipboard to {{who}}",
+    "clipboardEmpty": "Clipboard is empty — paste directly into composer",
+    "emptyStream": "Drop any file, paste a screenshot, or type a message to share instantly",
+    "radarHint": "Click a device to chat, or drop files directly onto any device droplet",
+    "gatewayHost": "Gateway · {{name}}"
+  },
+  "media": {
+    "loading": "Loading preview…",
+    "loadPreview": "Load preview",
+    "loadFailed": "Inline preview unavailable — save locally to open",
+    "truncated": "Showing first 256 KB",
+    "readerTitle": "{{name}}",
+    "lightboxLabel": "Image preview: {{name}}",
+    "copyContent": "Copy content",
+    "expandReader": "Expand reader",
+    "expandLines": "Expand ({{n}} lines)",
+    "collapseText": "Collapse",
+    "readerView": "Reader view",
+    "pdfPreview": "PDF Preview",
+    "audioTrack": "Audio",
+    "videoClip": "Video",
+    "markdownDoc": "Document",
+    "codeSnippet": "Code / Text"
+  },
+  "composer": {
+    "emoji": "Insert emoji",
+    "emojiCat": {
+      "recent": "Recent",
+      "smileys": "Smileys",
+      "gestures": "Gestures",
+      "objects": "Devices & Files",
+      "symbols": "Symbols"
+    },
+    "recordVoice": "Record voice message",
+    "recordingVoice": "Recording…",
+    "sendVoice": "Send voice",
+    "micDenied": "Microphone unavailable — check browser permissions",
+    "attachPhotoVideo": "Photos & Video",
+    "attachAudio": "Audio",
+    "attachDocs": "PDF & Documents",
+    "attachAny": "Any File"
+  },
+  "vpn": {
+    "section": "Network & VPN Direct",
+    "active": "VPN Active",
+    "standby": "Direct IP Ready",
+    "addTitle": "Connect VPN / Direct IP",
+    "placeholder": "100.84.12.9:7384 or host:port",
+    "connectBtn": "Connect",
+    "savedEndpoints": "Configured direct endpoints",
+    "connectedToast": "Added direct endpoint {{endpoint}}",
+    "invalidHost": "Enter a valid IP or host:port (e.g. 100.84.12.9:7384)"
   },
   "statusBar": {
     "connected": "Connected",
     "offline": "Offline",
-    "gatewayWss": "GATEWAY · WSS",
-    "peers": "{{n}} peers"
+    "gatewayWss": "WSS",
+    "peers": "{{n}} online"
   },
   "browserChrome": {
-    "roomHint": "ROOM · {{room}}"
+    "roomHint": "{{room}}"
   },
   "hero": {
     "onlineCount": "{{n}} online",
-    "noInstall": "No install",
-    "guest": "Browser access",
-    "titleLine1": "Your browser",
-    "titleLine2": "Connected to nearby devices through your desktop.",
-    "body": "Send and receive through MeshDrop at <mono>{{host}}</mono>. Choose a nearby device and keep MeshDrop open there. The first transfer needs pairing approval on the receiving device.",
-    "dragToSend": "Drag to send",
-    "lanZeroCloud": "LAN ONLY · zero cloud",
+    "noInstall": "Zero install",
+    "guest": "LAN",
+    "titleLine1": "Nearby devices,",
+    "titleLine2": "one drop away.",
+    "body": "Connected to your local network via <mono>{{host}}</mono>.",
+    "dragToSend": "Drop to send",
+    "lanZeroCloud": "LAN Direct",
     "pasteToShare": "Paste to share",
-    "hostUnknown": "this gateway"
+    "hostUnknown": "local gateway"
   },
   "discovery": {
-    "nearby": "Nearby",
-    "whoAreYou": "Gateway device",
-    "visibleStatus": "Gateway connected",
-    "anonymousVisitor": "Files are forwarded by this device",
-    "selectedHint": "Selected {{who}} — drag files or paste text to send"
+    "nearby": "Devices",
+    "whoAreYou": "Host Gateway",
+    "visibleStatus": "Connected",
+    "anonymousVisitor": "LAN Bridge",
+    "selectedHint": "Selected {{who}}"
   },
   "session": {
-    "title": "Recent transfers",
-    "open": "open",
-    "live": "live · {{state}}",
-    "preview": "offline preview"
+    "title": "Transfers",
+    "open": "online",
+    "live": "{{state}}",
+    "preview": "Demo mode"
   },
   "dropZone": {
     "dropToSend": "Release to send",
-    "dragZone": "Drag to send",
-    "dropAnything": "Drop anything here",
-    "dragAnythingHere": "Drag anything here",
-    "toPeer": "→ {{who}}",
-    "targetHint": "Target: {{who}} · drag files / folders to send directly",
-    "defaultHint": "⤓ Folders work too · single file up to 4 GB · text / links accepted",
-    "chooseFiles": "Choose files…",
-    "pasteTextLink": "Paste text / link"
+    "dragZone": "Share files",
+    "dropAnything": "Release to send now",
+    "dragAnythingHere": "Drop files here",
+    "toPeer": "Send to {{who}}",
+    "targetHint": "Sending to {{who}}",
+    "defaultHint": "Video, audio, photos, PDF, Markdown, or any file",
+    "chooseFiles": "Choose files",
+    "pasteTextLink": "Send text"
   },
   "paste": {
-    "title": "Paste text / link",
-    "placeholder": "Paste text, a link, or a code snippet to send to the selected device…",
-    "sendArrow": "Send →"
+    "title": "Send text",
+    "placeholder": "Paste text, a link, or code…",
+    "sendArrow": "Send"
   },
   "toast": {
-    "filesSent": "Sent {{count}} files to {{who}}",
+    "filesSent": "Sent {{count}} file(s) to {{who}}",
     "sendFailed": "Send failed: {{error}}",
-    "noDevice": "No device to send to",
-    "textSent": "Sent text to {{who}}",
+    "noDevice": "No available device",
+    "textSent": "Sent to {{who}}",
     "selectDeviceFirst": "Select a device first",
-    "filesQueued": "{{count}} files queued for {{who}}. Follow the transfer status below and approve pairing or receipt on the phone.",
-    "uploading": "Uploading files to the Mac…"
+    "filesQueued": "Sending {{count}} file(s) to {{who}}",
+    "uploading": "Uploading…"
   },
   "chat": {
-    "peers": "Peers",
-    "selectToStart": "Select a device to start chatting",
-    "noMessages": "No messages yet",
-    "composerPlaceholder": "Write a message… · Enter to send",
-    "composerSelectFirst": "Select a device first"
+    "peers": "Devices",
+    "selectToStart": "Select a device to start",
+    "noMessages": "Drop files, paste screenshots, or send a message",
+    "composerPlaceholder": "Message, paste image, or drop files…",
+    "composerSelectFirst": "Select a device on the left"
   },
   "receive": {
-    "noPendingOffer": "No pending offer",
-    "mainPaused": "MainPage paused",
-    "incomingWantsToSend": "Incoming · {{who}} wants to send to you",
-    "unknownPeer": "Unknown device",
-    "paired": "Paired",
+    "noPendingOffer": "No pending transfers",
+    "mainPaused": "Incoming",
+    "incomingWantsToSend": "{{who}} wants to share",
+    "unknownPeer": "LAN Device",
+    "paired": "Trusted",
     "noteLabel": "Note",
-    "confirmAccept": "Accept this?",
-    "reject": "× Decline",
-    "acceptAndOpen": "Accept and open →",
-    "fileMeta": "{{pages}} pages · HTTPS · TLS 1.3"
+    "confirmAccept": "Incoming file",
+    "reject": "Reject",
+    "acceptAndOpen": "Accept",
+    "fileMeta": "{{pages}} pages"
   },
   "transfer": {
     "eyebrow": "Transfers",
-    "headline": "{{total}} tasks{{progress}} · <done>{{done}}</done>",
-    "headlineProgressSuffix": " in flight",
+    "headline": "{{total}} transfers{{progress}} · <done>{{done}}</done>",
+    "headlineProgressSuffix": " active",
     "headlineDone": "{{n}} done",
-    "queue": "Queue · {{n}}",
-    "active": "ACTIVE · in progress · {{n}}",
-    "waitingToSend": "Waiting to send",
-    "cancel": "Cancel transfer",
-    "retry": "Retry send",
+    "queue": "Queued {{n}}",
+    "active": "{{n}} items",
+    "waitingToSend": "Waiting for peer",
+    "cancel": "Cancel",
+    "retry": "Retry",
     "filter": {
       "all": "All",
-      "send": "Send",
-      "recv": "Recv",
+      "send": "Sending",
+      "recv": "Receiving",
       "done": "Done",
-      "fail": "Fail"
+      "fail": "Failed"
     },
     "state": {
       "sending": "Sending",
       "receiving": "Receiving",
       "done": "Done",
       "failed": "Failed",
-      "queued": "Queued"
+      "queued": "Waiting"
     },
-    "waitingApproval": "Waiting for connection, pairing or receipt. Open MeshDrop on the other device and confirm.",
-    "canceled": "Transfer canceled"
+    "waitingApproval": "Waiting for peer confirmation",
+    "canceled": "Canceled"
   },
   "speedChart": {
-    "title": "Live throughput",
-    "up": "↑ Up",
-    "down": "↓ Down",
-    "peakUp": "peak ↑ {{value}}",
-    "peakDown": "peak ↓ {{value}}",
-    "liveSamples": "live samples",
-    "waitingSamples": "waiting for samples"
+    "title": "Throughput",
+    "up": "Up",
+    "down": "Down",
+    "peakUp": "↑ {{value}}",
+    "peakDown": "↓ {{value}}",
+    "liveSamples": "Live",
+    "waitingSamples": "Idle"
   },
   "clipboard": {
     "eyebrow": "Clipboard",
-    "headline": "Push a snippet of text to nearby devices",
-    "subtitle": "Explicit push — it only sends when you tap, not a silent background sync. Links / code / plain text are auto-categorized.",
+    "headline": "Shared Clipboard",
+    "subtitle": "",
     "itemCount": "{{n}} items",
-    "pushTo": "Push to",
-    "readSystem": "⎘ Read system clipboard",
-    "composerPlaceholder": "Paste or type what you want to push…",
+    "pushTo": "Send to",
+    "readSystem": "Read clipboard",
+    "composerPlaceholder": "Paste text, links, or code to push…",
     "pushing": "Pushing…",
-    "push": "↑ Push",
-    "inbox": "Received clipboard",
-    "empty": "Nothing received yet",
-    "fromMe": "↑ Me",
-    "fromPeer": "↓ {{who}}",
-    "copy": "⌘C COPY"
+    "push": "Push",
+    "inbox": "Received",
+    "empty": "No clipboard items yet",
+    "fromMe": "Me",
+    "fromPeer": "{{who}}",
+    "copy": "Copy"
   },
   "history": {
     "eyebrow": "History",
-    "headline": "{{total}} things happened on this browser",
-    "subtitle": "As a guest, history lives only in memory — closing the browser clears it. For permanent records, enable it on the native side.",
-    "recvSendCount": "{{recv}} recv / {{send}} sent",
+    "headline": "{{total}} items",
+    "subtitle": "",
+    "recvSendCount": "{{recv}} in · {{send}} out",
     "failedCount": "{{n}} failed",
-    "empty": "No transfers yet",
-    "transferring": "↑ {{progress}}% · in progress",
-    "queued": "· queued",
-    "failed": "✕ failed",
-    "done": "✓ done",
-    "imageCount": "{{n}} photos · HEIC",
-    "download": "Download",
-    "fromPeer": "↓ FROM {{peer}}",
-    "toPeer": "↑ TO {{peer}}",
-    "incoming": "INCOMING",
-    "outgoing": "OUTGOING",
+    "empty": "No history yet",
+    "transferring": "{{progress}}%",
+    "queued": "Waiting",
+    "failed": "Failed",
+    "done": "Done",
+    "imageCount": "{{n}} photos",
+    "download": "Save",
+    "clearAll": "Clear",
+    "fromPeer": "From {{peer}}",
+    "toPeer": "To {{peer}}",
+    "incoming": "Received",
+    "outgoing": "Sent",
     "day": {
-      "today": "Today · {{n}} items",
-      "yesterday": "Yesterday · {{n}} items",
-      "earlier": "Earlier · {{n}} items"
+      "today": "Today · {{n}}",
+      "yesterday": "Yesterday · {{n}}",
+      "earlier": "Earlier · {{n}}"
     }
   },
   "pairing": {
-    "eyebrow": "Pairing",
-    "titleLine1": "Add this browser",
-    "titleLine2": "to your MeshDrop network",
-    "intro": "Enter the six-character pairing code from Settings → Web access in the desktop app to use LAN transfers through this device.",
+    "eyebrow": "Gateway",
+    "titleLine1": "Connect to Gateway",
+    "titleLine2": "Enter 6-character code",
+    "intro": "Open MeshDrop Desktop → Settings → Web Access for your pairing code.",
     "gateway": {
-      "notConfigured": "No native Web Gateway configured. Enter the address of a running MeshDrop native client before pairing.",
+      "label": "Gateway URL",
+      "edit": "Change URL",
+      "notConfigured": "Enter the HTTPS address of your MeshDrop desktop client",
       "placeholder": "https://192.168.1.12:7384",
-      "save": "Save gateway",
-      "saved": "gateway · {{endpoint}}",
-      "example": "e.g. https://192.168.1.12:7384 or https://127.0.0.1:7384",
-      "online": "● ONLINE · gateway connected",
-      "unpaired": "○ Unpaired · UNPAIRED",
-      "connecting": "◌ Connecting · CONNECTING",
-      "controlPath": "WEB GATEWAY · /api/v1/control",
-      "unpair": "Unpair · UNPAIR",
-      "needGateway": "Set the native Web Gateway address first",
+      "save": "Save",
+      "saved": "{{endpoint}}",
+      "example": "e.g. https://192.168.1.12:7384",
+      "online": "Connected",
+      "unpaired": "Unpaired",
+      "connecting": "Connecting…",
+      "controlPath": "/api/v1/control",
+      "unpair": "Disconnect",
+      "needGateway": "Enter a valid gateway address first",
       "urlInvalid": "Invalid gateway URL",
-      "urlLocal": "Use the page origin, localhost, or a private LAN IP address.",
+      "urlLocal": "Use the page origin, localhost, or a private LAN IP",
       "urlScheme": "Gateway URL must start with https://"
     },
     "code": {
-      "placeholder": "LR · 4K7M",
-      "pairing": "Pairing…",
-      "submit": "Pair →",
-      "invalid": "Code invalid or expired",
-      "hint": "Find the 6-character code at the top of the native app and enter it here",
-      "label": "● 6-char code · 30s",
-      "sessionLimited": "This session only",
-      "unknown": "No pairing code from the gateway yet."
+      "placeholder": "6-character code",
+      "pairing": "Connecting…",
+      "submit": "Connect",
+      "invalid": "Invalid or expired code",
+      "hint": "Press Enter to connect",
+      "label": "Pairing code",
+      "sessionLimited": "Session",
+      "unknown": "—"
     },
     "pending": {
-      "title": "Pending pairing · {{who}}",
+      "title": "{{who}} wants to pair",
       "reject": "Reject",
-      "trust": "Trust and remember"
+      "trust": "Trust & Connect"
     },
-    "fingerprint": "Gateway device fingerprint",
-    "fingerprintPeerSame": "Peer should see the same 8 groups",
-    "fingerprintUnknown": "Gateway hasn't reported a fingerprint yet — nothing to verify against.",
-    "scanWithApp": "Scan with native app",
-    "qrUnavailable": "QR unavailable — use the 6-character code instead.",
-    "qrAlt": "Pairing QR code",
-    "steps": {
-      "title": "3-step guide",
-      "step": "STEP {{idx}} / 3",
-      "s1": {
-        "title": "Same local network",
-        "body": "Make sure both devices are on the same Wi-Fi or switch, with no client isolation."
-      },
-      "s2": {
-        "title": "Connect this browser",
-        "body": "Sign in with the address and code in Mac Settings → Web access. The browser does not generate a phone pairing code."
-      },
-      "s3": {
-        "title": "Approve on your phone",
-        "body": "Open MeshDrop on your phone. Verify the gateway fingerprint, approve first-time pairing, then accept the file. Follow the result in Transfers."
-      }
-    },
+    "fingerprint": "Gateway Fingerprint",
+    "fingerprintPeerSame": "SHA-256",
+    "fingerprintUnknown": "Shown once connected",
     "connectedTitle": "Connected to",
-    "connectedBody": "This browser sends and receives through this device. On your first transfer to a phone, open MeshDrop there and approve pairing and receipt.",
-    "startSending": "Choose a device and send files"
+    "connectedBody": "",
+    "startSending": "Open Workspace"
   },
   "settings": {
     "eyebrow": "Settings",
-    "titleLead": "Ready in the browser,",
-    "titleTail": " yet still tunable.",
-    "subtitle": "Guest preferences apply only to the current tab. For preferences that sync across devices, configure them on the native side.",
+    "titleLead": "Preferences & Session",
+    "titleTail": "",
+    "subtitle": "",
+    "appearance": {
+      "section": "Appearance & Language",
+      "theme": "Theme",
+      "language": "Language"
+    },
     "visibility": {
-      "section": "Visibility",
-      "showInRadar": "Show up on others' radar",
-      "showInRadarHint": "Local preference only · the actual mDNS broadcast is controlled by the native side. Turning it off only remembers the choice in this browser.",
-      "scope": "Who can connect",
-      "scopeHint": "Local preference only · real access control must be set on the native side; this just persists across refreshes.",
-      "rememberBrowser": "Remember browser as guest",
-      "rememberBrowserHint": "Off means cleared on close (recommended). On keeps the session token so auto-reconnect works; turning it off clears it immediately.",
+      "section": "Discovery",
+      "showInRadar": "Visible in radar",
+      "scope": "Allow connections from",
+      "rememberBrowser": "Keep this browser signed in",
       "scopeOptions": {
         "lanAll": "Everyone on LAN",
-        "paired": "Paired devices",
-        "inviteLink": "Invite link"
+        "paired": "Trusted devices",
+        "inviteLink": "Invite only"
       }
     },
     "security": {
-      "section": "Security",
-      "mockSession": "● MOCK SESSION",
-      "fingerprintVerify": "SHA-256 fingerprint check",
-      "gatewayWss": "GATEWAY · WSS",
-      "fingerprintLabel": "fingerprint · {{fingerprint}}",
-      "autoAccept": "Auto-accept file offers from unpaired devices",
-      "autoAcceptHint": "Not recommended · only enable when you fully control the LAN.",
-      "notify": "Notify when files / clipboard arrive",
-      "notifyHint": "Requires browser notification permission; off means no popup even if permission is granted."
+      "section": "Receive & Notifications",
+      "mockSession": "Demo mode",
+      "fingerprintVerify": "Fingerprint verified",
+      "gatewayWss": "WSS",
+      "fingerprintLabel": "Security fingerprint",
+      "autoAccept": "Auto-accept incoming files",
+      "notify": "Desktop notifications for incoming items"
     },
     "session": {
-      "section": "Session",
-      "gatewayLabel": "gateway · {{endpoint}}",
-      "reconnect": "Disconnect / re-pair",
-      "confirmText": "Disconnecting clears the local session token; next visit requires re-entering the 6-character pairing code. Continue?",
-      "confirmDisconnect": "Confirm disconnect",
+      "section": "Gateway Session",
+      "gatewayLabel": "{{endpoint}}",
+      "reconnect": "Disconnect",
+      "confirmText": "Disconnecting clears your session token and requires a new 6-character code. Continue?",
+      "confirmDisconnect": "Disconnect",
       "conn": {
         "open": "Connected",
         "connecting": "Connecting…",
@@ -298,35 +357,33 @@
       }
     },
     "receiveBehavior": {
-      "section": "Receive behavior",
-      "defaultPath": "Default save to",
-      "defaultPathHint": "Local preference only · the browser can only write to the Downloads folder; for other paths use the native side.",
-      "keepHistory": "Keep session history until tab closes",
-      "keepHistoryHint": "Local preference only · history stays in memory and is never written to disk; cleared on close.",
+      "section": "Storage",
+      "defaultPath": "Save behavior",
+      "keepHistory": "Keep history until tab closes",
       "pathOptions": {
         "browserDownloads": "Browser Downloads",
-        "sandbox": "Current-origin sandbox",
+        "sandbox": "In-page preview cache",
         "askEveryTime": "Ask every time"
       }
     },
     "about": {
-      "section": "About",
-      "engine": "engine · Native Web Gateway · TLS 1.3 · {{mode}}",
-      "modeLive": "LIVE MODE",
-      "modeMock": "MOCK MODE"
+      "section": "System",
+      "engine": "MeshDrop Web · {{mode}}",
+      "modeLive": "Live Gateway",
+      "modeMock": "Demo Mode"
     }
   },
   "fileCard": {
     "pageUnit": "pages"
   },
   "engine": {
-    "thisDevice": "This device",
-    "lanNotReported": "LAN (not reported by host)",
-    "textPayload": "(text)"
+    "thisDevice": "Local Gateway",
+    "lanNotReported": "LAN",
+    "textPayload": "Text message"
   },
   "notify": {
     "from": "From {{who}}",
-    "fileFallback": "File",
-    "clipboardPushed": "{{who}} pushed a clipboard item"
+    "fileFallback": "New file",
+    "clipboardPushed": "{{who}} shared a clipboard item"
   }
 }

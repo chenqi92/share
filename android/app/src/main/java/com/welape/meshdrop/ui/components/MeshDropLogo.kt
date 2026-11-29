@@ -17,16 +17,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.welape.meshdrop.ui.theme.Lime
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
 
-/** 重叠两圆环 + 中间 lime 实心点。viewBox 24×24，stroke 2。 */
 @Composable
 fun MeshDropMark(
     size: androidx.compose.ui.unit.Dp = 24.dp,
     strokeColor: Color = MeshTheme.colors.textPrimary,
-    dotColor: Color = Lime,
+    dotColor: Color = MeshTheme.colors.accent,
 ) {
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
@@ -48,21 +46,19 @@ fun MeshDropMark(
             center = Offset(cxRight, cy),
             style = Stroke(width = strokePx),
         )
-        // lime 实心圆点：r=1.8 在 viewBox 24×24
         drawCircle(
             color = dotColor,
-            radius = w * (1.8f / 24f),
+            radius = w * (2.1f / 24f),
             center = Offset(w / 2f, cy),
         )
     }
 }
 
-/** "meshdrop" wordmark + 末尾 lime 圆点。点不能省。 */
 @Composable
 fun MeshDropWordmark(
     fontSize: androidx.compose.ui.unit.TextUnit = 22.sp,
     color: Color = MeshTheme.colors.textPrimary,
-    dotColor: Color = Lime,
+    dotColor: Color = MeshTheme.colors.accent,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
@@ -76,14 +72,12 @@ fun MeshDropWordmark(
             ),
         )
         Spacer(Modifier.width(3.dp))
-        // 末尾 lime 圆点
-        Canvas(modifier = Modifier.size(fontSize.value.dp * 0.30f)) {
+        Canvas(modifier = Modifier.size(fontSize.value.dp * 0.28f)) {
             drawCircle(color = dotColor)
         }
     }
 }
 
-/** logo + wordmark 横排锁定组合。 */
 @Composable
 fun MeshDropLockup(
     markSize: androidx.compose.ui.unit.Dp = 28.dp,

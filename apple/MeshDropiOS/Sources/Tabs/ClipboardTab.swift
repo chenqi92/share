@@ -5,9 +5,12 @@ import MeshDropKit
 /// 剪贴板：显式推送一段文字到选中设备 + 查看收到的剪贴板推送。
 /// 协议见 protocol/messages.md §0x11；非后台静默同步，由用户点一下才发。
 struct ClipboardTab: View {
+    var showsModalDismiss: Bool = false
     @EnvironmentObject var state: AppState
     @EnvironmentObject var engine: ShareEngine
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.horizontalSizeClass) private var hSize
 
     @State private var draft: String = ""
     @FocusState private var editorFocused: Bool
@@ -38,12 +41,22 @@ struct ClipboardTab: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
+                .mdReadableColumn(maxWidth: 740)
             }
             .scrollDismissesKeyboard(.interactively)
+            .mdVerticalBarTitleEdge()
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) { MeshDropLockup(size: 17) }
+            if showsModalDismiss {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(MD("common.done")) { dismiss() }
+                }
+            }
+            if showsModalDismiss || hSize != .regular {
+                ToolbarItem(placement: .principal) { MeshDropLockup(size: 17) }
+                    .mdHorizontalOnlyAxis()
+            }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button(MD("common.done")) { editorFocused = false }

@@ -2,10 +2,12 @@ using System;
 using MeshDrop.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
 
 namespace MeshDrop.Views.Pages;
 
-public sealed partial class SettingsPage : Microsoft.UI.Xaml.Controls.UserControl
+public sealed partial class SettingsPage : UserControl
 {
     public SettingsViewModel ViewModel { get; }
 
@@ -15,14 +17,31 @@ public sealed partial class SettingsPage : Microsoft.UI.Xaml.Controls.UserContro
         InitializeComponent();
     }
 
+    private void OnAddVpnPeerClick(object sender, RoutedEventArgs e) => ViewModel.AddVpnPeerFromInput();
+
+    private void OnVpnPeerKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        ViewModel.AddVpnPeerFromInput();
+    }
+
+    private void OnRemoveVpnPeerClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string addr })
+            ViewModel.RemoveVpnPeer(addr);
+    }
+
+    private void OnRescanVpnClick(object sender, RoutedEventArgs e) => ViewModel.RescanVpnPeers();
+
     private async void OnOpenReceiveFolder(object sender, RoutedEventArgs e)
     {
         try
         {
             System.IO.Directory.CreateDirectory(ViewModel.ReceiveDir);
-            await Windows.System.Launcher.LaunchFolderPathAsync(ViewModel.ReceiveDir);
+            await Launcher.LaunchFolderPathAsync(ViewModel.ReceiveDir);
         }
-        catch (System.Exception ex)
+        catch (Exception ex)
         {
             var dialog = new ContentDialog
             {
@@ -37,6 +56,6 @@ public sealed partial class SettingsPage : Microsoft.UI.Xaml.Controls.UserContro
 
     private async void OnResetIdentityClick(object sender, RoutedEventArgs e)
     {
-        await ViewModel.ResetIdentityCommand.ExecuteAsync(this.XamlRoot);
+        await ViewModel.ResetIdentityCommand.ExecuteAsync(XamlRoot);
     }
 }

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// 5 种 tone 胶囊标签。固定 height 20pt，radius 999，padding 0/8，font 11pt 600。
 enum ChipTone { case mute, lime, ink, outline, flame }
 
 struct Chip: View {
@@ -19,40 +18,39 @@ struct Chip: View {
             }
             Text(text)
                 .font(MeshDropFont.chip(11, isMono: mono))
-                .tracking(0.1)
         }
-        .padding(.horizontal, 8)
-        .frame(height: 20)
+        .padding(.horizontal, 10)
+        .frame(height: 22)
         .foregroundStyle(fg)
-        .background(bg)
+        .background(bg, in: Capsule(style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 999)
-                .stroke(border, lineWidth: tone == .outline ? 1 : 0)
+            Capsule(style: .continuous)
+                .strokeBorder(border, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 999))
     }
 
     private var fg: Color {
         switch tone {
         case .mute:    return MeshDropColor.textSecondary
-        case .lime:    return MeshDropColor.ink
-        case .ink:     return scheme == .dark ? MeshDropColor.ink : MeshDropColor.paper
+        case .lime:    return MeshDropColor.limeDeep
+        case .ink:     return .white
         case .outline: return MeshDropColor.textSecondary
-        case .flame:   return .white
+        case .flame:   return MeshDropColor.flameDeep
         }
     }
     private var bg: Color {
         switch tone {
         case .mute:    return MeshDropColor.cardBg2
-        case .lime:    return MeshDropColor.lime
-        case .ink:     return MeshDropColor.outgoingBubble
+        case .lime:    return MeshDropColor.limeFill
+        case .ink:     return MeshDropColor.accentDeep
         case .outline: return .clear
-        case .flame:   return MeshDropColor.flame
+        case .flame:   return MeshDropColor.flame.opacity(0.16)
         }
     }
     private var border: Color {
         switch tone {
         case .outline: return MeshDropColor.divider
+        case .lime:    return MeshDropColor.accent.opacity(0.28)
         default:       return .clear
         }
     }

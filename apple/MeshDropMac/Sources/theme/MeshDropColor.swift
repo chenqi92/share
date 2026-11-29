@@ -1,110 +1,103 @@
 import SwiftUI
 
-/// MeshDrop 设计 token · 严格对齐 prompt §5。
-///
-/// 用法：`MeshDropColor.paper`、`MeshDropColor.lime`、`MeshDropColor.ink60` …
-///
-/// 暗模式不是简单反相；通过 `Color.adaptive(light:dark:)` 在 light/dark 间切换。
+/// MeshDrop 冰川水滴（Glacier Liquid Glass）跨模式色彩规范。
 enum MeshDropColor {
 
-    // MARK: ─── 油墨（文字 / 描边）─────────────────────────
+    // MARK: ─── 深海冰岩墨色阶梯 ───────────────────────────
 
-    static let ink   = Color(hex: 0x0A0A0A)
-    static let ink80 = Color(hex: 0x0A0A0A, opacity: 0.80)
-    static let ink60 = Color(hex: 0x0A0A0A, opacity: 0.60)
-    static let ink45 = Color(hex: 0x0A0A0A, opacity: 0.45)
-    static let ink30 = Color(hex: 0x0A0A0A, opacity: 0.30)
-    static let ink12 = Color(hex: 0x0A0A0A, opacity: 0.12)
-    static let ink06 = Color(hex: 0x0A0A0A, opacity: 0.06)
+    static let ink   = Color(hex: 0x0B192C)
+    static let ink80 = Color(hex: 0x0B192C, opacity: 0.80)
+    static let ink60 = Color(hex: 0x0B192C, opacity: 0.64)
+    static let ink45 = Color(hex: 0x0B192C, opacity: 0.44)
+    static let ink30 = Color(hex: 0x0B192C, opacity: 0.28)
+    static let ink12 = Color(hex: 0x0E4173, opacity: 0.12)
+    static let ink06 = Color(hex: 0x0E4173, opacity: 0.06)
 
-    // MARK: ─── 纸张（背景）─────────────────────────────────
+    // MARK: ─── 清透冰川浅色底景 ───────────────────────────
 
-    static let paper  = Color(hex: 0xF5F2EC)   // 主背景（米白，不是纯白）
-    static let paper2 = Color(hex: 0xEDE8DD)
-    static let card   = Color.white
-    static let line   = Color(hex: 0xE2DCCD)
+    static let paper  = Color(hex: 0xEEF4FA)
+    static let paper2 = Color(hex: 0xE2ECF6)
+    static let card   = Color(hex: 0xFFFFFF, opacity: 0.78)
+    static let line   = Color(hex: 0x0F2942, opacity: 0.09)
 
-    // MARK: ─── 暗模式 ─────────────────────────────────────
+    // MARK: ─── 深海冰渊暗色底景 ───────────────────────────
 
-    static let dink   = Color(hex: 0x0E0C09)   // 暖黑，不是 #000
-    static let dink2  = Color(hex: 0x181612)
-    static let dink3  = Color(hex: 0x23201A)
-    static let dpaper = Color(hex: 0xE8E3D6)
-    static let dline  = Color.white.opacity(0.10)
+    static let dink   = Color(hex: 0x070D17)
+    static let dink2  = Color(hex: 0x0E1829, opacity: 0.72)
+    static let dink3  = Color(hex: 0x15233B, opacity: 0.78)
+    static let dpaper = Color(hex: 0xF0F6FC)
+    static let dline  = Color.white.opacity(0.11)
 
-    // MARK: ─── 三色语义 accent ────────────────────────────
+    // MARK: ─── 冰川水滴语义强调色（兼容既有引用名）──────────
 
-    static let lime      = Color(hex: 0xDDF94B)
-    static let limeDeep  = Color(hex: 0xA8C800)
-    static let flame     = Color(hex: 0xFF5A2C)
-    static let flameDeep = Color(hex: 0xC73E15)
-    static let sky       = Color(hex: 0x4DB8FF)
-    static let error     = Color(hex: 0xC4322B)
+    /// 主冰川水滴蓝青（原 lime 主按钮/选中态位置平滑升级）
+    static let accent    = Color(hex: 0x0EA5E9)
+    static let accentDeep = Color(hex: 0x0284C7)
+    static let emerald   = Color(hex: 0x10B981)
+    static let aqua      = Color(hex: 0x06B6D4)
+    static let indigo    = Color(hex: 0x6366F1)
 
-    // MARK: ─── 自适应组合（推荐主用）──────────────────────
+    static let lime      = Color.adaptive(light: Color(hex: 0x0284C7), dark: Color(hex: 0x38BDF8))
+    static let limeDeep  = Color.adaptive(light: Color(hex: 0x0369A1), dark: Color(hex: 0x38BDF8))
+    static let flame     = Color.adaptive(light: Color(hex: 0x0891B2), dark: Color(hex: 0x22D3EE))
+    static let flameDeep = Color.adaptive(light: Color(hex: 0x0E7490), dark: Color(hex: 0x06B6D4))
+    static let sky       = Color.adaptive(light: Color(hex: 0x4F46E5), dark: Color(hex: 0x818CF8))
+    static let online    = Color.adaptive(light: Color(hex: 0x059669), dark: Color(hex: 0x34D399))
+    static let error     = Color.adaptive(light: Color(hex: 0xDC2626), dark: Color(hex: 0xF87171))
 
-    /// 主背景：light 报纸米白 / dark 暖黑
+    // MARK: ─── 自适应语义表面 ──────────────────────────────
+
     static let background = Color.adaptive(light: paper, dark: dink)
-
-    /// 卡片底：light 纯白 / dark dink2
-    static let cardBg     = Color.adaptive(light: .white, dark: dink2)
-
-    /// 次卡片：light paper2 / dark dink3
-    static let cardBg2    = Color.adaptive(light: paper2, dark: dink3)
-
-    /// 主文字
+    static let cardBg     = Color.adaptive(light: Color.white.opacity(0.76), dark: Color(hex: 0x101C30, opacity: 0.68))
+    static let cardBg2    = Color.adaptive(light: Color(hex: 0xE5EFFA, opacity: 0.72), dark: Color(hex: 0x182842, opacity: 0.68))
     static let textPrimary = Color.adaptive(light: ink, dark: dpaper)
-
-    /// 次文字
     static let textSecondary = Color.adaptive(
         light: ink60,
-        dark: Color.white.opacity(0.62)
+        dark: Color(hex: 0xE2EEFC, opacity: 0.70)
     )
-
-    /// 三级（mute）文字
     static let textMuted = Color.adaptive(
         light: ink45,
-        dark: Color.white.opacity(0.45)
+        dark: Color(hex: 0xE2EEFC, opacity: 0.46)
     )
-
-    /// 分隔线
     static let divider = Color.adaptive(light: line, dark: dline)
+    static let rimHighlight = Color.adaptive(
+        light: Color.white.opacity(0.92),
+        dark: Color.white.opacity(0.22)
+    )
 
-    /// outgoing 气泡底色：light ink 黑 / dark **lime** 黄绿（重要！）
-    static let outgoingBubble = Color.adaptive(light: ink, dark: lime)
+    static let outgoingBubble = Color.adaptive(
+        light: Color(hex: 0x0284C7),
+        dark: Color(hex: 0x0369A1, opacity: 0.72)
+    )
+    static let outgoingText = Color.white
 
-    /// outgoing 气泡字色：light paper / dark ink
-    static let outgoingText   = Color.adaptive(light: paper, dark: ink)
-
-    /// incoming 气泡底色
     static let incomingBubble = Color.adaptive(
-        light: .white,
-        dark: Color.white.opacity(0.07)
+        light: Color.white.opacity(0.84),
+        dark: Color(hex: 0x132036, opacity: 0.76)
     )
 
-    /// lime 区域填充（light .32 / dark .10）
     static let limeFill = Color.adaptive(
-        light: lime.opacity(0.32),
-        dark: lime.opacity(0.10)
+        light: Color(hex: 0x0EA5E9, opacity: 0.14),
+        dark: Color(hex: 0x38BDF8, opacity: 0.16)
     )
 
-    /// lime 区域填充（被选中态）
     static let limeFillSelected = Color.adaptive(
-        light: lime.opacity(0.32),
-        dark: lime.opacity(0.16)
+        light: Color(hex: 0x0EA5E9, opacity: 0.18),
+        dark: Color(hex: 0x38BDF8, opacity: 0.22)
     )
 
-    /// sidebar / 玻璃面板背景（半透明）
     static let glassBg = Color.adaptive(
-        light: Color.white.opacity(0.55),
-        dark: Color.white.opacity(0.025)
+        light: Color.white.opacity(0.58),
+        dark: Color(hex: 0x0B1526, opacity: 0.56)
+    )
+
+    static let primaryOnAccent = Color.adaptive(
+        light: .white,
+        dark: Color(hex: 0x041321)
     )
 }
 
-// MARK: ─── Color 扩展 ───────────────────────────────────
-
 extension Color {
-    /// 16 进制构造：`Color(hex: 0xDDF94B)`
     init(hex: UInt32, opacity: Double = 1.0) {
         let r = Double((hex >> 16) & 0xFF) / 255.0
         let g = Double((hex >>  8) & 0xFF) / 255.0
@@ -112,7 +105,6 @@ extension Color {
         self.init(.sRGB, red: r, green: g, blue: b, opacity: opacity)
     }
 
-    /// 跨 light / dark 适配色。
     static func adaptive(light: Color, dark: Color) -> Color {
         Color(NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .vibrantDark]) != nil

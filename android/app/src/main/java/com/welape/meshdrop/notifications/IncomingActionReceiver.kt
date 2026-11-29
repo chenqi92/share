@@ -27,7 +27,7 @@ class IncomingActionReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_OFFER_ACCEPT -> engine.respondToFileOffer(id, true)
             ACTION_OFFER_DECLINE -> engine.respondToFileOffer(id, false)
-            ACTION_PAIR_ACCEPT -> engine.respondToPairing(id, PairingDecision.ALLOW_ONCE)
+            ACTION_PAIR_ACCEPT -> engine.respondToPairing(id, PairingDecision.TRUST)
             ACTION_PAIR_DECLINE -> engine.respondToPairing(id, PairingDecision.REJECT)
             else -> return
         }

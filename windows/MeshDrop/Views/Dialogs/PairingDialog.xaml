@@ -5,78 +5,57 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     Title=""
-    Background="{ThemeResource MdCardBrush}"
-    Width="540">
+    CornerRadius="24"
+    Background="{ThemeResource MdCardStrongBrush}"
+    BorderBrush="{ThemeResource MdCardRimBrush}"
+    Width="500">
 
-    <StackPanel Spacing="14" MinWidth="480">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-            <ctrl:AvatarControl Size="42" Initials="·" ColorHex="#DDF94B"/>
-            <StackPanel VerticalAlignment="Center" Spacing="-1">
+    <StackPanel Spacing="18" MinWidth="440">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <ctrl:AvatarControl Size="44" Initials="·" ColorHex="#7DD3FC" ShowRing="Visible"/>
+            <StackPanel VerticalAlignment="Center" Spacing="1">
                 <TextBlock x:Uid="pairing/title"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="SemiBold"
-                           FontSize="18"/>
+                           FontSize="20"/>
                 <TextBlock x:Name="PeerLine"
                            FontFamily="{StaticResource MdMonoFontFamily}"
-                           FontSize="10"
-                           Opacity="0.6"/>
+                           FontSize="11"
+                           Opacity="0.65"/>
             </StackPanel>
         </StackPanel>
 
-        <ctrl:AsciiDivider x:Name="CompareDivider"/>
-
-        <Border CornerRadius="10"
-                Background="{ThemeResource MdTerminalBrush}"
-                Padding="14,12,14,12">
+        <Border CornerRadius="20"
+                Background="{ThemeResource MdCardBrush}"
+                BorderBrush="{ThemeResource MdCardRimBrush}"
+                BorderThickness="1"
+                Padding="18,16,18,16">
             <TextBlock x:Name="FingerprintText"
                        FontFamily="{StaticResource MdMonoFontFamily}"
-                       FontSize="20"
+                       FontSize="17"
                        FontWeight="Bold"
                        Foreground="{ThemeResource MdLimeBrush}"
+                       IsTextSelectionEnabled="True"
                        TextWrapping="Wrap"
                        TextAlignment="Center"/>
         </Border>
 
-        <StackPanel Spacing="6">
-            <Grid ColumnSpacing="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="1." FontFamily="{StaticResource MdMonoFontFamily}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                <TextBlock Grid.Column="1" x:Uid="pairing/step1"
-                           FontFamily="{StaticResource MdBodyFontFamily}" FontSize="13"/>
-            </Grid>
-            <Grid ColumnSpacing="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="2." FontFamily="{StaticResource MdMonoFontFamily}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                <TextBlock Grid.Column="1" x:Uid="pairing/step2"
-                           FontFamily="{StaticResource MdBodyFontFamily}" FontSize="13"/>
-            </Grid>
-            <Grid ColumnSpacing="10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="28"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="3." FontFamily="{StaticResource MdMonoFontFamily}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                <TextBlock Grid.Column="1" x:Uid="pairing/step3"
-                           FontFamily="{StaticResource MdBodyFontFamily}" FontSize="13"/>
-            </Grid>
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-            <Button Style="{StaticResource MdOutlineButtonStyle}" Click="OnReject">
+        <Grid ColumnSpacing="10" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0" Style="{StaticResource MdOutlineButtonStyle}" Foreground="{ThemeResource MdErrorBrush}" Click="OnReject">
                 <TextBlock x:Uid="common/reject"/>
             </Button>
-            <Button Style="{StaticResource MdOutlineButtonStyle}" Click="OnAllowOnce">
+            <Button Grid.Column="2" Style="{StaticResource MdOutlineButtonStyle}" Click="OnAllowOnce">
                 <TextBlock x:Uid="common/allowOnce"/>
             </Button>
-            <Button Style="{StaticResource MdAccentButtonStyle}" Click="OnTrust">
+            <Button Grid.Column="3" Style="{StaticResource MdAccentButtonStyle}" Click="OnTrust">
                 <TextBlock x:Uid="common/allowRemember"/>
             </Button>
-        </StackPanel>
+        </Grid>
     </StackPanel>
 </ContentDialog>

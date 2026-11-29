@@ -1,4 +1,4 @@
-//! 色彩 / 字符自适配。truecolor / 256 / 16 三档；braille 与 ASCII 字符 fallback。
+//! Glacier Liquid Glass TUI 色板与字符自适配（truecolor / 256 / 16 三档）。
 
 #![allow(dead_code)]
 
@@ -30,98 +30,134 @@ impl Theme {
     pub fn detect() -> Self {
         let tier = detect_color_tier();
         let chars = detect_char_tier();
-        // 终端 99% 是暗底；MeshDrop 暗模式 outgoing 用 lime
-        let dark = !matches!(std::env::var("MESHDROP_LIGHT").ok().as_deref(), None | Some(""));
-        let dark = dark || true; // 始终按暗底渲染（终端默认即暗）
-        Theme { tier, chars, dark }
+        let light_forced = matches!(
+            std::env::var("MESHDROP_LIGHT").ok().as_deref(),
+            Some("1" | "true" | "yes")
+        );
+        Theme { tier, chars, dark: !light_forced }
     }
 
-    // ── 三色语义 accent ────────────────────────────────────────────
+    // ── Glacier Liquid Glass Semantic Accents ──────────────────────
 
+    /// Primary Glacier Cyan (#38BDF8 dark / #0284C7 light)
     pub fn lime(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xDD, 0xF9, 0x4B),
-            ColorTier::X256 => Color::Indexed(190),
-            ColorTier::Ansi16 => Color::LightGreen,
-        }
-    }
-    pub fn lime_deep(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xA8, 0xC8, 0x00),
-            ColorTier::X256 => Color::Indexed(148),
-            ColorTier::Ansi16 => Color::Green,
-        }
-    }
-    pub fn flame(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xFF, 0x5A, 0x2C),
-            ColorTier::X256 => Color::Indexed(202),
-            ColorTier::Ansi16 => Color::LightRed,
-        }
-    }
-    pub fn flame_deep(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xC7, 0x3E, 0x15),
-            ColorTier::X256 => Color::Indexed(166),
-            ColorTier::Ansi16 => Color::Red,
-        }
-    }
-    pub fn sky(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0x4D, 0xB8, 0xFF),
-            ColorTier::X256 => Color::Indexed(75),
-            ColorTier::Ansi16 => Color::LightBlue,
-        }
-    }
-    pub fn error(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xC4, 0x32, 0x2B),
-            ColorTier::X256 => Color::Indexed(160),
-            ColorTier::Ansi16 => Color::Red,
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x38, 0xBD, 0xF8),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x02, 0x84, 0xC7),
+            (ColorTier::X256, true) => Color::Indexed(75),
+            (ColorTier::X256, false) => Color::Indexed(31),
+            (ColorTier::Ansi16, _) => Color::LightCyan,
         }
     }
 
-    // ── ink / paper ────────────────────────────────────────────────
+    /// Online / Trusted Emerald (#34D399 dark / #10B981 light)
+    pub fn lime_deep(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x34, 0xD3, 0x99),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x10, 0xB9, 0x81),
+            (ColorTier::X256, true) => Color::Indexed(79),
+            (ColorTier::X256, false) => Color::Indexed(36),
+            (ColorTier::Ansi16, _) => Color::Green,
+        }
+    }
+
+    /// Active Stream Aqua (#22D3EE dark / #06B6D4 light)
+    pub fn flame(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x22, 0xD3, 0xEE),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x06, 0xB6, 0xD4),
+            (ColorTier::X256, true) => Color::Indexed(81),
+            (ColorTier::X256, false) => Color::Indexed(38),
+            (ColorTier::Ansi16, _) => Color::Cyan,
+        }
+    }
+
+    pub fn flame_deep(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, _) => Color::Rgb(0x08, 0x91, 0xB2),
+            (ColorTier::X256, _) => Color::Indexed(31),
+            (ColorTier::Ansi16, _) => Color::Cyan,
+        }
+    }
+
+    /// Incoming Indigo (#818CF8 dark / #4F46E5 light)
+    pub fn sky(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x81, 0x8C, 0xF8),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x4F, 0x46, 0xE5),
+            (ColorTier::X256, true) => Color::Indexed(105),
+            (ColorTier::X256, false) => Color::Indexed(62),
+            (ColorTier::Ansi16, _) => Color::LightBlue,
+        }
+    }
+
+    /// Error (#F87171 dark / #DC2626 light)
+    pub fn error(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0xF8, 0x71, 0x71),
+            (ColorTier::Truecolor, false) => Color::Rgb(0xDC, 0x26, 0x26),
+            (ColorTier::X256, true) => Color::Indexed(203),
+            (ColorTier::X256, false) => Color::Indexed(160),
+            (ColorTier::Ansi16, _) => Color::LightRed,
+        }
+    }
+
+    // ── Text & Glacier Surfaces ────────────────────────────────────
 
     pub fn ink(&self) -> Color {
-        // 暗底下"ink"实际是浅纸色（按 §5 暗模式映射）
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0xE8, 0xE3, 0xD6),
-            ColorTier::X256 => Color::Indexed(187),
-            ColorTier::Ansi16 => Color::White,
-        }
-    }
-    pub fn paper(&self) -> Color {
-        // 暗底下"paper"是 dink 暖黑
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0x0E, 0x0C, 0x09),
-            ColorTier::X256 => Color::Indexed(232),
-            ColorTier::Ansi16 => Color::Black,
-        }
-    }
-    pub fn muted(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0x88, 0x84, 0x7B),
-            ColorTier::X256 => Color::Indexed(243),
-            ColorTier::Ansi16 => Color::DarkGray,
-        }
-    }
-    pub fn line(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0x3A, 0x36, 0x2E),
-            ColorTier::X256 => Color::Indexed(237),
-            ColorTier::Ansi16 => Color::DarkGray,
-        }
-    }
-    pub fn card(&self) -> Color {
-        match self.tier {
-            ColorTier::Truecolor => Color::Rgb(0x18, 0x16, 0x12),
-            ColorTier::X256 => Color::Indexed(233),
-            ColorTier::Ansi16 => Color::Black,
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0xF0, 0xF6, 0xFC),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x0B, 0x19, 0x2C),
+            (ColorTier::X256, true) => Color::Indexed(255),
+            (ColorTier::X256, false) => Color::Indexed(234),
+            (ColorTier::Ansi16, true) => Color::White,
+            (ColorTier::Ansi16, false) => Color::Black,
         }
     }
 
-    // ── 字符 fallback ──────────────────────────────────────────────
+    pub fn paper(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x07, 0x0D, 0x17),
+            (ColorTier::Truecolor, false) => Color::Rgb(0xEE, 0xF4, 0xFA),
+            (ColorTier::X256, true) => Color::Indexed(232),
+            (ColorTier::X256, false) => Color::Indexed(255),
+            (ColorTier::Ansi16, true) => Color::Black,
+            (ColorTier::Ansi16, false) => Color::White,
+        }
+    }
+
+    pub fn muted(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x8B, 0x9F, 0xB8),
+            (ColorTier::Truecolor, false) => Color::Rgb(0x52, 0x66, 0x7D),
+            (ColorTier::X256, true) => Color::Indexed(103),
+            (ColorTier::X256, false) => Color::Indexed(60),
+            (ColorTier::Ansi16, _) => Color::DarkGray,
+        }
+    }
+
+    pub fn line(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x1E, 0x33, 0x50),
+            (ColorTier::Truecolor, false) => Color::Rgb(0xC5, 0xD6, 0xE8),
+            (ColorTier::X256, true) => Color::Indexed(237),
+            (ColorTier::X256, false) => Color::Indexed(152),
+            (ColorTier::Ansi16, _) => Color::DarkGray,
+        }
+    }
+
+    pub fn card(&self) -> Color {
+        match (self.tier, self.dark) {
+            (ColorTier::Truecolor, true) => Color::Rgb(0x10, 0x1C, 0x30),
+            (ColorTier::Truecolor, false) => Color::Rgb(0xFF, 0xFF, 0xFF),
+            (ColorTier::X256, true) => Color::Indexed(234),
+            (ColorTier::X256, false) => Color::Indexed(231),
+            (ColorTier::Ansi16, true) => Color::Black,
+            (ColorTier::Ansi16, false) => Color::White,
+        }
+    }
+
+    // ── Character Fallbacks ────────────────────────────────────────
 
     pub fn dot(&self) -> &'static str {
         match self.chars {
@@ -172,7 +208,6 @@ impl Theme {
         }
     }
     pub fn lime_pip(&self) -> &'static str {
-        // logo 尾巴的 lime 圆点
         match self.chars {
             CharTier::Full => "●",
             CharTier::Ascii => "*",
@@ -192,14 +227,12 @@ impl Theme {
             CharTier::Ascii => "*",
         }
     }
-    /// 雷达背景小点
     pub fn radar_speck(&self) -> &'static str {
         match self.chars {
             CharTier::Full => "·",
             CharTier::Ascii => ".",
         }
     }
-    /// ASCII divider 用的横线
     pub fn divider_dash(&self) -> &'static str {
         match self.chars {
             CharTier::Full => "─",
@@ -249,7 +282,6 @@ fn detect_color_tier() -> ColorTier {
             return ColorTier::Truecolor;
         }
     }
-    // 默认 256：99% 的现代终端至少能。最差也只是看起来颗粒一点。
     ColorTier::X256
 }
 
@@ -261,7 +293,6 @@ fn detect_char_tier() -> CharTier {
             _ => {}
         }
     }
-    // 非 UTF-8 locale → ASCII；TERM=linux 等 framebuffer 也 → ASCII
     let utf8 = std::env::var("LANG").ok().map(|s| s.to_ascii_lowercase().contains("utf"))
         .or_else(|| std::env::var("LC_ALL").ok().map(|s| s.to_ascii_lowercase().contains("utf")))
         .or_else(|| std::env::var("LC_CTYPE").ok().map(|s| s.to_ascii_lowercase().contains("utf")))

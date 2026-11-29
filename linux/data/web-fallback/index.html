@@ -6,60 +6,87 @@
 <title>MeshDrop · Web Gateway</title>
 <style>
   :root {
-    --ink: #0a0a0a;
-    --paper: #e2dccd;
-    --lime: #ddf94b;
-    --mute: #6f6a5e;
+    color-scheme: light dark;
+    --bg-top: #f3f8fd;
+    --bg-bot: #e8f1fa;
+    --card: rgba(255, 255, 255, 0.80);
+    --rim: rgba(255, 255, 255, 0.92);
+    --shadow: 0 16px 36px -10px rgba(14, 65, 115, 0.12);
+    --ink: #0b192c;
+    --mute: rgba(11, 25, 44, 0.62);
+    --line: rgba(15, 41, 66, 0.12);
+    --accent: #0284c7;
+    --accent-2: #0ea5e9;
+    --accent-fg: #ffffff;
+    --ok: #10b981;
+    --err: #dc2626;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --ink: #e2dccd; --paper: #0a0a0a; --mute: #9b9587; }
+    :root {
+      --bg-top: #091220;
+      --bg-bot: #060b14;
+      --card: rgba(16, 28, 48, 0.72);
+      --rim: rgba(255, 255, 255, 0.16);
+      --shadow: 0 20px 44px -12px rgba(0, 0, 0, 0.56);
+      --ink: #f0f6fc;
+      --mute: rgba(226, 238, 252, 0.66);
+      --line: rgba(255, 255, 255, 0.16);
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --accent-fg: #041321;
+      --ok: #34d399;
+      --err: #f87171;
+    }
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; background: var(--paper); color: var(--ink);
-    font-family: ui-sans-serif, system-ui, sans-serif; padding: 40px;
+    margin: 0; min-height: 100vh;
+    background:
+      radial-gradient(80% 60% at 12% 0%, rgba(56, 189, 248, 0.20), transparent 60%),
+      linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
+    color: var(--ink);
+    font-family: "Geist", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    padding: 32px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
   }
   .card {
-    max-width: 520px; width: 100%; padding: 32px;
-    border: 1px solid var(--ink); border-radius: 4px;
+    max-width: 440px; width: 100%; padding: 32px;
+    background: var(--card);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--rim);
+    border-radius: 24px;
+    box-shadow: var(--shadow);
   }
   h1 {
-    font-size: 28px; margin: 0 0 4px; letter-spacing: -0.5px;
+    font-size: 26px; margin: 0 0 20px; letter-spacing: -0.5px;
     font-family: "Space Grotesk", ui-sans-serif, sans-serif;
   }
-  .sub { color: var(--mute); margin-bottom: 28px; font-size: 14px; }
-  label { display: block; font-size: 12px; letter-spacing: 1px; margin-bottom: 8px;
-    text-transform: uppercase; color: var(--mute); }
   input[type=text] {
-    width: 100%; padding: 14px 16px; font-size: 22px; letter-spacing: 6px;
+    width: 100%; padding: 14px 18px; font-size: 22px; letter-spacing: 6px;
     font-family: ui-monospace, "Geist Mono", monospace; text-transform: uppercase;
-    background: transparent; color: var(--ink); border: 1px solid var(--ink);
-    border-radius: 4px; outline: none;
+    text-align: center;
+    background: rgba(128, 150, 180, 0.08); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 16px; outline: none;
   }
-  input[type=text]:focus { border-color: var(--lime); }
+  input[type=text]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22); }
   button {
-    margin-top: 16px; padding: 12px 18px; font-size: 14px; font-weight: 600;
-    background: var(--ink); color: var(--paper); border: none; border-radius: 4px;
-    cursor: pointer; letter-spacing: 1px;
+    margin-top: 16px; width: 100%; padding: 13px 20px; font-size: 14px; font-weight: 600;
+    background: linear-gradient(145deg, var(--accent) 0%, var(--accent-2) 100%);
+    color: var(--accent-fg); border: none; border-radius: 999px;
+    cursor: pointer;
   }
-  button:hover { background: var(--lime); color: var(--ink); }
-  .msg { margin-top: 14px; font-size: 13px; }
-  .ok { color: #2a7d2f; }
-  .err { color: #c43c2c; }
-  .footer { margin-top: 28px; font-size: 11px; color: var(--mute); text-align: center; }
-  code { font-family: ui-monospace, "Geist Mono", monospace; }
+  .msg { margin-top: 14px; font-size: 13px; text-align: center; }
+  .ok { color: var(--ok); }
+  .err { color: var(--err); }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>MeshDrop · Web</h1>
-  <p class="sub">通过这台 Linux 主机加入局域网 MeshDrop 网络。</p>
-  <label for="code">6 字符邀请码 · Pairing code</label>
-  <input id="code" type="text" placeholder="ABC-D23" autocomplete="off" autocapitalize="characters" spellcheck="false">
-  <button id="go">解锁 · Unlock</button>
+  <h1>MeshDrop</h1>
+  <input id="code" type="text" placeholder="ABC-D23" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="邀请码">
+  <button id="go">连接</button>
   <div class="msg" id="msg"></div>
-  <div class="footer">在 native client 的设置页可以看到 6 字符邀请码。</div>
 </div>
 <script>
   const $ = (s) => document.querySelector(s);
@@ -76,10 +103,10 @@
       });
       const data = await res.json();
       if (data.ok) {
-        $('#msg').textContent = '✓ 已解锁。后续 UI 将在 v0.2 提供。当前页面是 placeholder。';
+        $('#msg').textContent = '已连接';
         $('#msg').className = 'msg ok';
       } else {
-        $('#msg').textContent = '邀请码不对 · ' + (data.error || '');
+        $('#msg').textContent = '邀请码无效 · ' + (data.error || '');
         $('#msg').className = 'msg err';
       }
     } catch (e) {

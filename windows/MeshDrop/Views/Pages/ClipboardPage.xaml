@@ -6,34 +6,29 @@
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     xmlns:models="using:MeshDrop.Models">
 
-    <Grid Background="{ThemeResource MdPaperBrush}">
+    <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Padding="24,18,24,8" Spacing="4">
+        <Grid Grid.Row="0" Padding="24,18,24,10">
             <TextBlock x:Uid="clipboard/title"
                        FontFamily="{StaticResource MdDisplayFontFamily}"
                        FontWeight="Bold"
                        FontSize="28"
                        CharacterSpacing="-25"/>
-            <TextBlock x:Uid="clipboard/subtitle"
-                       FontFamily="{StaticResource MdMonoFontFamily}"
-                       FontSize="11"
-                       Opacity="0.65"/>
-        </StackPanel>
+        </Grid>
 
-        <ScrollViewer Grid.Row="1" Padding="24,8,24,18">
+        <ScrollViewer Grid.Row="1" Padding="24,6,24,20">
             <StackPanel Spacing="14">
 
-                <!-- 推送编辑器 -->
-                <Border CornerRadius="12"
+                <Border CornerRadius="20"
                         Background="{ThemeResource MdCardBrush}"
-                        BorderBrush="{ThemeResource MdLineBrush}"
+                        BorderBrush="{ThemeResource MdCardRimBrush}"
                         BorderThickness="1"
-                        Padding="14">
-                    <StackPanel Spacing="10">
+                        Padding="18,16,18,16">
+                    <StackPanel Spacing="12">
                         <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -42,11 +37,12 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" x:Uid="clipboard/pushTo"
                                        VerticalAlignment="Center"
-                                       FontFamily="{StaticResource MdMonoFontFamily}"
-                                       FontSize="11"
+                                       FontFamily="{StaticResource MdBodyFontFamily}"
+                                       FontSize="12"
                                        Opacity="0.65"/>
                             <ComboBox Grid.Column="1"
                                       HorizontalAlignment="Stretch"
+                                      CornerRadius="12"
                                       x:Uid="clipboard/selectDevice"
                                       ItemsSource="{x:Bind ViewModel.Devices, Mode=OneWay}"
                                       DisplayMemberPath="Who"
@@ -63,7 +59,10 @@
                                  x:Uid="clipboard/editor"
                                  AcceptsReturn="True"
                                  TextWrapping="Wrap"
-                                 MinHeight="90"
+                                 MinHeight="92"
+                                 CornerRadius="14"
+                                 Background="{ThemeResource MdGlassBrush}"
+                                 BorderBrush="{ThemeResource MdLineBrush}"
                                  FontFamily="{StaticResource MdBodyFontFamily}"
                                  FontSize="13"/>
 
@@ -75,22 +74,22 @@
                     </StackPanel>
                 </Border>
 
-                <ctrl:AsciiDivider Label="{x:Bind ViewModel.InboxLabel, Mode=OneWay}" Margin="0,4,0,0"/>
+                <ctrl:AsciiDivider Label="{x:Bind ViewModel.InboxLabel, Mode=OneWay}" Margin="2,4,0,0"/>
 
                 <ItemsControl ItemsSource="{x:Bind ViewModel.Inbox, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Spacing="8"/>
+                            <StackPanel Spacing="10"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="models:ClipboardEntry">
-                            <Border CornerRadius="10"
+                            <Border CornerRadius="20"
                                     Background="{ThemeResource MdCardBrush}"
-                                    BorderBrush="{ThemeResource MdLineBrush}"
+                                    BorderBrush="{ThemeResource MdCardRimBrush}"
                                     BorderThickness="1"
-                                    Padding="12,10,12,10">
-                                <StackPanel Spacing="6">
+                                    Padding="16,12,16,12">
+                                <StackPanel Spacing="8">
                                     <Grid ColumnSpacing="10">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -98,9 +97,10 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Grid.Column="0"
                                                    VerticalAlignment="Center"
-                                                   FontFamily="{StaticResource MdMonoFontFamily}"
-                                                   FontSize="11"
-                                                   Foreground="{ThemeResource MdSkyBrush}">
+                                                   FontFamily="{StaticResource MdBodyFontFamily}"
+                                                   FontWeight="SemiBold"
+                                                   FontSize="13"
+                                                   Foreground="{ThemeResource MdInkBrush}">
                                             <Run Text="↓ "/><Run Text="{x:Bind PeerName}"/>
                                         </TextBlock>
                                         <ctrl:ChipControl Grid.Column="1"
@@ -118,9 +118,10 @@
                                                IsTextSelectionEnabled="True"/>
                                     <Button HorizontalAlignment="Right"
                                             Style="{StaticResource MdOutlineButtonStyle}"
+                                            Padding="12,5,12,5"
                                             Tag="{x:Bind Content}"
                                             Click="OnCopy_Click">
-                                        <TextBlock x:Uid="common/copy"/>
+                                        <TextBlock x:Uid="common/copy" FontSize="12"/>
                                     </Button>
                                 </StackPanel>
                             </Border>

@@ -45,6 +45,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -57,6 +59,7 @@ targets:
         NSLocalNetworkUsageDescription: 用于发现同一局域网下的 MeshDrop 设备
         NSBluetoothAlwaysUsageDescription: 用于通过蓝牙发现附近设备并传输文本、图片和文件
         NSBluetoothPeripheralUsageDescription: 用于通过蓝牙发现附近设备并传输文本、图片和文件
+        NSMicrophoneUsageDescription: 用于录制并发送语音消息
         NSBonjourServices:
           - _meshdrop._tcp
           - _meshdrop-p2p._tcp

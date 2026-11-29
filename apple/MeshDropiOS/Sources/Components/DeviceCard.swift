@@ -1,85 +1,66 @@
 import SwiftUI
 
-/// 侧栏 / 列表行用的小卡片：avatar(32) + KindGlyph + 设备名(13.5/600) +
-/// 副标题（OS · RTT）+ 右下角小绿点（在线）。
 public struct DeviceCard: View {
     let device: MockDevice
     var selected: Bool = false
     var dense: Bool = false
+    var unreadCount: Int = 0
 
     @Environment(\.colorScheme) private var scheme
 
-    public init(_ device: MockDevice, selected: Bool = false, dense: Bool = false) {
+    public init(_ device: MockDevice, selected: Bool = false, dense: Bool = false, unreadCount: Int = 0) {
         self.device = device
         self.selected = selected
         self.dense = dense
+        self.unreadCount = unreadCount
     }
 
     public var body: some View {
         HStack(spacing: 12) {
             Avatar(initials: device.initials, color: device.color,
-                   size: dense ? 28 : 32, online: device.isOnline)
+                   size: dense ? 30 : 36, online: device.isOnline)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    KindGlyph(device.kind, size: 11)
-                    Text(device.name)
-                        .font(MeshDropFont.body(13.5, weight: .semibold))
+                    Text(device.who)
+                        .font(MeshDropFont.body(14.5, weight: .semibold))
                         .foregroundStyle(textPrimary)
                         .lineLimit(1)
-                }
-                HStack(spacing: 6) {
-                    Text(device.os)
-                        .font(MeshDropFont.mono(10.5))
-                    Text("·").foregroundStyle(textMuted.opacity(0.5))
-                    HStack(spacing: 2) {
-                        Text("\(device.rtt)")
-                            .monospacedDigit()
-                        Text("ms")
-                            .font(MeshDropFont.mono(8.5))
-                            .baselineOffset(0.5)
+                    KindGlyph(device.kind, size: 10.5)
+                    if device.isVPN {
+                        Text("直连")
+                            .font(MeshDropFont.mono(8.5, weight: .bold))
+                            .foregroundStyle(MeshDropColor.limeDeep)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(MeshDropColor.lime.opacity(0.18), in: Capsule())
                     }
-                    .font(MeshDropFont.mono(10.5))
                 }
-                .foregroundStyle(textMuted)
+                Text(device.hostIP.isEmpty ? device.os : "\(device.os) · \(device.hostIP)")
+                    .font(MeshDropFont.mono(10.5))
+                    .foregroundStyle(textMuted)
+                    .lineLimit(1)
             }
             Spacer(minLength: 4)
 
-            if device.isOnline {
-                Circle().fill(MeshDropColor.limeDeep)
-                    .frame(width: 6, height: 6)
+            if unreadCount > 0 {
+                Text("\(unreadCount)")
+                    .font(MeshDropFont.mono(10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(MeshDropColor.limeDeep))
             } else {
-                Circle().stroke(textMuted, lineWidth: 1)
-                    .frame(width: 6, height: 6)
+                Circle()
+                    .fill(device.isOnline ? MeshDropColor.online : textMuted.opacity(0.35))
+                    .frame(width: 7, height: 7)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, dense ? 8 : 10)
-        .background(background)
-        .overlay(borderOverlay)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, dense ? 9 : 12)
+        .liquidGlass(.rect(18), tint: selected ? MeshDropColor.lime : nil)
     }
 
     private var textPrimary: Color { scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink }
-    private var textMuted:   Color { scheme == .dark ? Color.white.opacity(0.5) : MeshDropColor.ink45 }
-
-    @ViewBuilder private var background: some View {
-        if selected {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(scheme == .dark ? MeshDropColor.lime.opacity(0.16) : MeshDropColor.lime.opacity(0.32))
-        } else {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(scheme == .dark ? MeshDropColor.dink2 : MeshDropColor.card)
-        }
-    }
-
-    @ViewBuilder private var borderOverlay: some View {
-        if selected {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(MeshDropColor.lime, lineWidth: 1)
-        } else {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 0.5)
-        }
-    }
+    private var textMuted:   Color { scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink45 }
 }

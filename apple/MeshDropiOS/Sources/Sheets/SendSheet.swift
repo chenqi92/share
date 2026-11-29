@@ -9,6 +9,7 @@ struct SendSheet: View {
     @EnvironmentObject var engine: ShareEngine
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.verticalSizeClass) private var vSize
 
     private let allowsKindSwitch: Bool
     @State private var kind: SendKind
@@ -77,15 +78,22 @@ struct SendSheet: View {
                         case .file:
                             fileBlock
                         }
-
-                        Spacer(minLength: 30)
-                        sendButton
                     }
-                    .padding(20)
+                    .padding(vSize == .compact ? 14 : 20)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .mdVerticalBarTitleEdge()
+                .safeAreaInset(edge: .bottom) {
+                    sendButton
+                        .padding(.horizontal, vSize == .compact ? 14 : 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 14)
+                        .background(.ultraThinMaterial)
                 }
             }
             .navigationTitle(allowsKindSwitch ? MD("send.title.general") : MD("send.title.kind", kind.label))
             .navigationBarTitleDisplayMode(.inline)
+            .mdSheetSymmetricMargins()
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(MD("common.cancel")) { dismiss() }
@@ -112,6 +120,7 @@ struct SendSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     private var targetRow: some View {
@@ -157,7 +166,7 @@ struct SendSheet: View {
                     .scrollContentBackground(.hidden)
                     .padding(8)
             }
-            .frame(minHeight: 120)
+            .frame(minHeight: vSize == .compact ? 84 : 120)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(scheme == .dark ? MeshDropColor.dink2 : MeshDropColor.card)

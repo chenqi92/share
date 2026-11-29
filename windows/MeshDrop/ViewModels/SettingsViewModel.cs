@@ -38,6 +38,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _webGatewayUrl = "—";
     [ObservableProperty] private string _webGatewayPairingCode = "—";
 
+    // VPN & Direct Connect
+    [ObservableProperty] private string _newVpnPeer = "";
+
+    public System.Collections.ObjectModel.ObservableCollection<string> VpnPeers => _engine.VpnPeers;
+    public string VpnIpsSummary
+    {
+        get
+        {
+            var ips = _engine.VpnAddresses;
+            return ips.Count == 0 ? I18n.T("settings.vpnNone") : string.Join(" · ", ips);
+        }
+    }
+
     public string Fingerprint => HumanFp(_engine.Identity.Fingerprint);
     public string Ip => _engine.LocalIp;
     public string DeviceModel => _engine.Model ?? "Windows PC";
@@ -78,6 +91,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                     break;
                 case nameof(ShareEngine.DisplayName):
                     if (DisplayName != _engine.DisplayName) DisplayName = _engine.DisplayName;
+                    break;
+                case nameof(ShareEngine.VpnAddresses):
+                    OnPropertyChanged(nameof(VpnIpsSummary));
                     break;
             }
         };
@@ -174,6 +190,27 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>真正启停对外监听端口（fix #42）：关掉后浏览器无法再连，端口释放。</summary>
     partial void OnWebGatewayEnabledChanged(bool value) => _ = GatewayProbe.SetEnabledAsync(value);
+
+    public void AddVpnPeerFromInput()
+    {
+        var raw = (NewVpnPeer ?? "").Trim();
+        if (raw.Length == 0) return;
+        _engine.AddVpnPeer(raw);
+        NewVpnPeer = "";
+        OnPropertyChanged(nameof(VpnIpsSummary));
+    }
+
+    public void RemoveVpnPeer(string addr)
+    {
+        _engine.RemoveVpnPeer(addr);
+        OnPropertyChanged(nameof(VpnIpsSummary));
+    }
+
+    public void RescanVpnPeers()
+    {
+        _engine.RefreshVpnDiscovery();
+        OnPropertyChanged(nameof(VpnIpsSummary));
+    }
 
     /// <summary>
     /// 重置身份（security.md §设备身份）。删除 LocalAppData/MeshDrop 下的 ID + 密钥；

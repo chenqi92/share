@@ -3,12 +3,21 @@ import UIKit
 import MeshDropKit
 
 struct SettingsScreen: View {
+    var showsModalDismiss: Bool = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject var engine: ShareEngine
     @State private var confirmingReset: Bool = false
+    @State private var vpnPeerInput: String = ""
 
     private var me: MockMe { engine.displaySelf }
+
+    private var appVersionLabel: String {
+        let info = Bundle.main.infoDictionary
+        let ver = info?["CFBundleShortVersionString"] as? String ?? "1.1.2"
+        let build = info?["CFBundleVersion"] as? String ?? "8"
+        return "\(ver) · build \(build)"
+    }
 
     var body: some View {
         ZStack {
@@ -18,6 +27,8 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: 18) {
                     sectionHeader(MD("settings.section.visibility"))
                     visibilityCard
+                    sectionHeader("跨网段与 IP 直连")
+                    vpnCard
                     sectionHeader(MD("settings.section.security"))
                     securityCard
                     sectionHeader(MD("settings.section.behavior"))
@@ -28,13 +39,17 @@ struct SettingsScreen: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 10)
+                .mdReadableColumn(maxWidth: 740)
             }
+            .mdVerticalBarTitleEdge()
         }
         .navigationTitle(MD("settings.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(MD("common.done")) { dismiss() }
+            if showsModalDismiss {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(MD("common.done")) { dismiss() }
+                }
             }
         }
     }
@@ -62,6 +77,58 @@ struct SettingsScreen: View {
             }
             .padding(14)
         }
+        .background(sectionBg)
+        .overlay(sectionBorder)
+    }
+
+    private var vpnCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !RegionCompliance.isMainlandChina {
+                HStack {
+                    Text("虚拟网卡接口")
+                        .font(MeshDropFont.body(14, weight: .semibold))
+                    Spacer()
+                    Text(engine.vpnAddresses.isEmpty ? "未检测到" : engine.vpnAddresses.joined(separator: ", "))
+                        .font(MeshDropFont.mono(11))
+                        .foregroundStyle(engine.vpnAddresses.isEmpty ? .secondary : MeshDropColor.online)
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("输入对端内网 IP 或主机名", text: $vpnPeerInput)
+                    .font(MeshDropFont.mono(12))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+
+                Button("添加") {
+                    let raw = vpnPeerInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !raw.isEmpty, engine.addVPNPeer(raw) {
+                        vpnPeerInput = ""
+                    }
+                }
+                .font(MeshDropFont.body(13, weight: .semibold))
+                .disabled(vpnPeerInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            ForEach(engine.vpnPeers, id: \.self) { peer in
+                HStack {
+                    Image(systemName: "network")
+                        .foregroundStyle(MeshDropColor.lime)
+                    Text(peer)
+                        .font(MeshDropFont.mono(12))
+                    Spacer()
+                    Button(role: .destructive) {
+                        engine.removeVPNPeer(peer)
+                    } label: {
+                        Image(systemName: "minus.circle.fill")
+                    }
+                }
+            }
+        }
+        .padding(14)
         .background(sectionBg)
         .overlay(sectionBorder)
     }
@@ -147,7 +214,7 @@ struct SettingsScreen: View {
     private var aboutCard: some View {
         VStack(spacing: 0) {
             HStack {
-                row(title: MD("settings.about.version"), detail: "1.0.1 · build 3")
+                row(title: MD("settings.about.version"), detail: appVersionLabel)
                 Spacer()
             }
             .padding(14)
@@ -163,9 +230,32 @@ struct SettingsScreen: View {
                 Spacer()
             }
             .padding(14)
+            divider
+            aboutLinkRow(title: MD("settings.about.website"), destination: MeshDropLinks.websiteURL)
+            divider
+            aboutLinkRow(title: MD("settings.about.support"), destination: MeshDropLinks.supportURL)
+            divider
+            aboutLinkRow(title: MD("settings.about.privacy"), destination: MeshDropLinks.privacyPolicyURL)
         }
         .background(sectionBg)
         .overlay(sectionBorder)
+    }
+
+    private func aboutLinkRow(title: String, destination: URL) -> some View {
+        Link(destination: destination) {
+            HStack {
+                Text(title)
+                    .font(MeshDropFont.body(14.5, weight: .semibold))
+                    .foregroundStyle(scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.45) : MeshDropColor.ink45)
+            }
+            .padding(14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func row(title: String, detail: String) -> some View {

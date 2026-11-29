@@ -54,39 +54,86 @@ struct TextContentDetail: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showSource = false
 
+    private static let accent = Color(red: 0.055, green: 0.647, blue: 0.914)
+
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Picker(String(localized: "content.display", bundle: .module), selection: $showSource) {
-                    Text(String(localized: "content.preview", bundle: .module)).tag(false)
-                    Text(String(localized: "content.source", bundle: .module)).tag(true)
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 210)
-                Spacer(minLength: 0)
-                CopyTextButton(text)
-                Button(String(localized: "content.close", bundle: .module)) { dismiss() }
-                    .buttonStyle(.plain)
-            }
-            .padding()
-            Divider()
-            ScrollView {
-                Group {
-                    if showSource {
-                        Text(verbatim: text).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                    } else {
-                        MarkdownContentView(text)
+        ZStack {
+            GlacierBackdrop()
+
+            VStack(spacing: 14) {
+                HStack(spacing: 10) {
+                    HStack(spacing: 3) {
+                        modeButton(title: String(localized: "content.preview", bundle: .module), active: !showSource) {
+                            showSource = false
+                        }
+                        modeButton(title: String(localized: "content.source", bundle: .module), active: showSource) {
+                            showSource = true
+                        }
                     }
+                    .padding(3)
+                    .dropletCapsule()
+
+                    Spacer(minLength: 8)
+
+                    CopyTextButton(text)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Self.accent)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .dropletCapsule()
+
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text(String(localized: "content.close", bundle: .module))
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .dropletCapsule()
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+
+                ScrollView {
+                    Group {
+                        if showSource {
+                            Text(verbatim: text)
+                                .font(.system(size: 13, design: .monospaced))
+                                .textSelection(.enabled)
+                        } else {
+                            MarkdownContentView(text)
+                                .font(.system(size: 14))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .waterDroplet(cornerRadius: 18, elevated: false)
             }
+            .padding(18)
         }
         #if os(macOS)
-        .frame(minWidth: 560, idealWidth: 720, minHeight: 420, idealHeight: 600)
+        .frame(minWidth: 580, idealWidth: 740, minHeight: 430, idealHeight: 600)
         #endif
+    }
+
+    private func modeButton(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? .white : .primary.opacity(0.75))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(active ? Self.accent : Color.clear)
+                )
+        }
+        .buttonStyle(.plain)
     }
 }
 

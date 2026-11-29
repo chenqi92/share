@@ -42,6 +42,7 @@ private fun quickMessages(): List<String> = listOf(
 @Composable
 fun QuickSendSheet(
     peerName: String,
+    isVpn: Boolean = false,
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -59,7 +60,7 @@ fun QuickSendSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "→ $peerName",
+                text = if (isVpn) "→ $peerName · VPN" else "→ $peerName",
                 color = MDColor.lime,
                 style = MDType.mono(10f, FontWeight.Bold, tracking = 1.4f),
             )

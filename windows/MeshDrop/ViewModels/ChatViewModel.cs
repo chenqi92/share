@@ -131,7 +131,17 @@ public sealed partial class ChatViewModel : ObservableObject
         if (App.MainWindow is not { } window) return;
 
         var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
-        picker.FileTypeFilter.Add("*");
+        foreach (var ext in new[]
+        {
+            "*",
+            ".png", ".jpg", ".jpeg", ".gif", ".webp",
+            ".mp4", ".mov", ".mkv", ".webm",
+            ".m4a", ".mp3", ".wav", ".ogg", ".flac",
+            ".pdf", ".md", ".txt",
+        })
+        {
+            picker.FileTypeFilter.Add(ext);
+        }
 
         // WinUI 3 Picker 在 unpackaged 下必须绑定窗口句柄，否则 PickSingleFileAsync 抛 COM。
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);

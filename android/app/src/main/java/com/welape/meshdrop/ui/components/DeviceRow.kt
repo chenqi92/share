@@ -1,7 +1,6 @@
 package com.welape.meshdrop.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,27 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.welape.meshdrop.R
 import com.welape.meshdrop.mock.MockDevice
 import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Lime
 import com.welape.meshdrop.ui.theme.MeshTheme
+import com.welape.meshdrop.ui.theme.waterDroplet
 
-/**
- * 卡片样的设备 row。
- * 自带 selected / multiSelect / pickerSelected 状态视觉。
- */
 @Composable
 fun DeviceRow(
     device: MockDevice,
@@ -44,36 +40,18 @@ fun DeviceRow(
     onLongClick: (() -> Unit)? = null,
 ) {
     val mesh = MeshTheme.colors
-    val bg = when {
-        pickerSelected -> mesh.limeFill
-        selected -> mesh.limeFill
-        else -> mesh.card
-    }
-    val borderColor = when {
-        pickerSelected -> Lime
-        selected -> Lime
-        else -> mesh.outline
-    }
+    val isActive = selected || pickerSelected
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-            .background(bg)
-            .let { mod ->
-                if (onLongClick != null) {
-                    // 长按由父层用 combinedClickable 包装也行；这里用普通 click。
-                    mod.clickable(onClick = onClick)
-                } else {
-                    mod.clickable(onClick = onClick)
-                }
-            }
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 10.dp)),
+            .waterDroplet(corner = 18.dp, selected = isActive)
+            .clickable(onClick = onClick)
+            .padding(PaddingValues(horizontal = 14.dp, vertical = 12.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(contentAlignment = Alignment.BottomEnd) {
-            MeshAvatar(initials = device.initials, color = device.color, sizeDp = 36)
+            MeshAvatar(initials = device.initials, color = device.color, sizeDp = 40)
             if (showOnlineDot && device.online) {
                 Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
                     OnlineDot(sizeDp = 10)
@@ -87,7 +65,7 @@ fun DeviceRow(
                 style = TextStyle(
                     fontFamily = Geist,
                     fontWeight = FontWeight.W600,
-                    fontSize = 14.sp,
+                    fontSize = 14.5.sp,
                     color = mesh.textPrimary,
                 ),
             )
@@ -97,8 +75,13 @@ fun DeviceRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 KindGlyph(kind = device.kind, sizeDp = 11.dp, color = mesh.textTertiary)
+                val subText = when {
+                    device.isVpn && device.ip.isNotBlank() && device.ip != "—" -> "${device.os} · ${device.ip}"
+                    device.rttMs > 0 -> "${device.os} · ${device.rttMs} ms"
+                    else -> device.os
+                }
                 Text(
-                    text = "${device.os} · ${device.rttMs} ms",
+                    text = subText,
                     style = TextStyle(
                         fontFamily = GeistMono,
                         fontWeight = FontWeight.W500,
@@ -108,15 +91,18 @@ fun DeviceRow(
                 )
             }
         }
+        if (device.isVpn && !pickerSelected) {
+            MeshChip(text = stringResource(R.string.vpn_badge), tone = ChipTone.FLAME, mono = true)
+        }
         if (pickerSelected) {
             Box(
                 Modifier
-                    .size(22.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(Lime),
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(mesh.accent),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("✓", style = TextStyle(color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.W700))
+                Text("✓", style = TextStyle(color = mesh.onAccent, fontSize = 13.sp, fontWeight = FontWeight.W700))
             }
         }
     }

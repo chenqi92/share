@@ -42,6 +42,8 @@ public struct Device: Identifiable, Hashable, Sendable {
     public var peerToPeerEndpoint: NWEndpoint?
     public var bluetoothID: UUID?
     public var bluetoothPSM: UInt16?
+    public var directHost: String?
+    public var isVPNPeer: Bool = false
 
     public var availableRoutes: [TransferRoute] {
         var routes: [TransferRoute] = []

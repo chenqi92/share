@@ -29,6 +29,7 @@ data class MockDevice(
     val ip: String,
     /** 会话键：对端指纹（跨会话/离线稳定）。mock 样本留空。 */
     val fingerprint: String = "",
+    val isVpn: Boolean = false,
 )
 
 val MockDevices: List<MockDevice> = listOf(
@@ -64,11 +65,17 @@ val MockDevices: List<MockDevice> = listOf(
 enum class HistoryDir { INCOMING, OUTGOING }
 enum class HistoryStatus { DONE, TRANSFERRING, QUEUED, FAILED }
 
-sealed interface HistoryKindMock {
-    data class Image(val count: Int) : HistoryKindMock
-    data class File(val name: String, val size: String, val ext: String, val progress: Int? = null) : HistoryKindMock
-    data class Text(val content: String) : HistoryKindMock
-}
+    sealed interface HistoryKindMock {
+        data class Image(val count: Int) : HistoryKindMock
+        data class File(
+            val name: String,
+            val size: String,
+            val ext: String,
+            val progress: Int? = null,
+            val fileUri: String? = null,
+        ) : HistoryKindMock
+        data class Text(val content: String) : HistoryKindMock
+    }
 
 data class MockHistoryItem(
     val id: String,
@@ -200,6 +207,8 @@ data class MockMessage(
     val fileExt: String? = null,
     val state: MsgState = MsgState.DELIVERED,
     val progress: Int? = null,
+    val fileUri: String? = null,
+    val rawBytes: Long = 0L,
 )
 
 val MockChatWithMengxi = listOf(

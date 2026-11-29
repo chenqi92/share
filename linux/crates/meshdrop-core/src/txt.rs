@@ -46,5 +46,6 @@ pub fn decode(attrs: &HashMap<String, String>) -> Option<Device> {
         port,
         protocol_version: v,
         host: None,
+        via_vpn: false,
     })
 }

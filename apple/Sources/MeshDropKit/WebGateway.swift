@@ -2,6 +2,7 @@ import Foundation
 import Network
 import Combine
 import OSLog
+import UniformTypeIdentifiers
 
 private let log = Logger(subsystem: "com.welape.meshdrop", category: "WebGateway")
 
@@ -33,7 +34,7 @@ public final class WebGateway: @unchecked Sendable {
             host: String = "0.0.0.0",
             port: UInt16 = 7384,
             staticRoot: URL? = nil,
-            sessionTTL: TimeInterval = 24 * 3600
+            sessionTTL: TimeInterval = 30 * 24 * 3600
         ) {
             self.host = host
             self.port = port
@@ -633,11 +634,13 @@ public final class WebGateway: @unchecked Sendable {
             return
         }
         let safeName = Self.rfc5987Encode(name)
+        let ext = (name as NSString).pathExtension
+        let mime = (ext.isEmpty ? nil : UTType(filenameExtension: ext)?.preferredMIMEType) ?? "application/octet-stream"
         var head = "HTTP/1.1 200 OK\r\n"
         head += "Access-Control-Allow-Origin: \(Self.developerOrigin)\r\n"
-        head += "Content-Type: application/octet-stream\r\n"
+        head += "Content-Type: \(mime)\r\n"
         head += "Content-Length: \(size)\r\n"
-        head += "Content-Disposition: attachment; filename*=UTF-8''\(safeName)\r\n"
+        head += "Content-Disposition: inline; filename*=UTF-8''\(safeName)\r\n"
         head += "Server: MeshDrop-Gateway/0.1\r\n"
         head += "Connection: close\r\n\r\n"
         conn.send(content: Data(head.utf8), completion: .contentProcessed { [weak self] err in
@@ -802,6 +805,7 @@ public final class WebGateway: @unchecked Sendable {
             sessions.removeValue(forKey: token)
             return false
         }
+        sessions[token] = Date(timeIntervalSinceNow: config.sessionTTL)
         return true
     }
 

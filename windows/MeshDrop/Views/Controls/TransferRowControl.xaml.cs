@@ -7,10 +7,8 @@ namespace MeshDrop.Views.Controls;
 
 public sealed partial class TransferRowControl : Microsoft.UI.Xaml.Controls.UserControl
 {
-    /// <summary>调用方订阅以拿到取消请求；TransfersView 把这个 hook 到 ViewModel.CancelCommand。</summary>
     public event EventHandler? CancelRequested;
 
-    // 显式 'new' 隐藏 FrameworkElement.NameProperty
     public static new readonly DependencyProperty NameProperty = DependencyProperty.Register(
         nameof(Name), typeof(string), typeof(TransferRowControl), new PropertyMetadata(""));
 
@@ -57,8 +55,13 @@ public sealed partial class TransferRowControl : Microsoft.UI.Xaml.Controls.User
         nameof(CancelVisibility), typeof(Visibility), typeof(TransferRowControl),
         new PropertyMetadata(Visibility.Collapsed));
 
+    public static readonly DependencyProperty FileActionsVisibilityProperty = DependencyProperty.Register(
+        nameof(FileActionsVisibility), typeof(Visibility), typeof(TransferRowControl),
+        new PropertyMetadata(Visibility.Collapsed));
+
     public static readonly DependencyProperty LocalPathProperty = DependencyProperty.Register(
-        nameof(LocalPath), typeof(string), typeof(TransferRowControl), new PropertyMetadata(null));
+        nameof(LocalPath), typeof(string), typeof(TransferRowControl),
+        new PropertyMetadata(null, (d, _) => ((TransferRowControl)d).Apply()));
 
     public new string Name { get => (string)GetValue(NameProperty); set => SetValue(NameProperty, value); }
     public string Size { get => (string)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
@@ -71,6 +74,7 @@ public sealed partial class TransferRowControl : Microsoft.UI.Xaml.Controls.User
     public Brush StateBrush { get => (Brush)GetValue(StateBrushProperty); set => SetValue(StateBrushProperty, value); }
     public string StateText { get => (string)GetValue(StateTextProperty); set => SetValue(StateTextProperty, value); }
     public string EtaText { get => (string)GetValue(EtaTextProperty); set => SetValue(EtaTextProperty, value); }
+
     public Visibility ProgressVisibility
     {
         get => (Visibility)GetValue(ProgressVisibilityProperty);
@@ -81,12 +85,14 @@ public sealed partial class TransferRowControl : Microsoft.UI.Xaml.Controls.User
         get => (Visibility)GetValue(CancelVisibilityProperty);
         set => SetValue(CancelVisibilityProperty, value);
     }
-
+    public Visibility FileActionsVisibility
+    {
+        get => (Visibility)GetValue(FileActionsVisibilityProperty);
+        set => SetValue(FileActionsVisibilityProperty, value);
+    }
     public string? LocalPath { get => (string?)GetValue(LocalPathProperty); set => SetValue(LocalPathProperty, value); }
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => CancelRequested?.Invoke(this, EventArgs.Empty);
-
-    // 右键菜单：打开/所在文件夹/转存。文件不存在（文本传输、路径已失效）时静默忽略。
     private void OnRowOpen(object sender, RoutedEventArgs e) => FileActions.Open(LocalPath);
     private void OnRowReveal(object sender, RoutedEventArgs e) => FileActions.Reveal(LocalPath);
     private void OnRowSaveCopy(object sender, RoutedEventArgs e) => FileActions.SaveCopy(LocalPath);
@@ -94,49 +100,50 @@ public sealed partial class TransferRowControl : Microsoft.UI.Xaml.Controls.User
     public TransferRowControl()
     {
         InitializeComponent();
-        // 取消按钮 ToolTip 是附加属性，不走 x:Uid，在此设置本地化串。
         Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(CancelButton, I18n.T("transfers.cancel"));
         Loaded += (_, _) => Apply();
+        ActualThemeChanged += (_, _) => Apply();
     }
 
     private void Apply()
     {
-        var res = Application.Current.Resources;
         switch (State)
         {
             case MockTransferState.Sending:
-                StateBrush = (Brush)res["MdFlameBrush"];
+                StateBrush = ThemeRes.Brush(this, "MdFlameBrush");
                 StateText = string.IsNullOrEmpty(Speed) ? I18n.T("transfers.stateSending") : I18n.T("transfers.stateSendingFormat", Speed);
                 ProgressVisibility = Visibility.Visible;
                 CancelVisibility = Visibility.Visible;
                 break;
             case MockTransferState.Receiving:
-                StateBrush = (Brush)res["MdSkyBrush"];
+                StateBrush = ThemeRes.Brush(this, "MdSkyBrush");
                 StateText = string.IsNullOrEmpty(Speed) ? I18n.T("transfers.stateReceiving") : I18n.T("transfers.stateReceivingFormat", Speed);
                 ProgressVisibility = Visibility.Visible;
                 CancelVisibility = Visibility.Visible;
                 break;
             case MockTransferState.Done:
-                StateBrush = (Brush)res["MdLimeDeepBrush"];
+                StateBrush = ThemeRes.Brush(this, "MdLimeDeepBrush");
                 StateText = I18n.T("transfers.stateDone");
                 ProgressVisibility = Visibility.Collapsed;
                 CancelVisibility = Visibility.Collapsed;
                 break;
             case MockTransferState.Failed:
-                StateBrush = (Brush)res["MdErrorBrush"];
+                StateBrush = ThemeRes.Brush(this, "MdErrorBrush");
                 StateText = I18n.T("transfers.stateFailed");
                 ProgressVisibility = Visibility.Collapsed;
                 CancelVisibility = Visibility.Collapsed;
                 break;
             case MockTransferState.Queued:
             default:
-                StateBrush = (Brush)res["MdInk45Brush"];
+                StateBrush = ThemeRes.Brush(this, "MdInk45Brush");
                 StateText = I18n.T("transfers.stateQueued");
                 ProgressVisibility = Visibility.Collapsed;
                 CancelVisibility = Visibility.Collapsed;
                 break;
         }
 
+        FileActionsVisibility = (State == MockTransferState.Done && FileActions.Exists(LocalPath))
+            ? Visibility.Visible : Visibility.Collapsed;
         EtaText = string.IsNullOrEmpty(Eta) ? "" : $"ETA {Eta}";
     }
 }

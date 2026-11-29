@@ -55,6 +55,46 @@ final class WebGatewayTLSTests: XCTestCase {
             XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, expected)
         }
     }
+
+    func testGatewayCertStoreSingleBlobPersistenceAndUnavailableSafety() throws {
+        defer {
+            KeychainStore.setBackendForTesting(nil)
+            GatewayCertStore.reset()
+        }
+        let mock = MockKeychainBackend()
+        KeychainStore.setBackendForTesting(mock)
+        GatewayCertStore.clearMemoryCacheForTesting()
+
+        let first = try GatewayCertStore.loadOrCreate()
+        var firstCert: SecCertificate?
+        XCTAssertEqual(SecIdentityCopyCertificate(first, &firstCert), errSecSuccess)
+        let firstDER = try XCTUnwrap(firstCert.map { SecCertificateCopyData($0) as Data })
+        XCTAssertEqual(mock.writeCount, 1, "gateway cert + key must persist as a single record")
+
+        // 冷启动重载：仅触发 1 次读取、0 次写入
+        mock.resetCounters()
+        GatewayCertStore.clearMemoryCacheForTesting()
+        let second = try GatewayCertStore.loadOrCreate()
+        var secondCert: SecCertificate?
+        XCTAssertEqual(SecIdentityCopyCertificate(second, &secondCert), errSecSuccess)
+        let secondDER = try XCTUnwrap(secondCert.map { SecCertificateCopyData($0) as Data })
+        XCTAssertEqual(firstDER, secondDER)
+        XCTAssertEqual(mock.readCount, 1)
+        XCTAssertEqual(mock.writeCount, 0)
+
+        // 钥匙串临时不可用时不覆盖已有证书
+        mock.forcedUnavailableStatus = errSecUserCanceled
+        GatewayCertStore.clearMemoryCacheForTesting()
+        _ = try GatewayCertStore.loadOrCreate()
+        XCTAssertEqual(mock.writeCount, 0)
+
+        mock.forcedUnavailableStatus = nil
+        GatewayCertStore.clearMemoryCacheForTesting()
+        let recovered = try GatewayCertStore.loadOrCreate()
+        var recoveredCert: SecCertificate?
+        XCTAssertEqual(SecIdentityCopyCertificate(recovered, &recoveredCert), errSecSuccess)
+        XCTAssertEqual(recoveredCert.map { SecCertificateCopyData($0) as Data }, firstDER)
+    }
 }
 
 private final class PinnedGateway: NSObject, URLSessionDelegate {

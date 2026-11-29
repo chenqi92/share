@@ -1,5 +1,4 @@
-//! FileChip：纸样 icon + 文件名 + 大小（可选进度）。
-//! "纸样"用 cairo 自绘（白底 + 右上折角 + mono 大写扩展名彩色）。
+//! FileChip：冰川玻璃纸样 icon + 文件名 + 大小（可选进度）。
 
 use super::text;
 use adw::prelude::*;
@@ -36,11 +35,12 @@ pub fn chip(name: &str, size: &str, ext: &str, progress: Option<u32>) -> gtk::Bo
     row
 }
 
-fn paper_icon(ext: &str, w: i32, h: i32) -> gtk::DrawingArea {
+pub fn paper_icon(ext: &str, w: i32, h: i32) -> gtk::DrawingArea {
     let area = gtk::DrawingArea::builder().content_width(w).content_height(h).build();
-    let ext_up = ext.to_uppercase();
+    let ext_up: String = ext.to_uppercase().chars().take(5).collect();
     let (r, g, b) = ext_color(ext);
     area.set_draw_func(move |_, cr, w, h| {
+        let dark = crate::color::is_dark();
         let pad = 1.5;
         let fold = 9.0;
         let rw = w as f64 - pad * 2.0;
@@ -48,7 +48,6 @@ fn paper_icon(ext: &str, w: i32, h: i32) -> gtk::DrawingArea {
         let x = pad;
         let y = pad;
 
-        // 主体 path：右上角折一刀
         cr.new_path();
         cr.move_to(x, y);
         cr.line_to(x + rw - fold, y);
@@ -56,47 +55,55 @@ fn paper_icon(ext: &str, w: i32, h: i32) -> gtk::DrawingArea {
         cr.line_to(x + rw, y + rh);
         cr.line_to(x, y + rh);
         cr.close_path();
-        cr.set_source_rgb(1.0, 1.0, 1.0);
+        if dark {
+            cr.set_source_rgba(0.10, 0.18, 0.30, 0.92);
+        } else {
+            cr.set_source_rgba(0.97, 0.99, 1.0, 0.96);
+        }
         cr.fill_preserve().ok();
-        cr.set_source_rgba(0.04, 0.04, 0.04, 0.5);
+        if dark {
+            cr.set_source_rgba(1.0, 1.0, 1.0, 0.22);
+        } else {
+            cr.set_source_rgba(0.06, 0.25, 0.45, 0.22);
+        }
         cr.set_line_width(1.0);
         cr.stroke().ok();
 
-        // 折角阴影三角
+        // Fold triangle
         cr.new_path();
         cr.move_to(x + rw - fold, y);
         cr.line_to(x + rw, y + fold);
         cr.line_to(x + rw - fold, y + fold);
         cr.close_path();
-        cr.set_source_rgba(0.04, 0.04, 0.04, 0.10);
+        cr.set_source_rgba(r, g, b, 0.22);
         cr.fill().ok();
 
-        // ext 标签底色块
-        let tag_h = 12.0;
+        // Extension badge
+        let tag_h = 13.0;
         let ty = y + rh - tag_h - 4.0;
-        let tx = x + 4.0;
-        let tw = rw - 8.0;
+        let tx = x + 3.5;
+        let tw = rw - 7.0;
         cr.new_path();
         cr.rectangle(tx, ty, tw, tag_h);
-        cr.set_source_rgba(r, g, b, 1.0);
+        cr.set_source_rgba(r, g, b, 0.92);
         cr.fill().ok();
 
-        // ext 文字（pango，自动 fallback）
         cr.set_source_rgb(1.0, 1.0, 1.0);
-        text::draw_centered(cr, tx + tw / 2.0, ty + tag_h / 2.0, &ext_up, "Geist Mono", 9.0, true);
+        text::draw_centered(cr, tx + tw / 2.0, ty + tag_h / 2.0, &ext_up, "Geist Mono", 8.5, true);
     });
     area
 }
 
 fn ext_color(ext: &str) -> (f64, f64, f64) {
     match ext.to_lowercase().as_str() {
-        "fig" => (0.65, 0.31, 0.95),
-        "zip" | "tar" | "7z" => (0.95, 0.40, 0.15),
-        "pdf" => (0.86, 0.20, 0.20),
-        "mp4" | "mov" | "mkv" => (0.30, 0.45, 0.95),
-        "heic" | "jpg" | "jpeg" | "png" | "gif" => (0.10, 0.60, 0.40),
-        "md" | "txt" => (0.06, 0.06, 0.06),
-        "doc" | "docx" | "pages" => (0.16, 0.40, 0.85),
-        _ => (0.32, 0.32, 0.32),
+        "fig" | "sketch" => (0.48, 0.36, 0.92),
+        "zip" | "tar" | "gz" | "7z" => (0.04, 0.57, 0.70),
+        "pdf" => (0.86, 0.15, 0.15),
+        "mp4" | "mov" | "mkv" | "webm" => (0.31, 0.27, 0.90),
+        "mp3" | "wav" | "flac" | "m4a" | "ogg" => (0.02, 0.52, 0.78),
+        "heic" | "jpg" | "jpeg" | "png" | "gif" | "webp" | "svg" => (0.06, 0.73, 0.51),
+        "md" | "txt" | "json" | "rs" | "py" | "ts" | "js" | "csv" | "log" => (0.01, 0.52, 0.78),
+        "doc" | "docx" | "pages" => (0.15, 0.44, 0.85),
+        _ => (0.28, 0.42, 0.58),
     }
 }

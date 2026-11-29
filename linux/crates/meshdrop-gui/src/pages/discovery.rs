@@ -1,6 +1,6 @@
-//! Discovery / Nearby 页：本机卡 + 雷达 + 设备列表 + 空态。
+//! Discovery / Nearby 页：冰川水滴本机卡 + 冰川雷达 + 在线设备列表（支持拖放文件即发）。
 
-use crate::components::{ascii_divider, chip, meshdrop_logo, radar};
+use crate::components::{ascii_divider, avatar, chip, radar};
 use crate::engine_bridge::AppHandle;
 use crate::mock;
 use crate::view::ViewDevice;
@@ -8,57 +8,69 @@ use adw::prelude::*;
 use std::rc::Rc;
 
 pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
-    let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    let root = gtk::Box::new(gtk::Orientation::Horizontal, 16);
     root.set_hexpand(true);
     root.set_vexpand(true);
+    root.set_margin_top(18);
+    root.set_margin_bottom(18);
+    root.set_margin_start(24);
+    root.set_margin_end(24);
 
-    // 左：本机 + 雷达
+    // Left: Header + Self Card + Glacier Radar Card
     let left = gtk::Box::new(gtk::Orientation::Vertical, 14);
     left.set_hexpand(true);
     left.set_vexpand(true);
-    left.set_margin_top(18);
-    left.set_margin_bottom(18);
-    left.set_margin_start(20);
-    left.set_margin_end(10);
 
-    // hero 行
     let hero_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    hero_row.append(&meshdrop_logo::mark(34, meshdrop_logo::LogoTone::Dark));
-    let hero_col = gtk::Box::new(gtk::Orientation::Vertical, 2);
     let title = gtk::Label::new(Some(&*t!("discovery.title")));
     title.add_css_class("meshdrop-hero");
     title.set_halign(gtk::Align::Start);
-    hero_col.append(&title);
-    let sub = gtk::Label::new(Some(&*t!("app.tagline")));
-    sub.add_css_class("meshdrop-muted");
-    sub.set_halign(gtk::Align::Start);
-    hero_col.append(&sub);
-    hero_row.append(&hero_col);
+    hero_row.append(&title);
+
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
     hero_row.append(&spacer);
-    hero_row.append(&chip::chip_with_dot(&t!("shell.status_live"), chip::Tone::Mute, "#A8C800"));
+    hero_row.append(&chip::chip(&t!("discovery.visible_chip"), chip::Tone::Lime, false));
     left.append(&hero_row);
 
-    // 本机卡
+    // Self Droplet Card
     let me_card = gtk::Box::new(gtk::Orientation::Horizontal, 14);
     me_card.add_css_class("meshdrop-card");
-    me_card.append(&crate::components::avatar::avatar(&t!("common.me"), "#DDF94B", 40,
-                                                      crate::components::avatar::Ring::Lime));
+    me_card.append(&avatar::avatar(
+        &t!("common.me"),
+        "#38BDF8",
+        40,
+        avatar::Ring::Lime,
+    ));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    col.set_valign(gtk::Align::Center);
     col.set_hexpand(true);
     let (me_name, me_meta) = match handle {
         Some(h) => {
             let ip = h.self_ip.borrow().clone().unwrap_or_else(|| "—".into());
             (
                 h.engine.display_name.clone(),
-                t!("discovery.me_meta", ip = ip, port = h.engine.listen_port, fp = h.fingerprint()).to_string(),
+                t!(
+                    "discovery.me_meta",
+                    ip = ip,
+                    port = h.engine.listen_port,
+                    fp = crate::view::short_fingerprint(&h.engine.identity.fingerprint)
+                )
+                .to_string(),
             )
         }
         None => {
             let m = mock::me();
-            (m.name.to_string(),
-             t!("discovery.me_meta_mock", os = m.os, ip = m.ip, fp = m.fingerprint).to_string())
+            (
+                m.name.to_string(),
+                t!(
+                    "discovery.me_meta_mock",
+                    os = m.os,
+                    ip = m.ip,
+                    fp = m.fingerprint
+                )
+                .to_string(),
+            )
         }
     };
     let nm = gtk::Label::new(Some(&me_name));
@@ -70,104 +82,76 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
     meta.set_halign(gtk::Align::Start);
     col.append(&meta);
     me_card.append(&col);
-
-    let vis_chip = chip::chip(&t!("discovery.visible_chip"), chip::Tone::Lime, true);
-    vis_chip.set_valign(gtk::Align::Center);
-    me_card.append(&vis_chip);
     left.append(&me_card);
 
-    // 雷达 divider（数量动态）
-    let radar_div = ascii_divider::build(&t!("discovery.radar_divider", count = 0));
-    left.append(&radar_div.root);
-
     let initial_views: Vec<ViewDevice> = match handle {
-        Some(h) => h.devices().iter().enumerate()
-            .map(|(i, d)| ViewDevice::from_device(d, i)).collect(),
+        Some(h) => h
+            .devices()
+            .iter()
+            .enumerate()
+            .map(|(i, d)| ViewDevice::from_device(d, i))
+            .collect(),
         None => mock::devices().iter().map(ViewDevice::from_mock).collect(),
     };
-    // real 模式用本机真实 LAN IP 作为雷达中心标注；mock / screenshots 回退占位。
+
+    let radar_card = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    radar_card.add_css_class("meshdrop-card");
+    radar_card.set_hexpand(true);
+    radar_card.set_vexpand(true);
+
     let self_ip = handle.and_then(|h| h.self_ip.borrow().clone());
     let r = radar::build(&initial_views, None, self_ip);
-    r.root.set_size_request(380, 380);
-    left.append(&r.root);
-    radar_div.set_text(&t!("discovery.radar_divider", count = initial_views.len()));
+    r.root.set_size_request(360, 360);
+    radar_card.append(&r.root);
+    left.append(&radar_card);
 
     root.append(&left);
 
-    // 右：设备列表 + 空态 / 错误占位
+    // Right: Nearby Devices Rail (supports drag-and-drop file send + 1-click pair/send)
     let right = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    right.set_size_request(320, -1);
+    right.set_size_request(330, -1);
     right.set_vexpand(true);
-    right.set_margin_top(18);
-    right.set_margin_bottom(18);
-    right.set_margin_start(10);
-    right.set_margin_end(18);
 
-    let devices_div = ascii_divider::build(&t!("discovery.devices_divider", count = 0));
+    let devices_div = ascii_divider::build(&t!("discovery.devices_divider", count = initial_views.len()));
     right.append(&devices_div.root);
 
-    // 列表容器 + 空态占位
+    let scroll = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .vexpand(true)
+        .build();
+
+    let rail_col = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let list_card = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    list_card.add_css_class("meshdrop-card-flat");
-    right.append(&list_card);
+    list_card.add_css_class("meshdrop-card");
+    list_card.set_visible(!initial_views.is_empty());
+    rail_col.append(&list_card);
 
     let empty_card = build_empty_card();
-    right.append(&empty_card);
     empty_card.set_visible(initial_views.is_empty());
+    rail_col.append(&empty_card);
 
-    // 初始填充
     fill_devices(&list_card, &initial_views, handle);
-    devices_div.set_text(&t!("discovery.devices_divider", count = initial_views.len()));
-
-    // 终端块（保留视觉占位）—— 分隔条 ASCII 标识恒定双语保留。
-    right.append(&ascii_divider::divider("── TERMINAL · trace ──"));
-    let term = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    term.add_css_class("meshdrop-terminal");
-    let lines = match handle {
-        Some(h) => vec![
-            format!("$ meshdrop --version"),
-            format!("  meshdrop {}", env!("CARGO_PKG_VERSION")),
-            String::new(),
-            format!("$ self.id"),
-            format!("  {}", h.engine.identity.id),
-            format!("$ listen"),
-            format!("  0.0.0.0:{}", h.engine.listen_port),
-            format!("  https://0.0.0.0:{} · web gateway",
-                h.gateway_port().unwrap_or(0)),
-        ],
-        None => vec![
-            "$ meshdrop --version".to_string(),
-            format!("  meshdrop {}", env!("CARGO_PKG_VERSION")),
-            String::new(),
-            "$ avahi-browse -rt _meshdrop._tcp".to_string(),
-            "  (mock 数据, 用 --screenshots 渲染)".to_string(),
-        ],
-    };
-    for line in lines {
-        let l = gtk::Label::new(Some(&line));
-        l.set_halign(gtk::Align::Start);
-        l.set_xalign(0.0);
-        term.append(&l);
-    }
-    right.append(&term);
+    scroll.set_child(Some(&rail_col));
+    right.append(&scroll);
 
     root.append(&right);
 
-    // 订阅：刷新 radar + 列表 + 空态
     if let Some(h) = handle {
         let list_clone = list_card.clone();
         let empty_clone = empty_card.clone();
         let radar_handle = r;
         let dev_div_lbl = devices_div.label.clone();
-        let radar_div_lbl = radar_div.label.clone();
         let h_for_rows = h.clone();
         h.observe(h.engine.devices_rx(), move |devs| {
-            let views: Vec<ViewDevice> = devs.iter().enumerate()
-                .map(|(i, d)| ViewDevice::from_device(d, i)).collect();
+            let views: Vec<ViewDevice> = devs
+                .iter()
+                .enumerate()
+                .map(|(i, d)| ViewDevice::from_device(d, i))
+                .collect();
             fill_devices(&list_clone, &views, Some(&h_for_rows));
+            list_clone.set_visible(!views.is_empty());
             empty_clone.set_visible(views.is_empty());
             dev_div_lbl.set_text(&t!("discovery.devices_divider", count = views.len()));
-            radar_div_lbl.set_text(&t!("discovery.radar_divider", count = views.len()));
             radar_handle.set_devices(views);
         });
     }

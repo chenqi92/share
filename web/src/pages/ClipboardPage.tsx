@@ -1,16 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Chip } from '../components/Chip'
+import { CopyButton } from '../components/CopyButton'
 import { StatusBar } from '../components/StatusBar'
-import { AsciiDivider } from '../components/AsciiDivider'
 import { type ClipboardItem } from '../lib/mockData'
 import { useEngine } from '../hooks/useEngine'
-
-const KIND_GLYPH: Record<ClipboardItem['kind'], string> = {
-  link: '🔗',
-  code: '⌘',
-  text: '¶',
-}
 
 const KIND_TONE: Record<ClipboardItem['kind'], 'sky' | 'flame' | 'outline'> = {
   link: 'sky',
@@ -18,44 +12,39 @@ const KIND_TONE: Record<ClipboardItem['kind'], 'sky' | 'flame' | 'outline'> = {
   text: 'outline',
 }
 
-function ClipboardCell({ item, onCopy }: { item: ClipboardItem; onCopy: (body: string) => void }) {
+function ClipboardCell({ item }: { item: ClipboardItem }) {
   const { t } = useTranslation()
   const isCode = item.kind === 'code'
+  const isLink = item.kind === 'link' && /^https?:\/\//i.test(item.body.trim())
+
   return (
     <div
+      className="water-droplet"
       style={{
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 14,
-        padding: 14,
+        borderRadius: 20,
+        padding: 16,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
       }}
     >
-      <div
-        className="flex items-center justify-between"
-        style={{
-          fontFamily: '"Geist Mono", monospace',
-          fontSize: 10.5,
-          color: 'var(--text-faint)',
-          letterSpacing: '0.06em',
-          textTransform: 'uppercase',
-        }}
-      >
-        <span style={{ color: item.who === '我' ? 'var(--flame)' : 'var(--sky)' }}>
+      <div className="flex items-center justify-between gap-2" style={{ fontSize: 12 }}>
+        <span style={{ fontWeight: 600, color: item.who === '我' ? 'var(--accent)' : 'var(--text)' }}>
           {item.who === '我' ? t('clipboard.fromMe') : t('clipboard.fromPeer', { who: item.who })}
         </span>
-        <span>{item.ago}</span>
+        <span style={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'var(--text-faint)' }}>
+          {item.ago}
+        </span>
       </div>
 
       <div
+        className="scroll-thin"
         style={{
-          padding: 12,
-          borderRadius: 10,
-          background: 'var(--bg)',
+          padding: '11px 13px',
+          borderRadius: 14,
+          background: 'var(--surface)',
           border: '1px solid var(--border)',
-          fontSize: 13,
+          fontSize: 12.5,
           lineHeight: 1.55,
           color: 'var(--text)',
           fontFamily: isCode ? '"Geist Mono", monospace' : 'inherit',
@@ -65,37 +54,32 @@ function ClipboardCell({ item, onCopy }: { item: ClipboardItem; onCopy: (body: s
           overflowY: 'auto',
         }}
       >
-        {item.body}
+        {isLink ? (
+          <a
+            href={item.body.trim()}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: 2 }}
+          >
+            {item.body}
+          </a>
+        ) : (
+          item.body
+        )}
       </div>
 
-      <div className="flex items-center justify-between" style={{ marginTop: 'auto' }}>
+      <div className="flex items-center justify-between gap-2" style={{ marginTop: 'auto' }}>
         <Chip tone={KIND_TONE[item.kind]} mono>
-          {KIND_GLYPH[item.kind]} {item.kind.toUpperCase()}
+          {item.kind.toUpperCase()}
           {item.lang ? ` · ${item.lang}` : ''}
         </Chip>
-        <button
-          onClick={() => onCopy(item.body)}
-          style={{
-            border: '1px solid var(--border)',
-            borderRadius: 8,
-            padding: '3px 9px',
-            background: 'transparent',
-            color: 'var(--text-mute)',
-            fontFamily: '"Geist Mono", monospace',
-            fontSize: 10,
-            fontWeight: 700,
-            letterSpacing: '0.08em',
-            cursor: 'pointer',
-          }}
-        >
-          {t('clipboard.copy')}
-        </button>
+        <CopyButton text={item.body} compact label={t('clipboard.copy')} />
       </div>
     </div>
   )
 }
 
-export function ClipboardPage() {
+export function ClipboardPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation()
   const devices = useEngine((s) => s.devices)
   const me = useEngine((s) => s.me)
@@ -111,17 +95,21 @@ export function ClipboardPage() {
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
 
+  useEffect(() => {
+    if (selectedPeerId && online.some((d) => d.id === selectedPeerId)) {
+      setTarget(selectedPeerId)
+    } else if (!target && online[0]?.id) {
+      setTarget(online[0].id)
+    }
+  }, [selectedPeerId, online, target])
+
   const readSystemClipboard = async () => {
     try {
       const text = await navigator.clipboard?.readText()
       if (text) setDraft(text)
     } catch {
-      // 浏览器拒绝读取（无权限 / 非安全上下文）—— 用户可手动粘贴到下方文本框
+      /* User can paste manually if clipboard read permission is denied */
     }
-  }
-
-  const copyToClipboard = (body: string) => {
-    try { navigator.clipboard?.writeText(body) } catch { /* ignore */ }
   }
 
   const doPush = async () => {
@@ -137,79 +125,48 @@ export function ClipboardPage() {
   }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div
         className="scroll-thin"
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '22px 26px 24px',
+          padding: embedded ? '20px 24px 24px' : '24px 28px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 20,
+          gap: 18,
         }}
       >
-        <header className="flex items-end justify-between flex-wrap gap-3">
-          <div>
-            <div
-              style={{
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 10.5,
-                color: 'var(--text-faint)',
-                letterSpacing: '0.22em',
-                textTransform: 'uppercase',
-                marginBottom: 6,
-              }}
-            >
-              {t('clipboard.eyebrow')}
-            </div>
-            <h1 className="font-display" style={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.025em', lineHeight: 1 }}>
-              {t('clipboard.headline')}
-            </h1>
-            <p style={{ marginTop: 8, color: 'var(--text-mute)', fontSize: 13.5, maxWidth: 600 }}>
-              {t('clipboard.subtitle')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Chip tone="ink" mono>● {t('common.sessionOnly')}</Chip>
-            <Chip tone="outline" mono>{t('clipboard.itemCount', { n: inbox.length })}</Chip>
-          </div>
+        <header className="flex items-center justify-between flex-wrap gap-3">
+          <h1 className="font-display" style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>
+            {t('clipboard.headline')}
+          </h1>
+          <Chip tone="outline" mono>{t('clipboard.itemCount', { n: inbox.length })}</Chip>
         </header>
 
-        {/* 推送编辑器 */}
         <section
+          className="water-droplet"
           style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--border)',
-            borderRadius: 14,
-            padding: 16,
+            borderRadius: 22,
+            padding: 18,
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
           }}
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            <span
-              style={{
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 10.5,
-                color: 'var(--text-faint)',
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase',
-              }}
-            >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-mute)' }}>
               {t('clipboard.pushTo')}
             </span>
             <select
               value={target}
               onChange={(e) => setTarget(e.target.value)}
+              className="droplet-pill"
               style={{
-                background: 'var(--bg)',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                padding: '5px 10px',
+                padding: '6px 12px',
                 color: 'var(--text)',
                 fontSize: 12.5,
+                fontWeight: 600,
               }}
             >
               {online.length === 0 && <option value="">{t('common.noOnlineDevices')}</option>}
@@ -217,20 +174,17 @@ export function ClipboardPage() {
                 <option key={d.id} value={d.id}>{d.who} · {d.name}</option>
               ))}
             </select>
+
             <button
-              onClick={readSystemClipboard}
+              type="button"
+              onClick={() => { void readSystemClipboard() }}
+              className="droplet-pill"
               style={{
                 marginLeft: 'auto',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                padding: '5px 11px',
-                background: 'transparent',
+                padding: '6px 12px',
                 color: 'var(--text-mute)',
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 10.5,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
               }}
             >
               {t('clipboard.readSystem')}
@@ -240,37 +194,39 @@ export function ClipboardPage() {
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                e.preventDefault()
+                void doPush()
+              }
+            }}
             placeholder={t('clipboard.composerPlaceholder')}
-            rows={4}
+            rows={3}
             style={{
               width: '100%',
               resize: 'vertical',
-              background: 'var(--bg)',
+              background: 'var(--surface)',
               border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: 12,
+              borderRadius: 16,
+              padding: '11px 14px',
               color: 'var(--text)',
               fontSize: 13,
               lineHeight: 1.55,
-              fontFamily: 'inherit',
             }}
           />
 
           <div className="flex items-center justify-end">
             <button
-              onClick={doPush}
+              type="button"
+              onClick={() => { void doPush() }}
               disabled={!draft.trim() || !target || busy}
+              className="droplet-primary"
               style={{
-                border: 'none',
-                borderRadius: 999,
-                padding: '8px 18px',
-                background: !draft.trim() || !target || busy ? 'var(--ink-06)' : 'var(--ink)',
-                color: !draft.trim() || !target || busy ? 'var(--text-faint)' : 'var(--paper)',
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 11,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
+                borderRadius: 9999,
+                padding: '8px 20px',
+                fontSize: 12.5,
+                fontWeight: 600,
+                opacity: !draft.trim() || !target || busy ? 0.45 : 1,
                 cursor: !draft.trim() || !target || busy ? 'default' : 'pointer',
               }}
             >
@@ -279,33 +235,30 @@ export function ClipboardPage() {
           </div>
         </section>
 
-        {/* 收件 */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <AsciiDivider label={`—— ${t('clipboard.inbox')} ——`} />
           {inbox.length === 0 ? (
-            <div style={{
-              padding: '40px 20px', textAlign: 'center', color: 'var(--text-faint)',
-              fontFamily: '"Geist Mono", monospace', fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase',
-            }}>
+            <div style={{ padding: '36px 20px', textAlign: 'center', color: 'var(--text-faint)', fontSize: 13 }}>
               {t('clipboard.empty')}
             </div>
           ) : (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))',
                 gap: 12,
               }}
             >
               {inbox.map((item) => (
-                <ClipboardCell key={item.id} item={item} onCopy={copyToClipboard} />
+                <ClipboardCell key={item.id} item={item} />
               ))}
             </div>
           )}
         </section>
       </div>
 
-      <StatusBar peerCount={peerCount} hostIp={me.hostIp} connected={mode === 'live' ? conn === 'open' : true} />
+      {!embedded && (
+        <StatusBar peerCount={peerCount} hostIp={me.hostIp} connected={mode === 'live' ? conn === 'open' : true} />
+      )}
     </div>
   )
 }

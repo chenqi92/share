@@ -1,23 +1,23 @@
 interface Props {
-  label: string
+  label?: string
 }
 
 export function AsciiDivider({ label }: Props) {
+  const clean = label?.replace(/^[+\-\s—·]+|[+\-\s—·]+$/g, '').trim()
+  if (!clean) {
+    return <hr style={{ border: 0, height: 1, background: 'var(--border)', margin: '4px 0' }} />
+  }
   return (
     <div
       className="flex items-center gap-3 w-full"
       style={{
-        color: 'var(--text-faint)',
-        fontFamily: '"Geist Mono", ui-monospace, monospace',
-        fontSize: 10.5,
-        fontWeight: 700,
-        textTransform: 'uppercase',
-        letterSpacing: '0.18em',
-        opacity: 0.7,
+        color: 'var(--text-mute)',
+        fontSize: 12,
+        fontWeight: 600,
+        letterSpacing: '-0.005em',
       }}
     >
-      <span aria-hidden style={{ flex: 1, height: 1, background: 'var(--border)' }} />
-      <span>{label}</span>
+      <span>{clean}</span>
       <span aria-hidden style={{ flex: 1, height: 1, background: 'var(--border)' }} />
     </div>
   )

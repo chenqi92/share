@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// 圆形 / 方形小按钮。size 32 默认。
-/// `accent` 为 .lime 时填 lime 底 + ink 字；为 .ink 时反相。
 public struct IconBtn: View {
     public enum Variant { case ghost, lime, ink, flame, outline }
     public enum ShapeKind { case circle, square }
@@ -10,7 +8,6 @@ public struct IconBtn: View {
     var size: CGFloat = 32
     var variant: Variant = .ghost
     var shape: ShapeKind = .circle
-    /// false 时只渲染图标本体（不包 Button），用于外层已有 Button / PhotosPicker 提供点击的场景。
     var wrapInButton: Bool = true
     var action: () -> Void = {}
 
@@ -41,45 +38,65 @@ public struct IconBtn: View {
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(fg)
             .frame(width: size, height: size)
-            .background(bg)
+            .background(bgView)
             .overlay(borderOverlay)
             .clipShape(maskShape)
     }
 
-    private var bg: Color {
+    @ViewBuilder
+    private var bgView: some View {
         switch variant {
-        case .ghost:   return scheme == .dark ? Color.white.opacity(0.06) : MeshDropColor.ink06
-        case .lime:    return MeshDropColor.lime
-        case .ink:     return scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
-        case .flame:   return MeshDropColor.flame
-        case .outline: return .clear
+        case .ghost:
+            Rectangle().fill(.ultraThinMaterial)
+        case .lime, .ink:
+            LinearGradient(
+                colors: [MeshDropColor.limeDeep, MeshDropColor.lime],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .flame:
+            LinearGradient(
+                colors: [MeshDropColor.flameDeep, MeshDropColor.flame],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .outline:
+            Color.clear
         }
     }
 
     private var fg: Color {
         switch variant {
-        case .ghost:   return scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
-        case .lime:    return MeshDropColor.ink
-        case .ink:     return scheme == .dark ? MeshDropColor.ink : MeshDropColor.paper
-        case .flame:   return .white
-        case .outline: return scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
+        case .ghost, .outline:
+            return scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
+        case .lime, .ink, .flame:
+            return .white
         }
     }
 
     @ViewBuilder private var borderOverlay: some View {
-        if variant == .outline {
-            switch shape {
-            case .circle: Circle().strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 1)
-            case .square: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 1)
-            }
+        switch shape {
+        case .circle:
+            Circle().strokeBorder(
+                variant == .ghost || variant == .outline
+                    ? (scheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.85))
+                    : Color.white.opacity(0.32),
+                lineWidth: 0.8
+            )
+        case .square:
+            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(
+                variant == .ghost || variant == .outline
+                    ? (scheme == .dark ? Color.white.opacity(0.16) : Color.white.opacity(0.85))
+                    : Color.white.opacity(0.32),
+                lineWidth: 0.8
+            )
         }
     }
 
     private var maskShape: AnyShape {
         switch shape {
         case .circle: return AnyShape(Circle())
-        case .square: return AnyShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        case .square: return AnyShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 }

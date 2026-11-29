@@ -150,6 +150,7 @@ impl PeerSnapshot {
             port: 0,
             protocol_version: 1,
             host: None,
+            via_vpn: false,
         }
     }
 }
@@ -343,6 +344,7 @@ mod tests {
             port: 1234,
             protocol_version: 1,
             host: Some("10.0.0.2".into()),
+            via_vpn: false,
         }
     }
 

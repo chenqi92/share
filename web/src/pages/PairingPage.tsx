@@ -1,393 +1,355 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { AsciiDivider } from '../components/AsciiDivider'
 import { Chip } from '../components/Chip'
-import { StatusBar } from '../components/StatusBar'
+import { MeshDropLockup } from '../components/MeshDropLogo'
 import { useEngine } from '../hooks/useEngine'
+import { useTheme, type ThemeMode } from '../hooks/useTheme'
 import { getGatewayEndpoint, isGatewayConfigured, setGatewayEndpoint } from '../lib/engine'
 
 export function PairingPage({ onSend }: { onSend?: () => void }) {
-  const { t } = useTranslation()
-  const devices = useEngine((s) => s.devices)
+  const { t, i18n } = useTranslation()
+  const { mode: themeMode, setMode: setThemeMode } = useTheme()
   const me = useEngine((s) => s.me)
   const mode = useEngine((s) => s.mode)
   const conn = useEngine((s) => s.conn)
   const pair = useEngine((s) => s.pair)
   const forgetSession = useEngine((s) => s.forgetSession)
-  const pendingPairing = useEngine((s) => s.pendingPairing)
-  const acceptPairing = useEngine((s) => s.acceptPairing)
-  const rejectPairing = useEngine((s) => s.rejectPairing)
-  const peerCount = devices.filter((d) => d.online).length
-  const hasFingerprint = !!me.fingerprint && me.fingerprint !== '—'
+
   const connected = mode === 'mock' || conn === 'open'
   const [code, setCode] = useState('')
   const [pairing, setPairing] = useState(false)
   const [pairErr, setPairErr] = useState<string | undefined>()
+
   const [gateway, setGateway] = useState(() => getGatewayEndpoint())
   const [gatewayErr, setGatewayErr] = useState<string | undefined>()
   const [gatewayReady, setGatewayReady] = useState(() => isGatewayConfigured())
+  const [editingGateway, setEditingGateway] = useState(() => !isGatewayConfigured())
 
-  const saveGateway = () => {
+  const ensureGatewaySaved = (): boolean => {
     setGatewayErr(undefined)
+    if (gatewayReady && !editingGateway) return true
     try {
       setGatewayEndpoint(gateway)
-      setGatewayReady(isGatewayConfigured())
+      const ok = isGatewayConfigured()
+      setGatewayReady(ok)
+      if (ok) setEditingGateway(false)
+      return ok
     } catch (e) {
       setGatewayErr((e as Error).message)
+      return false
     }
   }
 
   const submitCode = async () => {
     setPairErr(undefined)
-    if (!gatewayReady) {
+    if (mode === 'live' && !ensureGatewaySaved()) {
       setPairErr(t('pairing.gateway.needGateway'))
       return
     }
+    if (!code.trim()) return
     setPairing(true)
     try {
       const ok = await pair(code.trim())
-      if (!ok) setPairErr(t('pairing.code.invalid'))
-      else setCode('')
+      if (!ok) {
+        setPairErr(t('pairing.code.invalid'))
+      } else {
+        setCode('')
+        onSend?.()
+      }
     } catch (e) {
       setPairErr((e as Error).message)
     } finally {
       setPairing(false)
     }
   }
-  const steps: { idx: string; title: string; body: string }[] = [
-    { idx: '1', title: t('pairing.steps.s1.title'), body: t('pairing.steps.s1.body') },
-    { idx: '2', title: t('pairing.steps.s2.title'), body: t('pairing.steps.s2.body') },
-    { idx: '3', title: t('pairing.steps.s3.title'), body: t('pairing.steps.s3.body') },
-  ]
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
-      <div
-        className="scroll-thin"
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '24px 28px 28px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 22,
-        }}
-      >
-        {mode === 'live' && (
-          <section
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 16,
-              padding: '16px 18px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            {!gatewayReady && (
-              <div style={{
-                padding: 12,
-                borderRadius: 10,
-                background: 'var(--flame-fill)',
-                borderLeft: '3px solid var(--flame)',
-                fontSize: 12.5,
-                color: 'var(--text)',
-                lineHeight: 1.5,
-              }}>
-                {t('pairing.gateway.notConfigured')}
-              </div>
-            )}
-            <div className="flex items-center gap-3" style={{ flexWrap: 'wrap' }}>
-              <input
-                value={gateway}
-                onChange={(e) => {
-                  setGateway(e.target.value)
-                  setGatewayReady(false)
-                }}
-                onKeyDown={(e) => { if (e.key === 'Enter') saveGateway() }}
-                placeholder={t('pairing.gateway.placeholder')}
-                spellCheck={false}
-                style={{
-                  flex: '1 1 260px',
-                  minWidth: 240,
-                  padding: '9px 12px',
-                  borderRadius: 10,
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
-                  fontFamily: '"Geist Mono", monospace',
-                  fontSize: 12.5,
-                }}
-              />
-              <button
-                onClick={saveGateway}
-                style={{
-                  padding: '9px 14px',
-                  borderRadius: 10,
-                  background: 'var(--lime)',
-                  color: 'var(--ink)',
-                  fontWeight: 700,
-                  fontSize: 12.5,
-                  cursor: 'pointer',
-                }}
-              >
-                {t('pairing.gateway.save')}
-              </button>
-              <div style={{
-                flex: '1 1 100%',
-                color: gatewayErr ? 'var(--error)' : 'var(--text-faint)',
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 10.5,
-                letterSpacing: '0.04em',
-              }}>
-                {gatewayErr ?? (gatewayReady ? t('pairing.gateway.saved', { endpoint: getGatewayEndpoint() }) : t('pairing.gateway.example'))}
-              </div>
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Chip tone={conn === 'open' ? 'lime' : 'outline'} mono>
-                  {conn === 'open' ? t('pairing.gateway.online')
-                    : conn === 'unpaired' ? t('pairing.gateway.unpaired')
-                    : conn === 'connecting' ? t('pairing.gateway.connecting')
-                    : `● ${conn.toUpperCase()}`}
-                </Chip>
-                <span style={{
-                  fontFamily: '"Geist Mono", monospace', fontSize: 10.5,
-                  color: 'var(--text-mute)', letterSpacing: '0.08em', textTransform: 'uppercase',
-                }}>{t('pairing.gateway.controlPath')}</span>
-              </div>
-              {conn === 'open' && (
+    <div
+      className="glacier-canvas"
+      style={{
+        minHeight: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: '20px 24px',
+      }}
+    >
+      {/* Minimal top header */}
+      <header className="flex items-center justify-between gap-3">
+        <MeshDropLockup size={26} />
+        <div className="flex items-center gap-2">
+          <div className="droplet-pill flex items-center" style={{ padding: 3, gap: 2 }}>
+            {(['zh-CN', 'en'] as const).map((lng) => {
+              const active = i18n.language === lng
+              return (
                 <button
-                  onClick={() => forgetSession()}
+                  key={lng}
+                  type="button"
+                  onClick={() => { void i18n.changeLanguage(lng) }}
                   style={{
-                    padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)',
-                    background: 'transparent', color: 'var(--text-mute)', fontSize: 11,
-                    fontFamily: '"Geist Mono", monospace', letterSpacing: '0.08em', textTransform: 'uppercase',
+                    padding: '4px 9px',
+                    borderRadius: 9999,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    background: active ? 'var(--accent)' : 'transparent',
+                    color: active ? '#ffffff' : 'var(--text-mute)',
                   }}
                 >
-                  {t('pairing.gateway.unpair')}
+                  {lng === 'zh-CN' ? '中' : 'EN'}
                 </button>
-              )}
-            </div>
-            {(conn === 'unpaired' || conn === 'closed' || conn === 'idle') && (
-              <div className="flex items-center gap-3" style={{ flexWrap: 'wrap' }}>
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9·-]/g, ''))}
-                  onKeyDown={(e) => { if (e.key === 'Enter') void submitCode() }}
-                  placeholder={t('pairing.code.placeholder')}
-                  spellCheck={false}
-                  style={{
-                    flex: '1 1 220px', minWidth: 200,
-                    padding: '10px 14px', borderRadius: 10,
-                    background: 'var(--bg)', border: '1px solid var(--border)',
-                    color: 'var(--text)', fontFamily: '"Geist Mono", monospace',
-                    fontSize: 18, letterSpacing: '0.2em', textTransform: 'uppercase',
-                  }}
-                />
-                <button
-                  onClick={() => { void submitCode() }}
-                  disabled={pairing || !code.trim()}
-                  style={{
-                    padding: '10px 18px', borderRadius: 10,
-                    background: pairing || !code.trim() ? 'var(--border)' : 'var(--lime)',
-                    color: 'var(--ink)', fontWeight: 700, fontSize: 13.5,
-                    cursor: pairing || !code.trim() ? 'not-allowed' : 'pointer',
-                  }}
-                >
-                  {pairing ? t('pairing.code.pairing') : t('pairing.code.submit')}
-                </button>
-                <div style={{
-                  flex: '1 1 100%', color: pairErr ? 'var(--error)' : 'var(--text-faint)',
-                  fontFamily: '"Geist Mono", monospace', fontSize: 11, letterSpacing: '0.04em',
-                }}>
-                  {pairErr ?? t('pairing.code.hint')}
-                </div>
-              </div>
-            )}
-            {pendingPairing && (
-              <div style={{
-                marginTop: 4, padding: 12, borderRadius: 10,
-                background: 'var(--flame-fill)', borderLeft: '3px solid var(--flame)',
-              }}>
-                <div style={{
-                  fontFamily: '"Geist Mono", monospace', fontSize: 10.5,
-                  color: 'var(--flame)', letterSpacing: '0.18em', textTransform: 'uppercase',
-                }}>
-                  {t('pairing.pending.title', { who: pendingPairing.peer })}
-                </div>
-                <div style={{ marginTop: 6, fontSize: 12.5, color: 'var(--text)', fontFamily: '"Geist Mono", monospace', lineHeight: 1.5 }}>
-                  {pendingPairing.fingerprint}
-                </div>
-                <div className="flex gap-2" style={{ marginTop: 10 }}>
-                  <button onClick={() => { void rejectPairing() }}
-                    style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 12 }}>
-                    {t('pairing.pending.reject')}
-                  </button>
-                  <button onClick={() => { void acceptPairing(true) }}
-                    style={{ padding: '6px 12px', borderRadius: 8, background: 'var(--lime)', color: 'var(--ink)', fontSize: 12, fontWeight: 700 }}>
-                    {t('pairing.pending.trust')}
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
-
-        <header>
-          <div
-            style={{
-              fontFamily: '"Geist Mono", monospace',
-              fontSize: 10.5,
-              color: 'var(--text-faint)',
-              letterSpacing: '0.22em',
-              textTransform: 'uppercase',
-              marginBottom: 6,
-            }}
-          >
-            {t('pairing.eyebrow')}
+              )
+            })}
           </div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(28px, 3.4vw, 38px)',
-              fontWeight: 700,
-              letterSpacing: '-0.028em',
-              lineHeight: 1.04,
-            }}
-          >
-            {t(connected ? 'pairing.connectedTitle' : 'pairing.titleLine1')}
-            <br />
-            <span style={{ color: 'var(--lime-deep)' }}>{connected ? me.name : t('pairing.titleLine2')}</span>
-          </h1>
-          <p style={{ marginTop: 10, color: 'var(--text-mute)', fontSize: 14, maxWidth: 720 }}>
-            {t(connected ? 'pairing.connectedBody' : 'pairing.intro')}
-          </p>
-        </header>
+          <div className="droplet-pill flex items-center" style={{ padding: 3, gap: 2 }}>
+            {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => {
+              const active = themeMode === m
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setThemeMode(m)}
+                  style={{
+                    padding: '4px 9px',
+                    borderRadius: 9999,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    background: active ? 'var(--accent)' : 'transparent',
+                    color: active ? '#ffffff' : 'var(--text-mute)',
+                  }}
+                >
+                  {t(`app.theme.${m}`)}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </header>
 
-        <div
+      {/* Centered Single-Card Connect Surface */}
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 0' }}>
+        <section
+          className="water-droplet"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr)',
-            gap: 22,
-            alignItems: 'stretch',
+            width: 'min(440px, 100%)',
+            borderRadius: 26,
+            padding: '30px 28px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 20,
           }}
         >
-          <section
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 18,
-              padding: '24px 28px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 22,
-            }}
-          >
-            {connected && onSend && (
-              <button onClick={onSend} style={{ alignSelf: 'flex-start', padding: '12px 20px', borderRadius: 10, background: 'var(--lime)', color: 'var(--ink)', fontWeight: 700 }}>
-                {t('pairing.startSending')}
-              </button>
-            )}
-
-            <AsciiDivider label={`—— ${t('pairing.fingerprint')} ——`} />
-
-            {hasFingerprint ? (
-              <div
-                style={{
-                  fontFamily: '"Geist Mono", monospace',
-                  fontSize: 13.5,
-                  fontWeight: 600,
-                  letterSpacing: '0.04em',
-                  color: 'var(--text)',
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 12,
-                  padding: '14px 16px',
-                  lineHeight: 1.7,
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-all',
-                }}
-              >
-                {me.fingerprint.toUpperCase().match(/.{1,4}/g)?.join(' · ')}
-              </div>
-            ) : (
-              <div
-                style={{
-                  fontFamily: '"Geist Mono", monospace',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  letterSpacing: '0.04em',
-                  color: 'var(--text-faint)',
-                  background: 'var(--bg)',
-                  border: '1px dashed var(--border)',
-                  borderRadius: 12,
-                  padding: '14px 16px',
-                  lineHeight: 1.6,
-                }}
-              >
-                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-mute)' }}>—</div>
-                <div style={{ marginTop: 6 }}>{t('pairing.fingerprintUnknown')}</div>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <Chip tone="outline" mono>{t('pairing.fingerprintPeerSame')}</Chip>
-            </div>
-          </section>
-        </div>
-
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <AsciiDivider label={`—— ${t('pairing.steps.title')} ——`} />
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 14,
-            }}
-          >
-            {steps.map((s) => (
-              <div
-                key={s.idx}
-                style={{
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 14,
-                  padding: '16px 16px 18px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
-                <div
-                  className="font-display"
+          <div>
+            <div className="flex items-center justify-between gap-2" style={{ marginBottom: 8 }}>
+              <Chip tone={connected ? 'emerald' : 'lime'}>
+                ● {connected ? t('pairing.gateway.online') : conn === 'connecting' ? t('pairing.gateway.connecting') : t('pairing.eyebrow')}
+              </Chip>
+              {mode === 'live' && gatewayReady && !editingGateway && (
+                <button
+                  type="button"
+                  onClick={() => setEditingGateway(true)}
                   style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: '0.2em',
-                    color: 'var(--lime-deep)',
+                    fontSize: 11.5,
+                    color: 'var(--text-mute)',
                     fontFamily: '"Geist Mono", monospace',
                   }}
                 >
-                  {t('pairing.steps.step', { idx: s.idx })}
-                </div>
-                <div
-                  className="font-display"
-                  style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.015em' }}
-                >
-                  {s.title}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--text-mute)', lineHeight: 1.55 }}>
-                  {s.body}
-                </div>
-              </div>
-            ))}
+                  {getGatewayEndpoint()} · {t('pairing.gateway.edit')}
+                </button>
+              )}
+            </div>
+
+            <h1
+              className="font-display"
+              style={{
+                margin: 0,
+                fontSize: 26,
+                fontWeight: 700,
+                letterSpacing: '-0.025em',
+                lineHeight: 1.15,
+              }}
+            >
+              {connected ? `${t('pairing.connectedTitle')} ${me.name}` : t('pairing.titleLine1')}
+            </h1>
+
+            {!connected && (
+              <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--text-mute)', lineHeight: 1.5 }}>
+                {t('pairing.intro')}
+              </p>
+            )}
           </div>
+
+          {/* Gateway Endpoint Input (shown when unconfigured or editing) */}
+          {mode === 'live' && (!gatewayReady || editingGateway) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="flex items-center gap-2">
+                <input
+                  value={gateway}
+                  onChange={(e) => {
+                    setGateway(e.target.value)
+                    setGatewayErr(undefined)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      if (code.trim()) void submitCode()
+                      else ensureGatewaySaved()
+                    }
+                  }}
+                  placeholder={t('pairing.gateway.placeholder')}
+                  spellCheck={false}
+                  aria-label={t('pairing.gateway.label')}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    padding: '10px 14px',
+                    borderRadius: 14,
+                    background: 'var(--surface)',
+                    border: `1px solid ${gatewayErr ? 'var(--error)' : 'var(--border)'}`,
+                    color: 'var(--text)',
+                    fontFamily: '"Geist Mono", monospace',
+                    fontSize: 12.5,
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={ensureGatewaySaved}
+                  className="droplet-pill"
+                  style={{ padding: '10px 14px', fontSize: 12.5, fontWeight: 600, color: 'var(--accent)' }}
+                >
+                  {t('pairing.gateway.save')}
+                </button>
+              </div>
+              {gatewayErr && (
+                <div role="alert" style={{ fontSize: 12, color: 'var(--error)' }}>
+                  {gatewayErr}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 6-char Pairing Code Input */}
+          {!connected && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void submitCode()
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <input
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9·\s-]/g, ''))
+                  setPairErr(undefined)
+                }}
+                placeholder={t('pairing.code.placeholder')}
+                spellCheck={false}
+                autoComplete="one-time-code"
+                autoFocus
+                aria-label={t('pairing.code.label')}
+                style={{
+                  width: '100%',
+                  padding: '14px 16px',
+                  borderRadius: 16,
+                  background: 'var(--surface)',
+                  border: `1px solid ${pairErr ? 'var(--error)' : 'var(--border)'}`,
+                  color: 'var(--text)',
+                  fontFamily: '"Geist Mono", monospace',
+                  fontSize: 20,
+                  fontWeight: 700,
+                  letterSpacing: '0.24em',
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                }}
+              />
+
+              {pairErr && (
+                <div role="alert" style={{ fontSize: 12.5, color: 'var(--error)', textAlign: 'center' }}>
+                  {pairErr}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={pairing || !code.trim()}
+                className="droplet-primary"
+                style={{
+                  width: '100%',
+                  padding: '12px 18px',
+                  borderRadius: 9999,
+                  fontSize: 14,
+                  fontWeight: 700,
+                  opacity: pairing || !code.trim() ? 0.5 : 1,
+                  cursor: pairing || !code.trim() ? 'default' : 'pointer',
+                }}
+              >
+                {pairing ? t('pairing.code.pairing') : t('pairing.code.submit')}
+              </button>
+            </form>
+          )}
+
+          {/* Connected State Actions */}
+          {connected && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {me.fingerprint && me.fingerprint !== '—' && (
+                <details style={{ fontSize: 12, color: 'var(--text-mute)' }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+                    {t('pairing.fingerprint')}
+                  </summary>
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border)',
+                      fontFamily: '"Geist Mono", monospace',
+                      fontSize: 11.5,
+                      wordBreak: 'break-all',
+                    }}
+                  >
+                    {me.fingerprint}
+                  </div>
+                </details>
+              )}
+
+              <div className="flex items-center gap-2.5">
+                {mode === 'live' && (
+                  <button
+                    type="button"
+                    onClick={() => forgetSession()}
+                    className="droplet-pill"
+                    style={{
+                      flex: 1,
+                      padding: '11px 14px',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--text-mute)',
+                    }}
+                  >
+                    {t('pairing.gateway.unpair')}
+                  </button>
+                )}
+                {onSend && (
+                  <button
+                    type="button"
+                    onClick={onSend}
+                    className="droplet-primary"
+                    style={{
+                      flex: 1.5,
+                      padding: '11px 18px',
+                      borderRadius: 9999,
+                      fontSize: 13.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {t('pairing.startSending')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </section>
       </div>
-
-      <StatusBar peerCount={peerCount} hostIp={me.hostIp} connected={mode === 'live' ? conn === 'open' : true} />
     </div>
   )
 }

@@ -13,19 +13,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,39 +41,57 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import com.welape.meshdrop.R
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.welape.meshdrop.R
 import com.welape.meshdrop.data.ClipboardEntry
 import com.welape.meshdrop.data.Device
+import com.welape.meshdrop.mock.ClipKind
+import com.welape.meshdrop.mock.MockClips
 import com.welape.meshdrop.transport.ShareEngine
 import com.welape.meshdrop.ui.components.AsciiDivider
 import com.welape.meshdrop.ui.components.ChipTone
 import com.welape.meshdrop.ui.components.MeshChip
+import com.welape.meshdrop.ui.components.MeshIconBtn
+import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
 import com.welape.meshdrop.ui.theme.MeshTheme
-import com.welape.meshdrop.ui.theme.Sky
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
+import com.welape.meshdrop.ui.theme.waterDroplet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 @Composable
-fun ClipboardScreen(engine: ShareEngine? = null) {
+fun ClipboardScreen(
+    engine: ShareEngine? = null,
+    onBack: (() -> Unit)? = null,
+) {
     val mesh = MeshTheme.colors
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
 
-    val devices by remember(engine) {
-        engine?.devices ?: MutableStateFlow(emptyList())
-    }.collectAsState()
-    val inbox by remember(engine) {
-        engine?.clipboardInbox ?: MutableStateFlow(emptyList())
-    }.collectAsState()
+    val devices by remember(engine) { engine?.devices ?: MutableStateFlow(emptyList()) }.collectAsState()
+    val rawInbox by remember(engine) { engine?.clipboardInbox ?: MutableStateFlow(emptyList()) }.collectAsState()
+    val inbox = remember(engine, rawInbox) {
+        if (engine != null) rawInbox
+        else MockClips.map { c ->
+            ClipboardEntry(
+                peerName = c.who,
+                content = c.body,
+                kind = when (c.kind) {
+                    ClipKind.LINK -> "link"
+                    ClipKind.CODE -> "code"
+                    ClipKind.TEXT -> "text"
+                },
+            )
+        }
+    }
 
     var selectedId by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
@@ -82,52 +103,64 @@ fun ClipboardScreen(engine: ShareEngine? = null) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(mesh.canvas)
             .verticalScroll(rememberScrollState())
             .padding(PaddingValues(horizontal = 20.dp)),
     ) {
-        Spacer(Modifier.height(20.dp))
-        Column {
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onBack != null) {
+                MeshIconBtn(
+                    icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = stringResource(R.string.common_back),
+                    bordered = true,
+                    sizeDp = 34.dp,
+                    onClick = onBack,
+                )
+            }
             Text(
                 text = stringResource(R.string.clipboard_title),
                 style = TextStyle(
-                    fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                    fontSize = 28.sp, color = mesh.textPrimary, letterSpacing = (-0.5).sp,
+                    fontFamily = SpaceGrotesk,
+                    fontWeight = FontWeight.W700,
+                    fontSize = 26.sp,
+                    color = mesh.textPrimary,
+                    letterSpacing = (-0.5).sp,
                 ),
             )
-            Text(
-                text = stringResource(R.string.clipboard_subtitle),
-                style = TextStyle(
-                    fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                    fontSize = 11.sp, color = mesh.textTertiary,
-                ),
-            )
+            Spacer(Modifier.weight(1f))
+            MeshChip(text = "${inbox.size}", tone = ChipTone.LIME, mono = true)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
-        // ── 推送编辑器 ──
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(mesh.card)
-                .border(1.dp, mesh.outline, RoundedCornerShape(18.dp))
-                .padding(14.dp),
+                .waterDroplet(corner = 22.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.clipboard_push_to),
-                    style = TextStyle(fontFamily = GeistMono, fontSize = 11.sp, color = mesh.textTertiary),
+                    style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 12.5.sp, color = mesh.textTertiary),
                 )
                 Spacer(Modifier.width(8.dp))
                 Box {
-                    TextButton(onClick = { if (devices.isNotEmpty()) menuOpen = true }) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(mesh.surface)
+                            .border(1.dp, mesh.outline, RoundedCornerShape(999.dp))
+                            .clickable(enabled = devices.isNotEmpty()) { menuOpen = true }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
                             text = target?.name ?: stringResource(R.string.clipboard_no_device),
-                            style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 12.sp, color = mesh.textPrimary),
+                            style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 12.5.sp, color = mesh.textPrimary),
                         )
-                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, tint = mesh.textSecondary)
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, tint = mesh.textSecondary, modifier = Modifier.size(18.dp))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         devices.forEach { d ->
@@ -139,38 +172,64 @@ fun ClipboardScreen(engine: ShareEngine? = null) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = {
-                    scope.launch {
-                        val pasted = clipboard.getClipEntry()?.clipData
-                            ?.takeIf { it.itemCount > 0 }
-                            ?.getItemAt(0)?.text?.toString()
-                        if (!pasted.isNullOrEmpty()) draft = pasted
-                    }
-                }) {
-                    Icon(Icons.Outlined.ContentPaste, contentDescription = stringResource(R.string.clipboard_read_clipboard), tint = Sky, modifier = Modifier.height(16.dp))
-                    Spacer(Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(mesh.limeFill)
+                        .clickable {
+                            scope.launch {
+                                val pasted = clipboard.getClipEntry()?.clipData
+                                    ?.takeIf { it.itemCount > 0 }
+                                    ?.getItemAt(0)?.text?.toString()
+                                if (!pasted.isNullOrEmpty()) draft = pasted
+                            }
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Outlined.ContentPaste, contentDescription = stringResource(R.string.clipboard_read_clipboard), tint = mesh.accent, modifier = Modifier.size(14.dp))
                     Text(
                         text = stringResource(R.string.clipboard_read_clipboard),
-                        style = TextStyle(fontFamily = GeistMono, fontSize = 10.sp, color = Sky),
+                        style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 12.sp, color = mesh.accent),
                     )
                 }
             }
 
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                placeholder = { Text(stringResource(R.string.clipboard_input_placeholder)) },
-                modifier = Modifier.fillMaxWidth().height(110.dp),
-            )
-
-            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 96.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(mesh.surface)
+                    .border(1.dp, mesh.outline, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                BasicTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    textStyle = TextStyle(fontFamily = Geist, fontSize = 13.5.sp, lineHeight = 19.sp, color = mesh.textPrimary),
+                    cursorBrush = SolidColor(mesh.accent),
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    decorationBox = { inner ->
+                        if (draft.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.clipboard_input_placeholder),
+                                style = TextStyle(fontFamily = Geist, fontSize = 13.sp, color = mesh.textTertiary),
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (canPush) mesh.lime else mesh.surface)
-                        .border(1.dp, if (canPush) mesh.lime else mesh.outline, RoundedCornerShape(999.dp))
+                        .background(if (canPush) mesh.accent else mesh.surface)
+                        .border(1.dp, if (canPush) mesh.accent else mesh.outline, RoundedCornerShape(999.dp))
                         .clickable(enabled = canPush) {
                             val dev = target ?: return@clickable
                             val content = draft.trim()
@@ -179,32 +238,44 @@ fun ClipboardScreen(engine: ShareEngine? = null) {
                                 draft = ""
                             }
                         }
-                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                        .padding(horizontal = 22.dp, vertical = 9.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.clipboard_push),
                         style = TextStyle(
-                            fontFamily = GeistMono, fontWeight = FontWeight.W700, fontSize = 11.sp,
-                            color = if (canPush) mesh.canvas else mesh.textTertiary,
+                            fontFamily = Geist,
+                            fontWeight = FontWeight.W700,
+                            fontSize = 13.sp,
+                            color = if (canPush) mesh.onAccent else mesh.textTertiary,
                         ),
                     )
                 }
             }
         }
 
-        // ── 收件 ──
         if (inbox.isEmpty()) {
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = stringResource(R.string.clipboard_empty),
-                style = TextStyle(fontFamily = GeistMono, fontSize = 12.sp, color = mesh.textTertiary),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Spacer(Modifier.height(16.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .waterDroplet(corner = 18.dp)
+                    .padding(horizontal = 18.dp, vertical = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.clipboard_empty),
+                    style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W500, fontSize = 13.5.sp, color = mesh.textTertiary),
+                )
+            }
         } else {
             AsciiDivider(label = stringResource(R.string.clipboard_section_received, inbox.size))
-            inbox.forEach { entry ->
-                ClipboardCard(entry = entry, onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("meshdrop", entry.content))) } })
-                Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                inbox.forEach { entry ->
+                    ClipboardCard(
+                        entry = entry,
+                        onCopy = { scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("meshdrop", entry.content))) } },
+                    )
+                }
             }
         }
 
@@ -223,15 +294,13 @@ private fun ClipboardCard(entry: ClipboardEntry, onCopy: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(mesh.card)
-            .border(1.dp, mesh.outline, RoundedCornerShape(18.dp))
+            .waterDroplet(corner = 18.dp)
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "↓ ${entry.peerName}",
-                style = TextStyle(fontFamily = GeistMono, fontSize = 11.sp, color = Sky),
+                style = TextStyle(fontFamily = GeistMono, fontWeight = FontWeight.W600, fontSize = 11.sp, color = mesh.accent),
             )
             Spacer(Modifier.weight(1f))
             MeshChip(text = entry.kind.uppercase(), tone = tone, mono = true)
@@ -240,16 +309,17 @@ private fun ClipboardCard(entry: ClipboardEntry, onCopy: () -> Unit) {
         Text(
             text = entry.content,
             style = TextStyle(
-                fontFamily = if (entry.kind == "code") GeistMono else null,
-                fontSize = 13.sp, color = mesh.textPrimary,
+                fontFamily = if (entry.kind == "code") GeistMono else Geist,
+                fontSize = 13.sp,
+                color = mesh.textPrimary,
             ),
         )
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCopy) {
-                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.common_copy), tint = mesh.textTertiary, modifier = Modifier.height(15.dp))
+                Icon(Icons.Outlined.ContentCopy, contentDescription = stringResource(R.string.common_copy), tint = mesh.accent, modifier = Modifier.height(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(text = stringResource(R.string.common_copy), style = TextStyle(fontFamily = GeistMono, fontSize = 10.sp, color = mesh.textTertiary))
+                Text(text = stringResource(R.string.common_copy), style = TextStyle(fontFamily = Geist, fontWeight = FontWeight.W600, fontSize = 12.sp, color = mesh.accent))
             }
         }
     }

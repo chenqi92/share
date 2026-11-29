@@ -125,6 +125,39 @@ internal sealed class GatewayCommands
                             ? Reply(cmd.Id, true)
                             : Reply(cmd.Id, false, "retry_unavailable");
                     }
+                case "add_vpn_peer":
+                    {
+                        var addr = ExtractVpnAddress(cmd.Payload);
+                        if (string.IsNullOrWhiteSpace(addr)) return Reply(cmd.Id, false, "empty_address");
+                        var added = _engine.AddVpnPeer(addr);
+                        return Reply(cmd.Id, true, null, new
+                        {
+                            added,
+                            vpnPeers = _engine.VpnPeers.ToArray(),
+                            vpnIps = _engine.VpnAddresses,
+                        });
+                    }
+                case "remove_vpn_peer":
+                    {
+                        var addr = ExtractVpnAddress(cmd.Payload);
+                        if (string.IsNullOrWhiteSpace(addr)) return Reply(cmd.Id, false, "empty_address");
+                        var removed = _engine.RemoveVpnPeer(addr);
+                        return Reply(cmd.Id, true, null, new
+                        {
+                            removed,
+                            vpnPeers = _engine.VpnPeers.ToArray(),
+                            vpnIps = _engine.VpnAddresses,
+                        });
+                    }
+                case "refresh_discovery":
+                    {
+                        _engine.RefreshVpnDiscovery();
+                        return Reply(cmd.Id, true, null, new
+                        {
+                            vpnPeers = _engine.VpnPeers.ToArray(),
+                            vpnIps = _engine.VpnAddresses,
+                        });
+                    }
                 default:
                     return Reply(cmd.Id, false, "unknown_command");
             }
@@ -142,12 +175,32 @@ internal sealed class GatewayCommands
     private object Snapshot() => new
     {
         self = DeviceWire(_engine.SelfDevice),
-        me = new { displayName = _engine.DisplayName, fingerprint = _engine.Identity.Fingerprint, ip = _engine.LocalIp, hostIp = _engine.LocalIp },
+        me = new
+        {
+            displayName = _engine.DisplayName,
+            fingerprint = _engine.Identity.Fingerprint,
+            ip = _engine.LocalIp,
+            hostIp = _engine.LocalIp,
+            vpnIps = _engine.VpnAddresses,
+            vpnPeers = _engine.VpnPeers.ToArray(),
+        },
         devices = _engine.Devices.Select(DeviceWire).ToArray(),
         history = _engine.History.Select(BridgeHistory.From).ToArray(),
         pendingPairings = _engine.PendingPairings.Select(BridgePairing.From).ToArray(),
         pendingOffers = _engine.PendingFileOffers.Select(BridgeOffer.From).ToArray(),
     };
+
+    private static string ExtractVpnAddress(JsonElement payload)
+    {
+        if (payload.ValueKind == JsonValueKind.String) return payload.GetString() ?? "";
+        if (payload.ValueKind != JsonValueKind.Object) return "";
+        foreach (var key in new[] { "addr", "address", "host" })
+        {
+            if (payload.TryGetProperty(key, out var val) && val.ValueKind == JsonValueKind.String)
+                return val.GetString() ?? "";
+        }
+        return "";
+    }
 
     internal string DeviceSnapshot() => Event("device_snapshot", _engine.Devices.Select(DeviceWire).ToArray());
 

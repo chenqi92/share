@@ -43,6 +43,9 @@ public sealed partial class ShareEngine : ObservableObject
     private readonly ResumeStore _resumeStore = new();
     private readonly HistoryStore _historyStore = new();
     private readonly MdnsDiscovery _discovery;
+    private readonly VpnUnicastDiscovery _vpnDiscovery;
+    private IReadOnlyList<Device> _lanDevicesSnapshot = Array.Empty<Device>();
+    private IReadOnlyList<Device> _vpnDevicesSnapshot = Array.Empty<Device>();
 
     // 设置开关（持久化在 settings.json）。在握手 / 接受判断处读取，默认值复刻现有行为。
     private readonly AppSettings _settings = AppSettings.Current;
@@ -80,6 +83,9 @@ public sealed partial class ShareEngine : ObservableObject
     [ObservableProperty] private bool _autoAcceptFromTrusted;
 
     public ObservableCollection<Device> Devices { get; } = new();
+    public ObservableCollection<string> VpnPeers { get; } = new();
+    public IReadOnlyList<string> VpnAddresses =>
+        NetworkInterfaceSelector.GetVpnIPv4Addresses().Select(a => a.ToString()).ToArray();
     public ObservableCollection<HistoryItem> History { get; } = new();
     public ObservableCollection<PendingPairing> PendingPairings { get; } = new();
     public ObservableCollection<PendingFileOffer> PendingFileOffers { get; } = new();
@@ -111,7 +117,10 @@ public sealed partial class ShareEngine : ObservableObject
         Model = "Windows PC";
 
         _discovery = new MdnsDiscovery(Identity, DisplayName, Model);
-        _discovery.DevicesChanged += OnDevicesChanged;
+        _discovery.DevicesChanged += OnLanDevicesChanged;
+        _vpnDiscovery = new VpnUnicastDiscovery(Identity, DisplayName, Model);
+        _vpnDiscovery.DevicesChanged += OnVpnDevicesChanged;
+        foreach (var p in _vpnDiscovery.SavedPeers) VpnPeers.Add(p);
 
         _autoAcceptFromTrusted = _settings.AutoAcceptTrusted;
 
@@ -156,6 +165,7 @@ public sealed partial class ShareEngine : ObservableObject
         var trimmed = (name ?? string.Empty).Trim();
         if (string.IsNullOrEmpty(trimmed) || trimmed == DisplayName) return;
         DisplayName = trimmed;
+        _vpnDiscovery.SetDisplayName(trimmed);
         // mdns advertise 已经起来时，重启发现广告以新名字 announce（沿用当前可见性）。
         if (IsRunning && _listenPort > 0)
         {
@@ -176,6 +186,7 @@ public sealed partial class ShareEngine : ObservableObject
     /// </summary>
     public void SetAdvertising(bool enabled)
     {
+        _vpnDiscovery.SetAdvertising(enabled);
         if (!IsRunning || _listenPort == 0) return;
         try
         {
@@ -183,6 +194,39 @@ public sealed partial class ShareEngine : ObservableObject
             _discovery.Start(_listenPort, DisplayName, advertise: enabled);
         }
         catch (Exception ex) { LastError = ex.Message; }
+    }
+
+    public bool AddVpnPeer(string addr)
+    {
+        var added = _vpnDiscovery.AddPeer(addr);
+        SyncVpnPeersCollection();
+        return added;
+    }
+
+    public bool RemoveVpnPeer(string addr)
+    {
+        var removed = _vpnDiscovery.RemovePeer(addr);
+        SyncVpnPeersCollection();
+        return removed;
+    }
+
+    public void RefreshVpnDiscovery()
+    {
+        _vpnDiscovery.RefreshNow();
+        OnPropertyChanged(nameof(VpnAddresses));
+    }
+
+    // 跨端同名方法别名（兼容 snake_case 调用）
+    public bool add_vpn_peer(string addr) => AddVpnPeer(addr);
+    public bool remove_vpn_peer(string addr) => RemoveVpnPeer(addr);
+    public IReadOnlyList<string> vpn_addresses() => VpnAddresses;
+    public IReadOnlyList<string> vpn_peers() => VpnPeers.ToArray();
+
+    private void SyncVpnPeersCollection()
+    {
+        var latest = _vpnDiscovery.SavedPeers;
+        VpnPeers.Clear();
+        foreach (var p in latest) VpnPeers.Add(p);
     }
 
     // ─── 生命周期 ───────────────────────────────────────────────────────
@@ -195,16 +239,27 @@ public sealed partial class ShareEngine : ObservableObject
 
         try
         {
-            _listener = new TcpListener(IPAddress.Any, 0);
-            _listener.Start();
+            TcpListener listener;
+            try
+            {
+                listener = new TcpListener(IPAddress.Any, VpnUnicastDiscovery.DefaultTcpPort);
+                listener.Start();
+            }
+            catch (SocketException)
+            {
+                listener = new TcpListener(IPAddress.Any, 0);
+                listener.Start();
+            }
+            _listener = listener;
             var port = (ushort)((IPEndPoint)_listener.LocalEndpoint).Port;
             _listenPort = port;
             LocalIp = ResolveLocalIp();
 
             _cts = new CancellationTokenSource();
-            // 始终启动 listener + browse（已建连不强断、能继续发现对端）；mDNS 广告则
+            // 始终启动 listener + browse（已建连不强断、能继续发现对端）；mDNS 与 VPN 单播应答则
             // 受「局域网可见」开关门控：关时不 Advertise/Announce，不再被别人发现。
             _discovery.Start(port, DisplayName, advertise: _settings.VisibleOnLan);
+            _vpnDiscovery.Start(port, DisplayName, advertise: _settings.VisibleOnLan);
 
             _ = AcceptLoopAsync(_cts.Token);
 
@@ -242,6 +297,9 @@ public sealed partial class ShareEngine : ObservableObject
         _listener?.Stop();
         _listener = null;
         _discovery.Stop();
+        _vpnDiscovery.Stop();
+        _lanDevicesSnapshot = Array.Empty<Device>();
+        _vpnDevicesSnapshot = Array.Empty<Device>();
         _throughputTimer?.Stop();
         _throughputTimer = null;
         _tpUp.Clear();
@@ -396,32 +454,35 @@ public sealed partial class ShareEngine : ObservableObject
     {
         var req = PendingPairings.FirstOrDefault(p => p.Id == requestId);
         if (req is null) return;
-        PendingPairings.Remove(req);
+        var fp = req.Peer.Fingerprint;
+        foreach (var dup in PendingPairings.Where(p => p.Id == requestId || p.Peer.Fingerprint == fp).ToList())
+            PendingPairings.Remove(dup);
 
-        var entry = _contexts.FirstOrDefault(kv =>
-            kv.Value.State == ConnectionContext.StateAwaitingPairApproval
-            && kv.Value.PendingPairingId == requestId);
-        if (entry.Value is null) return;
-        var ctx = entry.Value;
+        var matching = _contexts.Values.Where(c =>
+            c.State == ConnectionContext.StateAwaitingPairApproval
+            && (c.PendingPairingId == requestId || c.Peer?.Fingerprint == fp)).ToList();
+        if (matching.Count == 0) return;
 
         switch (decision)
         {
             case PairingDecision.Reject:
-                _ = CloseContextAsync(ctx.Id, null);
+                foreach (var c in matching) _ = CloseContextAsync(c.Id, null);
                 break;
             case PairingDecision.AllowOnce:
-                _ = SendAckAndReadyAsync(ctx, req.Peer, remembered: _trustStore.IsTrusted(req.Peer.Fingerprint));
+                foreach (var c in matching)
+                {
+                    c.SessionApproved = true;
+                    _ = SendAckAndReadyAsync(c, c.Peer ?? req.Peer, remembered: _trustStore.IsTrusted(fp));
+                }
                 break;
             case PairingDecision.Trust:
-                if (!_trustStore.Trust(req.Peer.Fingerprint, req.Peer.Name))
+                var remembered = _trustStore.Trust(fp, req.Peer.Name);
+                if (remembered) RefreshTrusted();
+                foreach (var c in matching)
                 {
-                    _ = SendAckAndReadyAsync(ctx, req.Peer, remembered: false);
-                    break;
+                    c.SessionApproved = true;
+                    _ = SendAckAndReadyAsync(c, c.Peer ?? req.Peer, remembered: remembered);
                 }
-                RefreshTrusted();
-                _ = SendAckAndReadyAsync(ctx, req.Peer, remembered: true);
-                foreach (var other in PendingPairings.Where(p => p.Peer.Fingerprint == req.Peer.Fingerprint).ToList())
-                    RespondToPairing(other.Id, PairingDecision.AllowOnce);
                 break;
         }
     }
@@ -714,6 +775,12 @@ public sealed partial class ShareEngine : ObservableObject
                     _ = SendAckAndReadyAsync(ctx, peer, remembered: true);
                     return;
                 }
+                var existing = PendingPairings.FirstOrDefault(p => p.Peer.Fingerprint == peer.Fingerprint);
+                if (existing is not null)
+                {
+                    ctx.PendingPairingId = existing.Id;
+                    return;
+                }
                 PendingPairings.Add(req);
                 RaiseEvent(new EngineEvent.PairingPending(req));
             });
@@ -744,6 +811,14 @@ public sealed partial class ShareEngine : ObservableObject
         if (ctx.Role is not ConnectionContext.RoleClient role) { await CloseContextAsync(ctx.Id, null); return; }
         if (ack.Fp != role.Target.Fingerprint) { await CloseContextAsync(ctx.Id, null); return; }
         ctx.Peer = role.Target;
+        if (ack.PairingRemembered == true && role.Payload is not ConnectionContext.PayloadPair)
+        {
+            _ui.TryEnqueue(() =>
+            {
+                if (_trustStore.Trust(role.Target.Fingerprint, role.Target.Name))
+                    RefreshTrusted();
+            });
+        }
 
         switch (role.Payload)
         {
@@ -982,7 +1057,7 @@ public sealed partial class ShareEngine : ObservableObject
 
             var pending = new PendingFileOffer(tid, peer, first.Name, first.Size, first.Sha256, DateTime.Now);
             ctx.PendingOfferId = pending.Id;
-            if (_settings.ShouldAutoAccept(_trustStore.IsTrusted(peer.Fingerprint)))
+            if (ctx.SessionApproved || _settings.ShouldAutoAccept(_trustStore.IsTrusted(peer.Fingerprint)))
             {
                 RespondToFileOffer(pending, true);
             }
@@ -1141,7 +1216,13 @@ public sealed partial class ShareEngine : ObservableObject
         if (ctx.Role is ConnectionContext.RoleClient { Payload: ConnectionContext.PayloadPair pair })
             pair.Result.TrySetResult(false);
         if (ctx.PendingPairingId is { } pp)
-            _ui.TryEnqueue(() => { var x = PendingPairings.FirstOrDefault(p => p.Id == pp); if (x is not null) PendingPairings.Remove(x); });
+            _ui.TryEnqueue(() =>
+            {
+                if (_contexts.Values.Any(c => c.State == ConnectionContext.StateAwaitingPairApproval && c.PendingPairingId == pp))
+                    return;
+                var x = PendingPairings.FirstOrDefault(p => p.Id == pp);
+                if (x is not null) PendingPairings.Remove(x);
+            });
         if (ctx.PendingOfferId is { } po)
             _ui.TryEnqueue(() => { var x = PendingFileOffers.FirstOrDefault(o => o.Id == po); if (x is not null) PendingFileOffers.Remove(x); });
         if (ctx.State == ConnectionContext.StateReceivingFile
@@ -1306,39 +1387,72 @@ public sealed partial class ShareEngine : ObservableObject
         foreach (var r in _trustStore.Snapshot()) Trusted.Add(r);
     }
 
-    private void OnDevicesChanged(IReadOnlyList<Device> list)
+    private void OnLanDevicesChanged(IReadOnlyList<Device> list)
     {
         _ui.TryEnqueue(() =>
         {
-            var byId = new Dictionary<string, Device>(StringComparer.Ordinal);
-            foreach (var d in list) byId[d.Id] = d;
-
-            for (var i = Devices.Count - 1; i >= 0; i--)
-            {
-                var existing = Devices[i];
-                if (!byId.ContainsKey(existing.Id))
-                {
-                    Devices.RemoveAt(i);
-                    RaiseEvent(new EngineEvent.DeviceRemoved(existing.Id));
-                }
-            }
-
-            var have = new HashSet<string>(Devices.Select(d => d.Id), StringComparer.Ordinal);
-            foreach (var d in list)
-            {
-                if (have.Add(d.Id))
-                {
-                    Devices.Add(d);
-                    RaiseEvent(new EngineEvent.DeviceAdded(d));
-                }
-                else
-                {
-                    var idx = -1;
-                    for (var i = 0; i < Devices.Count; i++) if (Devices[i].Id == d.Id) { idx = i; break; }
-                    if (idx >= 0 && Devices[idx] != d) { Devices[idx] = d; RaiseEvent(new EngineEvent.DeviceUpdated(d)); }
-                }
-            }
+            _lanDevicesSnapshot = list;
+            ApplyMergedDevices();
         });
+    }
+
+    private void OnVpnDevicesChanged(IReadOnlyList<Device> list)
+    {
+        _ui.TryEnqueue(() =>
+        {
+            _vpnDevicesSnapshot = list;
+            ApplyMergedDevices();
+        });
+    }
+
+    private void ApplyMergedDevices()
+    {
+        // 合并 LAN (mDNS) 与 VPN 单播发现：按 Id 与 Fingerprint 去重，同时存在时优先 LAN。
+        var merged = new List<Device>(_lanDevicesSnapshot.Count + _vpnDevicesSnapshot.Count);
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        var seenFps = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var d in _lanDevicesSnapshot)
+        {
+            seenIds.Add(d.Id);
+            seenFps.Add(d.Fingerprint);
+            merged.Add(d);
+        }
+        foreach (var d in _vpnDevicesSnapshot)
+        {
+            if (seenIds.Contains(d.Id) || seenFps.Contains(d.Fingerprint)) continue;
+            seenIds.Add(d.Id);
+            seenFps.Add(d.Fingerprint);
+            merged.Add(d);
+        }
+
+        var byId = new Dictionary<string, Device>(StringComparer.Ordinal);
+        foreach (var d in merged) byId[d.Id] = d;
+
+        for (var i = Devices.Count - 1; i >= 0; i--)
+        {
+            var existing = Devices[i];
+            if (!byId.ContainsKey(existing.Id))
+            {
+                Devices.RemoveAt(i);
+                RaiseEvent(new EngineEvent.DeviceRemoved(existing.Id));
+            }
+        }
+
+        var have = new HashSet<string>(Devices.Select(d => d.Id), StringComparer.Ordinal);
+        foreach (var d in merged)
+        {
+            if (have.Add(d.Id))
+            {
+                Devices.Add(d);
+                RaiseEvent(new EngineEvent.DeviceAdded(d));
+            }
+            else
+            {
+                var idx = -1;
+                for (var i = 0; i < Devices.Count; i++) if (Devices[i].Id == d.Id) { idx = i; break; }
+                if (idx >= 0 && Devices[idx] != d) { Devices[idx] = d; RaiseEvent(new EngineEvent.DeviceUpdated(d)); }
+            }
+        }
     }
 
     private void RaiseEvent(EngineEvent ev)
@@ -1394,6 +1508,7 @@ internal sealed class ConnectionContext
     public int State { get; set; }
 
     public Device? Peer { get; set; }
+    public bool SessionApproved { get; set; }
     public Guid? HistoryId { get; set; }
     public Guid? TransferId { get; set; }
     public Guid? PendingOfferId { get; set; }

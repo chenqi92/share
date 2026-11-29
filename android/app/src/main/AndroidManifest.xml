@@ -20,6 +20,9 @@
     <!-- Android 13+：发系统通知（入站 offer / 传输进度）需运行时授权 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 会话内语音消息录制（.m4a AAC） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:name=".ShareApplication"
         android:allowBackup="false"

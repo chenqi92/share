@@ -32,7 +32,7 @@ internal static class GatewayWire
 }
 
 internal sealed record BridgeDevice(string Id, string DisplayName, string Kind, string Model,
-                                    string Ip, int RttMs, bool Online, bool Trusted, bool Busy)
+                                    string Ip, int RttMs, bool Online, bool Trusted, bool Busy, bool ViaVpn)
 {
     public static BridgeDevice From(Device d, bool trusted, bool busy) => new(
         d.Id, d.Name,
@@ -49,7 +49,7 @@ internal sealed record BridgeDevice(string Id, string DisplayName, string Kind, 
         d.Host ?? "",
         0,
         true,
-        trusted, busy);
+        trusted, busy, d.ViaVpn);
 }
 
 internal sealed record BridgePairing(string Id, string PeerName, string Fingerprint, long CreatedAt)

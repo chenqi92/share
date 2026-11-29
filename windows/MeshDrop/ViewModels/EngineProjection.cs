@@ -56,8 +56,9 @@ internal static class EngineProjection
             Rtt: 0,
             Fingerprint: d.HumanFingerprint,
             Ip: d.Host ?? "—",
-            Bw: "LAN",
-            E2EVerified: true);
+            Bw: d.ViaVpn ? "VPN" : "LAN",
+            E2EVerified: true,
+            ViaVpn: d.ViaVpn);
     }
 
     public static string Initials(string name)

@@ -1,26 +1,40 @@
-//! 设计宪法 §5 色板的单一来源。GUI 各处（CSS 字面量、cairo 自绘、chip 色点）
-//! 都应从这里取值，避免同一语义色在多处以 hex / 浮点 RGB 重复定义而漂移。
-//!
-//! 语义色与 DESIGN_SPEC 对齐：
-//!   ink #0A0A0A · paper #F5F2EC · lime #DDF94B（在线 / 已连接）
-//!   flame #FF5A2C（发送中）· sky #4DB8FF（接收中）· failed #C4322B
-//! lime_deep #A8C800 是 lime 的深色变体（status dot / 文本上更可读），非新增语义色。
+//! Glacier Liquid Glass (清透冰川水滴风) 色板单一来源。
+//! GUI 各处（CSS tokens、Cairo 自绘、状态色点）统一从此处取值。
 
 #![allow(dead_code)]
 
-pub const INK: &str = "#0A0A0A";
-pub const PAPER: &str = "#F5F2EC";
-pub const LIME: &str = "#DDF94B";
-pub const LIME_DEEP: &str = "#A8C800";
-pub const FLAME: &str = "#FF5A2C";
-pub const SKY: &str = "#4DB8FF";
-pub const FAILED: &str = "#C4322B";
-/// 离线状态点用的中性灰（≈ ink45 的不透明等效），供 status dot 在离线时着色。
-pub const MUTED: &str = "#8C887E";
+// Light Primitives
+pub const INK: &str = "#0B192C";
+pub const PAPER: &str = "#EEF4FA";
+pub const ACCENT: &str = "#0284C7";       // Primary Glacier Cyan
+pub const EMERALD: &str = "#10B981";      // Online / Trusted
+pub const AQUA: &str = "#06B6D4";         // Active Stream (Sending)
+pub const INDIGO: &str = "#4F46E5";       // Incoming Stream (Receiving)
+pub const FAILED: &str = "#DC2626";       // Error
+pub const MUTED: &str = "#64748B";        // Offline / Muted Slate
+
+// Dark Primitives
+pub const DARK_INK: &str = "#F0F6FC";
+pub const DARK_PAPER: &str = "#070D17";
+pub const DARK_ACCENT: &str = "#38BDF8";
+pub const DARK_EMERALD: &str = "#34D399";
+pub const DARK_AQUA: &str = "#22D3EE";
+pub const DARK_INDIGO: &str = "#818CF8";
+pub const DARK_FAILED: &str = "#F87171";
+
+// Legacy semantic aliases mapped to Glacier tokens
+pub const LIME: &str = ACCENT;
+pub const LIME_DEEP: &str = EMERALD;
+pub const FLAME: &str = AQUA;
+pub const SKY: &str = INDIGO;
+
+/// 当前 libadwaita 是否处于深色模式。
+pub fn is_dark() -> bool {
+    adw::StyleManager::default().is_dark()
+}
 
 /// 把 `#RRGGBB` 解析成 cairo 用的 0..1 浮点 RGB。非法输入回退黑色。
 pub const fn rgb_of(hex: &str) -> (f64, f64, f64) {
-    // const fn 里只做最朴素的解析；调用点都是编译期已知常量。
     let b = hex.as_bytes();
     if b.len() != 7 || b[0] != b'#' {
         return (0.0, 0.0, 0.0);
@@ -44,9 +58,20 @@ const fn hex_digit(c: u8) -> u8 {
     }
 }
 
-// 常用 cairo RGB 常量（编译期由上面的色板算出，雷达 / speed_chart 直接取）。
 pub const INK_RGB: (f64, f64, f64) = rgb_of(INK);
-pub const LIME_RGB: (f64, f64, f64) = rgb_of(LIME);
-pub const FLAME_RGB: (f64, f64, f64) = rgb_of(FLAME);
-pub const SKY_RGB: (f64, f64, f64) = rgb_of(SKY);
+pub const DARK_INK_RGB: (f64, f64, f64) = rgb_of(DARK_INK);
 pub const PAPER_RGB: (f64, f64, f64) = rgb_of(PAPER);
+pub const DARK_PAPER_RGB: (f64, f64, f64) = rgb_of(DARK_PAPER);
+
+pub const ACCENT_RGB: (f64, f64, f64) = rgb_of(ACCENT);
+pub const DARK_ACCENT_RGB: (f64, f64, f64) = rgb_of(DARK_ACCENT);
+pub const EMERALD_RGB: (f64, f64, f64) = rgb_of(EMERALD);
+pub const DARK_EMERALD_RGB: (f64, f64, f64) = rgb_of(DARK_EMERALD);
+pub const AQUA_RGB: (f64, f64, f64) = rgb_of(AQUA);
+pub const DARK_AQUA_RGB: (f64, f64, f64) = rgb_of(DARK_AQUA);
+pub const INDIGO_RGB: (f64, f64, f64) = rgb_of(INDIGO);
+pub const DARK_INDIGO_RGB: (f64, f64, f64) = rgb_of(DARK_INDIGO);
+
+pub const LIME_RGB: (f64, f64, f64) = ACCENT_RGB;
+pub const FLAME_RGB: (f64, f64, f64) = AQUA_RGB;
+pub const SKY_RGB: (f64, f64, f64) = INDIGO_RGB;

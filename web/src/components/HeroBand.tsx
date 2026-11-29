@@ -11,85 +11,44 @@ export function HeroBand({ peerCount, hostIp }: Props) {
   const { t } = useTranslation()
   return (
     <section
-      className="hero-grad"
+      className="water-droplet"
       style={{
-        padding: '28px 36px 30px',
-        borderRadius: 18,
-        border: '1px solid var(--border)',
+        padding: '24px 28px',
+        borderRadius: 24,
         position: 'relative',
         overflow: 'hidden',
       }}
     >
-      <div className="flex items-start justify-between gap-6">
-        <MeshDropLockup size={30} />
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          <Chip tone="lime" mono>● {t('hero.onlineCount', { n: peerCount })}</Chip>
-          <Chip tone="outline" mono>{t('hero.noInstall')}</Chip>
-          <Chip tone="outline" mono>{t('hero.guest')}</Chip>
-        </div>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <MeshDropLockup size={28} />
+        <Chip tone="emerald">● {t('hero.onlineCount', { n: peerCount })}</Chip>
       </div>
 
       <h1
         className="font-display"
         style={{
-          marginTop: 22,
-          fontSize: 'clamp(34px, 4.2vw, 50px)',
-          lineHeight: 1.02,
+          marginTop: 18,
+          marginBottom: 0,
+          fontSize: 'clamp(26px, 3.2vw, 36px)',
+          lineHeight: 1.1,
           fontWeight: 700,
-          letterSpacing: '-0.03em',
+          letterSpacing: '-0.025em',
           color: 'var(--text)',
         }}
       >
         {t('hero.titleLine1')}
-        <br />
-        <span
-          style={{
-            backgroundImage: 'linear-gradient(95deg, var(--flame) 8%, var(--lime) 90%)',
-            WebkitBackgroundClip: 'text',
-            backgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-          }}
-        >
-          {t('hero.titleLine2')}
-        </span>
+        <span style={{ color: 'var(--accent)' }}>{t('hero.titleLine2')}</span>
       </h1>
 
-      <p
-        style={{
-          marginTop: 14,
-          maxWidth: 780,
-          fontSize: 14.5,
-          lineHeight: 1.55,
-          color: 'var(--text-mute)',
-        }}
-      >
-        {/* host 用真实 me.hostIp，host 未上报时退化为中性串；idScheme 是协议常量按原文显示。 */}
+      <p style={{ marginTop: 8, marginBottom: 0, fontSize: 13.5, color: 'var(--text-mute)' }}>
         <Trans
           i18nKey="hero.body"
-          values={{ host: hostIp && hostIp !== '—' ? hostIp : t('hero.hostUnknown'), idScheme: 'Ed25519 · SHA-256' }}
+          values={{ host: hostIp && hostIp !== '—' ? hostIp : t('hero.hostUnknown') }}
           components={{
             mono: <span style={{ fontFamily: '"Geist Mono", monospace', color: 'var(--text)' }} />,
           }}
         />
       </p>
-
-      <div
-        style={{
-          marginTop: 18,
-          display: 'flex',
-          gap: 18,
-          color: 'var(--text-faint)',
-          fontFamily: '"Geist Mono", monospace',
-          fontSize: 10.5,
-          textTransform: 'uppercase',
-          letterSpacing: '0.18em',
-        }}
-      >
-        <span>⤓ {t('hero.dragToSend')}</span>
-        <span>● {t('common.gatewayTLS')}</span>
-        <span>● {t('hero.lanZeroCloud')}</span>
-        <span>● {t('hero.pasteToShare')}</span>
-      </div>
     </section>
   )
 }

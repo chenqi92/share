@@ -39,7 +39,8 @@ public sealed record Device(
     string Fingerprint,   // 32 hex
     ushort Port,
     byte ProtocolVersion = 1,
-    string? Host = null   // mDNS 解析得到的 IP/hostname；连接时用
+    string? Host = null,  // mDNS 或 VPN 单播解析得到的 IP/hostname；连接时用
+    bool ViaVpn = false   // true = 通过 VPN / 直连 IP 单播发现
 )
 {
     /// <summary>4 字符分组、空格分隔、大写。</summary>

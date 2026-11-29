@@ -12,12 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.Lime
 import com.welape.meshdrop.ui.theme.MeshTheme
 
 @Composable
@@ -32,25 +31,33 @@ fun MeshIconBtn(
     onClick: () -> Unit,
 ) {
     val mesh = MeshTheme.colors
-    val bg = when {
-        accent -> Lime
-        bordered -> Color.Transparent
-        else -> mesh.surface
-    }
-    val fg = tint ?: if (accent) Ink else mesh.textPrimary
-    val shape = if (circle) CircleShape else RoundedCornerShape(10.dp)
+    val shape = if (circle) CircleShape else RoundedCornerShape(12.dp)
+    val fg = tint ?: if (accent) mesh.onAccent else mesh.textPrimary
     val mod = Modifier
         .size(sizeDp)
         .clip(shape)
-        .let { if (bordered) it.border(1.dp, mesh.outline, shape) else it }
-        .background(bg)
+        .let { base ->
+            when {
+                accent -> base
+                    .background(
+                        Brush.linearGradient(
+                            listOf(mesh.accent, mesh.limeDeep),
+                        ),
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+                bordered -> base
+                    .background(mesh.card)
+                    .border(1.dp, mesh.outline, shape)
+                else -> base.background(mesh.surface)
+            }
+        }
         .clickable(onClick = onClick)
     Box(modifier = mod, contentAlignment = Alignment.Center) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = fg,
-            modifier = Modifier.size(sizeDp * 0.5f),
+            modifier = Modifier.size(sizeDp * 0.48f),
         )
     }
 }

@@ -6,8 +6,9 @@
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     xmlns:mock="using:MeshDrop.Mock">
 
-    <Grid Background="{ThemeResource MdPaperBrush}"
+    <Grid Background="Transparent"
           AllowDrop="True"
+          PreviewKeyDown="OnRootPreviewKeyDown"
           DragOver="OnDragOver"
           DragLeave="OnDragLeave"
           Drop="OnDrop">
@@ -22,43 +23,51 @@
                 Background="{ThemeResource MdGlassBrush}"
                 BorderBrush="{ThemeResource MdLineBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="20,12,20,12">
+                Padding="22,12,22,12">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <ctrl:AvatarControl Grid.Column="0" Size="36" Initials="{x:Bind ViewModel.PeerInitials, Mode=OneWay}" ColorHex="{x:Bind ViewModel.PeerColorHex, Mode=OneWay}" ShowRing="Visible"/>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="-1">
+                <ctrl:AvatarControl Grid.Column="0"
+                                    Size="38"
+                                    Initials="{x:Bind ViewModel.PeerInitials, Mode=OneWay}"
+                                    ColorHex="{x:Bind ViewModel.PeerColorHex, Mode=OneWay}"
+                                    ShowRing="Visible"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                     <TextBlock Text="{x:Bind ViewModel.PeerDisplayName, Mode=OneWay}"
                                FontFamily="{StaticResource MdDisplayFontFamily}"
                                FontWeight="SemiBold"
                                FontSize="16"/>
                     <TextBlock Text="{x:Bind ViewModel.PeerSubtitle, Mode=OneWay}"
                                FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10"
-                               Opacity="0.6"/>
+                               FontSize="11"
+                               Opacity="0.62"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <ctrl:ChipControl x:Name="PlaintextChip" Tone="Outline" Mono="True"/>
+                    <ctrl:ChipControl x:Name="PlaintextChip" Tone="Lime" Mono="True"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- 消息流 -->
         <Grid Grid.Row="1">
-            <ScrollViewer x:Name="MessagesScroll" Padding="32,12,32,12" VerticalScrollMode="Enabled"
-                          HorizontalContentAlignment="Stretch" ViewChanged="OnMessagesViewChanged">
+            <ScrollViewer x:Name="MessagesScroll"
+                          Padding="28,14,28,14"
+                          VerticalScrollMode="Enabled"
+                          HorizontalContentAlignment="Stretch"
+                          ViewChanged="OnMessagesViewChanged">
                 <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <StackPanel Spacing="0"/>
+                            <StackPanel Spacing="2"/>
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="mock:MockMessage">
-                            <ctrl:MsgBubble HistoryId="{x:Bind Id}" Side="{x:Bind Side}"
+                            <ctrl:MsgBubble HistoryId="{x:Bind Id}"
+                                            Side="{x:Bind Side}"
                                             Kind="{x:Bind Kind}"
                                             Text="{x:Bind Text}"
                                             Time="{x:Bind Time}"
@@ -73,22 +82,25 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <!-- 拖文件 overlay (默认隐藏；MainWindow drag 事件触发显示) -->
+            <!-- 拖放投递浮层 -->
             <Border x:Name="DropOverlay"
-                    Background="#52DDF94B"
-                    BorderBrush="{ThemeResource MdInkBrush}"
+                    Margin="20"
+                    Background="{ThemeResource MdLimeFillBrush}"
+                    BorderBrush="{ThemeResource MdLimeBrush}"
                     BorderThickness="2"
                     Visibility="Collapsed"
-                    CornerRadius="0">
+                    CornerRadius="20">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
                     <FontIcon Glyph="&#xE896;"
-                              FontSize="52"
+                              FontSize="48"
+                              Foreground="{ThemeResource MdLimeBrush}"
                               HorizontalAlignment="Center"/>
                     <TextBlock x:Uid="chat/dropToSend"
                                FontFamily="{StaticResource MdDisplayFontFamily}"
-                               FontSize="22" FontWeight="Bold"
+                               FontSize="22"
+                               FontWeight="Bold"
                                HorizontalAlignment="Center"/>
-                    <TextBlock Text="{x:Bind ViewModel.DropOverlayText}"
+                    <TextBlock Text="{x:Bind ViewModel.DropOverlayText, Mode=OneWay}"
                                Style="{StaticResource MdMonoTagStyle}"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
@@ -97,42 +109,74 @@
 
         <!-- Composer -->
         <Border Grid.Row="2"
-                Background="{ThemeResource MdCardBrush}"
+                Background="{ThemeResource MdGlassBrush}"
                 BorderBrush="{ThemeResource MdLineBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="20,12,20,16">
-            <Grid ColumnSpacing="12">
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Style="{StaticResource MdOutlineButtonStyle}"
+
+                <Button Grid.Column="0"
+                        Style="{StaticResource MdOutlineButtonStyle}"
                         IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
                         Command="{x:Bind ViewModel.PickAndSendFileCommand}">
                     <TextBlock x:Uid="chat/addFile"
                                FontFamily="{StaticResource MdBodyFontFamily}"/>
                 </Button>
-                <TextBox Grid.Column="1"
+
+                <Button x:Name="EmojiBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource MdOutlineButtonStyle}"
+                        Padding="12,8,12,8"
+                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}">
+                    <TextBlock Text="😊" FontSize="14"/>
+                    <Button.Flyout>
+                        <Flyout x:Name="EmojiFlyout" Placement="Top">
+                            <Grid x:Name="EmojiGrid" ColumnSpacing="4" RowSpacing="4" Padding="4"/>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <Button x:Name="PasteBtn"
+                        Grid.Column="2"
+                        Style="{StaticResource MdOutlineButtonStyle}"
+                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
+                        Click="OnPasteClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE77F;" FontSize="13"/>
+                        <TextBlock x:Uid="chat/paste"/>
+                    </StackPanel>
+                </Button>
+
+                <TextBox x:Name="ComposerBox"
+                         Grid.Column="3"
                          Text="{x:Bind ViewModel.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          KeyDown="OnComposerKeyDown"
                          x:Uid="chat/composer"
                          IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
                          AcceptsReturn="False"
-                         Background="{ThemeResource MdPaperBrush}"
-                         BorderBrush="{ThemeResource MdLineBrush}"
+                         Background="{ThemeResource MdCardBrush}"
+                         BorderBrush="{ThemeResource MdCardRimBrush}"
                          BorderThickness="1"
-                         CornerRadius="8"
-                         Padding="12,8,12,8"
+                         CornerRadius="20"
+                         Padding="16,9,16,9"
                          FontFamily="{StaticResource MdBodyFontFamily}"
                          FontSize="14"
                          VerticalContentAlignment="Center"/>
-                <Button Grid.Column="2" Style="{StaticResource MdAccentButtonStyle}"
+
+                <Button Grid.Column="4"
+                        Style="{StaticResource MdAccentButtonStyle}"
                         IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
                         Command="{x:Bind ViewModel.SendTextCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock x:Uid="common/send"/>
-                        <FontIcon Glyph="&#xE724;" FontSize="14"/>
+                        <FontIcon Glyph="&#xE724;" FontSize="13"/>
                     </StackPanel>
                 </Button>
             </Grid>

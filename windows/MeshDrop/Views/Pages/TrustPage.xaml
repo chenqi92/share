@@ -7,103 +7,30 @@
     xmlns:vm="using:MeshDrop.ViewModels"
     x:Name="PageRoot">
 
-    <Grid Background="{ThemeResource MdPaperBrush}">
+    <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Padding="24,18,24,10" Spacing="6">
-            <TextBlock x:Uid="trust/title"
-                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                       FontWeight="Bold"
-                       FontSize="28"
-                       CharacterSpacing="-25"/>
-            <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
-                       FontFamily="{StaticResource MdMonoFontFamily}"
-                       FontSize="11"
-                       Opacity="0.65"/>
-        </StackPanel>
+        <Grid Grid.Row="0" Padding="24,18,24,10">
+            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <TextBlock x:Uid="trust/title"
+                           FontFamily="{StaticResource MdDisplayFontFamily}"
+                           FontWeight="Bold"
+                           FontSize="28"
+                           CharacterSpacing="-25"/>
+                <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
+                           FontFamily="{StaticResource MdMonoFontFamily}"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           Opacity="0.62"/>
+            </StackPanel>
+        </Grid>
 
-        <ScrollViewer Grid.Row="1" Padding="24,4,24,18">
+        <ScrollViewer Grid.Row="1" Padding="24,6,24,20">
             <StackPanel Spacing="10">
-                <!-- 表头 -->
-                <Border CornerRadius="8" Background="{ThemeResource MdPaper2Brush}" Padding="14,8,14,8">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="200"/>
-                            <ColumnDefinition Width="140"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="110"/>
-                            <ColumnDefinition Width="90"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="DEVICE"      Style="{StaticResource MdMonoTagStyle}"/>
-                        <TextBlock Grid.Column="1" Text="OS"          Style="{StaticResource MdMonoTagStyle}"/>
-                        <TextBlock Grid.Column="2" Text="FINGERPRINT" Style="{StaticResource MdMonoTagStyle}"/>
-                        <TextBlock Grid.Column="3" Text="PAIRED ON"   Style="{StaticResource MdMonoTagStyle}"/>
-                        <TextBlock Grid.Column="4" Text="LAST SEEN"   Style="{StaticResource MdMonoTagStyle}"/>
-                        <TextBlock Grid.Column="5" Text="ACTION"      Style="{StaticResource MdMonoTagStyle}"/>
-                    </Grid>
-                </Border>
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Trusted, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="6"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:TrustRowVM">
-                            <Border CornerRadius="10"
-                                    Background="{ThemeResource MdCardBrush}"
-                                    BorderBrush="{ThemeResource MdLineBrush}"
-                                    BorderThickness="1"
-                                    Padding="14,10,14,10">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="200"/>
-                                        <ColumnDefinition Width="140"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="110"/>
-                                        <ColumnDefinition Width="90"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="-1" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind Who}"
-                                                   FontFamily="{StaticResource MdBodyFontFamily}"
-                                                   FontWeight="SemiBold" FontSize="13"/>
-                                        <TextBlock Text="{x:Bind DeviceName}"
-                                                   FontFamily="{StaticResource MdMonoFontFamily}"
-                                                   FontSize="10" Opacity="0.55"/>
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Text="{x:Bind Os}"
-                                               FontFamily="{StaticResource MdMonoFontFamily}"
-                                               FontSize="11" Opacity="0.8" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="2" Text="{x:Bind Fingerprint}"
-                                               FontFamily="{StaticResource MdMonoFontFamily}"
-                                               FontSize="11"
-                                               Foreground="{ThemeResource MdLimeDeepBrush}"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="3" Text="{x:Bind PairedOn}"
-                                               FontFamily="{StaticResource MdMonoFontFamily}"
-                                               FontSize="11" Opacity="0.65" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Column="4" Text="{x:Bind LastSeen}"
-                                               FontFamily="{StaticResource MdMonoFontFamily}"
-                                               FontSize="11" Opacity="0.65" VerticalAlignment="Center"/>
-                                    <Button Grid.Column="5" Style="{StaticResource MdOutlineButtonStyle}" VerticalAlignment="Center"
-                                            Command="{Binding ViewModel.RevokeCommand, ElementName=PageRoot}"
-                                            CommandParameter="{x:Bind}">
-                                        <TextBlock x:Uid="trust/revoke"/>
-                                    </Button>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
                 <ctrl:AsciiDivider Label="{x:Bind ViewModel.PendingDivider, Mode=OneWay}"
-                                   Margin="0,12,0,0"
                                    Visibility="{x:Bind ViewModel.PendingVisibility, Mode=OneWay}"/>
 
                 <ItemsControl ItemsSource="{x:Bind ViewModel.Pending, Mode=OneWay}">
@@ -114,27 +41,28 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PendingPairingVM">
-                            <Border CornerRadius="12"
-                                    Background="{ThemeResource MdLimeFaintBrush}"
+                            <Border CornerRadius="20"
+                                    Background="{ThemeResource MdCardBrush}"
                                     BorderBrush="{ThemeResource MdLimeBrush}"
-                                    BorderThickness="1"
-                                    Padding="14">
-                                <StackPanel Spacing="10">
+                                    BorderThickness="1.2"
+                                    Padding="18,14,18,14">
+                                <StackPanel Spacing="12">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <ctrl:AvatarControl Size="36" Initials="·" ColorHex="#DDF94B"/>
-                                        <StackPanel VerticalAlignment="Center" Spacing="-1">
+                                        <ctrl:AvatarControl Size="38" Initials="·" ColorHex="#7DD3FC" ShowRing="Visible"/>
+                                        <StackPanel VerticalAlignment="Center" Spacing="1">
                                             <TextBlock Text="{x:Bind Who}"
                                                        FontFamily="{StaticResource MdBodyFontFamily}"
                                                        FontWeight="SemiBold" FontSize="14"/>
                                             <TextBlock Text="{x:Bind DeviceName}"
                                                        FontFamily="{StaticResource MdMonoFontFamily}"
-                                                       FontSize="10" Opacity="0.6"/>
+                                                       FontSize="10" Opacity="0.62"/>
                                         </StackPanel>
                                     </StackPanel>
                                     <TextBlock Text="{x:Bind Fingerprint}"
                                                FontFamily="{StaticResource MdMonoFontFamily}"
                                                FontSize="13"
-                                               Foreground="{ThemeResource MdLimeDeepBrush}"
+                                               Foreground="{ThemeResource MdLimeBrush}"
+                                               IsTextSelectionEnabled="True"
                                                TextWrapping="Wrap"/>
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <Button Style="{StaticResource MdAccentButtonStyle}"
@@ -148,12 +76,64 @@
                                             <TextBlock x:Uid="common/allowOnce"/>
                                         </Button>
                                         <Button Style="{StaticResource MdOutlineButtonStyle}"
+                                                Foreground="{ThemeResource MdErrorBrush}"
                                                 Command="{Binding ViewModel.RejectCommand, ElementName=PageRoot}"
                                                 CommandParameter="{x:Bind}">
                                             <TextBlock x:Uid="common/reject"/>
                                         </Button>
                                     </StackPanel>
                                 </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Trusted, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="8"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:TrustRowVM">
+                            <Border CornerRadius="20"
+                                    Background="{ThemeResource MdCardBrush}"
+                                    BorderBrush="{ThemeResource MdCardRimBrush}"
+                                    BorderThickness="1"
+                                    Padding="18,14,18,14">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Vertical" Spacing="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{x:Bind Who}"
+                                                   FontFamily="{StaticResource MdBodyFontFamily}"
+                                                   FontWeight="SemiBold" FontSize="14"/>
+                                        <TextBlock Text="{x:Bind PairedOn}"
+                                                   FontFamily="{StaticResource MdMonoFontFamily}"
+                                                   FontSize="10" Opacity="0.55"/>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind Fingerprint}"
+                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                               FontSize="12"
+                                               Foreground="{ThemeResource MdLimeBrush}"
+                                               VerticalAlignment="Center"
+                                               IsTextSelectionEnabled="True"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{x:Bind LastSeen}"
+                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                               FontSize="11" Opacity="0.6" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="3" Style="{StaticResource MdOutlineButtonStyle}"
+                                            Foreground="{ThemeResource MdErrorBrush}"
+                                            VerticalAlignment="Center"
+                                            Command="{Binding ViewModel.RevokeCommand, ElementName=PageRoot}"
+                                            CommandParameter="{x:Bind}">
+                                        <TextBlock x:Uid="trust/revoke"/>
+                                    </Button>
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

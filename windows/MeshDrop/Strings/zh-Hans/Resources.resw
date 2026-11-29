@@ -68,12 +68,13 @@
   </resheader>
 
   <!-- ── common 通用复用词 ── -->
-  <data name="common/reject.Text"><value>× 拒绝</value></data>
+  <data name="common/reject.Text"><value>拒绝</value></data>
   <data name="common/cancel"><value>取消</value></data>
+  <data name="common/copy"><value>复制</value></data>
   <data name="common/copy.Text"><value>复制</value></data>
   <data name="common/send.Text"><value>发送</value></data>
-  <data name="common/allowOnce.Text"><value>允许一次</value></data>
-  <data name="common/allowRemember.Text"><value>✓ 允许并记住</value></data>
+  <data name="common/allowOnce.Text"><value>仅此次</value></data>
+  <data name="common/allowRemember.Text"><value>信任并连接</value></data>
   <data name="common/view.Text"><value>查看…</value></data>
   <data name="common/me"><value>我</value></data>
 
@@ -87,7 +88,7 @@
   <data name="shell/nav/clipboard.Text"><value>剪贴板</value></data>
   <data name="shell/nav/trust.Text"><value>已配对</value></data>
   <data name="shell/nav/settings.Text"><value>设置</value></data>
-  <data name="shell/pairedDivider"><value>── 已配对 ──</value></data>
+  <data name="shell/pairedDivider"><value>已配对设备</value></data>
   <data name="shell/selfTag.Text"><value>DEV-01 · 我</value></data>
 
   <!-- ── 状态栏 ── -->
@@ -119,72 +120,76 @@
   <data name="discovery/dropTitle.Text"><value>拖文件到这里</value></data>
   <data name="discovery/tipLabel.Text"><value>提示</value></data>
   <data name="discovery/tipText.Text"><value>WIN+S 唤出托盘 · Ctrl+, 打开设置</value></data>
-  <data name="discovery/peerCountFormat"><value>附近设备 · {0} 台</value></data>
-  <data name="discovery/sweepFooterFormat"><value>── 扫描 4.5s · 脉冲 2.6s · {0} 台 ──</value></data>
+  <data name="discovery/peerCountFormat"><value>附近 · {0} 台</value></data>
+  <data name="discovery/sweepFooterFormat"><value>附近 · {0} 台</value></data>
+  <data name="discovery/selectDeviceHint.Text"><value>选择设备以发送文件或发起对话</value></data>
 
   <!-- ── chat 消息页 ── -->
   <data name="chat/chipPlaintext"><value>LAN · TLS 1.3</value></data>
   <data name="chat/dropToSend.Text"><value>放手即发</value></data>
   <data name="chat/dropToSendCaption"><value>放手即发</value></data>
-  <data name="chat/dropOverlayFormat"><value>放手即发 · → {0}</value></data>
+  <data name="chat/dropOverlayFormat"><value>发送至 {0}</value></data>
   <data name="chat/addFile.Text"><value>+ 文件</value></data>
-  <data name="chat/composer.PlaceholderText"><value>说点什么…</value></data>
+  <data name="chat/paste.Text"><value>粘贴即发</value></data>
+  <data name="chat/pasteTip"><value>一键发送剪贴板中的文件、截图或文字（支持 Ctrl+V）</value></data>
+  <data name="chat/emojiTip"><value>插入表情</value></data>
+  <data name="chat/composer.PlaceholderText"><value>输入消息，或直接 Ctrl+V 粘贴文件/截图…</value></data>
   <data name="chat/noPeer"><value>未选择对端</value></data>
   <data name="chat/peerFallback"><value>对端</value></data>
   <data name="msg/delivered.Text"><value>· 已送达</value></data>
 
   <!-- ── transfers 传输页 ── -->
   <data name="transfers/title.Text"><value>传输</value></data>
-  <data name="transfers/subtitle.Text"><value>6 个任务 · 2 进行中</value></data>
+  <data name="transfers/subtitle.Text"><value>实时队列</value></data>
   <data name="transfers/filterAll"><value>全部</value></data>
-  <data name="transfers/filterActive"><value>活跃 · 2</value></data>
+  <data name="transfers/filterActive"><value>进行中</value></data>
   <data name="transfers/filterDone"><value>已完成</value></data>
-  <data name="transfers/tileSession"><value>── 传输总量 ──</value></data>
-  <data name="transfers/tileUp"><value>── 上行 ↑ ──</value></data>
-  <data name="transfers/tileDown"><value>── 下行 ↓ ──</value></data>
-  <data name="transfers/tasksDivider"><value>── 任务列表 · 6 ──</value></data>
+  <data name="transfers/tileSession"><value>传输总量</value></data>
+  <data name="transfers/tileUp"><value>上行速率</value></data>
+  <data name="transfers/tileDown"><value>下行速率</value></data>
+  <data name="transfers/tasksDivider"><value>传输列表</value></data>
   <data name="transfers/peakFormat"><value>峰值 {0}</value></data>
   <data name="transfers/cancel"><value>取消传输</value></data>
   <data name="transfers/stateSending"><value>↑ 发送中</value></data>
   <data name="transfers/stateSendingFormat"><value>↑ {0}</value></data>
   <data name="transfers/stateReceiving"><value>↓ 接收中</value></data>
   <data name="transfers/stateReceivingFormat"><value>↓ {0}</value></data>
-  <data name="transfers/stateDone"><value>✓ 已完成</value></data>
-  <data name="transfers/stateFailed"><value>× 失败</value></data>
-  <data name="transfers/stateQueued"><value>· 排队</value></data>
+  <data name="transfers/stateDone"><value>已完成</value></data>
+  <data name="transfers/stateFailed"><value>失败</value></data>
+  <data name="transfers/stateQueued"><value>排队中</value></data>
 
   <!-- ── history 历史页 ── -->
   <data name="history/title.Text"><value>历史</value></data>
-  <data name="history/subtitle.Text"><value>6 件今天 · 12 件昨天 · 共 38 件</value></data>
+  <data name="history/subtitle.Text"><value>传输与剪贴板记录</value></data>
   <data name="history/filterAll"><value>全部</value></data>
   <data name="history/filterFile"><value>文件</value></data>
   <data name="history/filterImage"><value>图片</value></data>
   <data name="history/filterText"><value>文字</value></data>
-  <data name="history/clipboardDivider"><value>── 剪贴板同步 · 5 件 ──</value></data>
-  <data name="history/todayDivider"><value>── 今天 · 6 件 ──</value></data>
-  <data name="history/todayLabelFormat"><value>── 历史 · {0} 件 ──</value></data>
-  <data name="history/earlierDivider"><value>── 早些时候 ──</value></data>
-  <data name="history/clipboardLabelFormat"><value>── 剪贴板 · {0} ──</value></data>
+  <data name="history/clipboardDivider"><value>剪贴板记录</value></data>
+  <data name="history/todayDivider"><value>传输记录</value></data>
+  <data name="history/todayLabelFormat"><value>记录 · {0}</value></data>
+  <data name="history/earlierDivider"><value>更早</value></data>
+  <data name="history/clipboardLabelFormat"><value>剪贴板 · {0}</value></data>
   <data name="history/imageCountFormat"><value>{0} 张</value></data>
   <data name="history/imageSummaryFormat"><value>{0} 张图片</value></data>
   <data name="history/image"><value>图片</value></data>
-  <data name="history/active"><value>活跃</value></data>
+  <data name="history/active"><value>进行中</value></data>
 
   <!-- ── clipboard 剪贴板页 ── -->
   <data name="clipboard/title.Text"><value>剪贴板</value></data>
-  <data name="clipboard/subtitle.Text"><value>显式推送 · 由你点一下才发，不是后台静默同步</value></data>
-  <data name="clipboard/pushTo.Text"><value>推送到</value></data>
+  <data name="clipboard/subtitle.Text"><value>跨设备推送</value></data>
+  <data name="clipboard/pushTo.Text"><value>发送至</value></data>
   <data name="clipboard/selectDevice.PlaceholderText"><value>选择设备</value></data>
-  <data name="clipboard/readClipboard.Text"><value>读取剪贴板</value></data>
+  <data name="clipboard/readClipboard.Text"><value>读取本机剪贴板</value></data>
   <data name="clipboard/editor.PlaceholderText"><value>粘贴或输入要推送的内容…</value></data>
-  <data name="clipboard/push.Text"><value>↑ 推送</value></data>
-  <data name="clipboard/inboxLabelFormat"><value>── 收到的剪贴板 · {0} ──</value></data>
+  <data name="clipboard/push.Text"><value>推送</value></data>
+  <data name="clipboard/inboxLabelFormat"><value>已接收 · {0}</value></data>
 
   <!-- ── trust 信任页 ── -->
   <data name="trust/title.Text"><value>已配对</value></data>
   <data name="trust/revoke.Text"><value>撤销信任</value></data>
-  <data name="trust/subtitleFormat"><value>{0} 台设备已通过指纹验证。撤销后下次连接需重新双向确认。</value></data>
-  <data name="trust/pendingDividerFormat"><value>── 待审 · {0} ──</value></data>
+  <data name="trust/subtitleFormat"><value>已验证 {0} 台设备</value></data>
+  <data name="trust/pendingDividerFormat"><value>待处理请求 · {0}</value></data>
 
   <!-- ── settings 设置页 ── -->
   <data name="settings/title.Text"><value>设置</value></data>
@@ -267,64 +272,66 @@
   <data name="send/send"><value>发送 →</value></data>
   <data name="send/toFormat.Text"><value>发送到 · 李莉</value></data>
   <data name="send/chipPlaintext"><value>LAN · TLS 1.3</value></data>
-  <data name="send/kindDivider"><value>── 类型 ──</value></data>
+  <data name="send/kindDivider"><value>内容类型</value></data>
   <data name="send/kindText.Text"><value>文本</value></data>
   <data name="send/kindFile.Text"><value>文件</value></data>
   <data name="send/kindNote.Text"><value>文字便签</value></data>
-  <data name="send/editor.PlaceholderText"><value>说点什么…</value></data>
-  <data name="send/shortcutHint.Text"><value>按 Ctrl+Enter 立即发送 · ESC 关闭</value></data>
-  <data name="send/securityNote.Text"><value>通过局域网 TLS 1.3 加密直传，并验证对方设备身份。</value></data>
+  <data name="send/editor.PlaceholderText"><value>输入内容…</value></data>
+  <data name="send/shortcutHint.Text"><value>Ctrl+Enter 发送</value></data>
+  <data name="send/securityNote.Text"><value>局域网 TLS 1.3 直连传输。</value></data>
 
   <!-- ── pairing 配对对话框 ── -->
-  <data name="pairing/title.Text"><value>新设备请求配对</value></data>
-  <data name="pairing/compareDivider"><value>── 核对指纹 · 对方屏幕显示同一串 ──</value></data>
-  <data name="pairing/step1.Text"><value>对方设备会显示同样的 8 段指纹</value></data>
-  <data name="pairing/step2.Text"><value>逐组核对（首 4 组 + 末 4 组）</value></data>
-  <data name="pairing/step3.Text"><value>一致 → 允许并记住；不一致 → 立即拒绝（可能是中间人）</value></data>
+  <data name="pairing/title.Text"><value>配对请求</value></data>
+  <data name="pairing/compareDivider"><value>安全指纹</value></data>
+  <data name="pairing/step1.Text"><value>请核对双方屏幕指纹一致后连接</value></data>
+  <data name="pairing/step2.Text"><value>逐组核对</value></data>
+  <data name="pairing/step3.Text"><value>信任并连接</value></data>
 
   <!-- ── file offer 文件接收对话框 ── -->
   <data name="fileOffer/titleFormat.Text"><value>嘉伟 想发文件给你</value></data>
-  <data name="fileOffer/noteLabel.Text"><value>文字便签</value></data>
+  <data name="fileOffer/noteLabel.Text"><value>附言</value></data>
   <data name="fileOffer/noteSample.Text"><value>改完了帮我看下第二章，特别是 §2.3 那段</value></data>
-  <data name="fileOffer/saveToLabel.Text"><value>将保存至</value></data>
-  <data name="fileOffer/checksumLabel.Text"><value>校验 · sha-256</value></data>
-  <data name="fileOffer/checksumHint.Text"><value>完成后自动核对</value></data>
-  <data name="fileOffer/acceptSize.Text"><value>✓ 接收 · 3.4 MB</value></data>
+  <data name="fileOffer/saveToLabel.Text"><value>保存至</value></data>
+  <data name="fileOffer/checksumLabel.Text"><value>SHA-256</value></data>
+  <data name="fileOffer/checksumHint.Text"><value>自动校验</value></data>
+  <data name="fileOffer/acceptSize.Text"><value>接收 · 3.4 MB</value></data>
 
   <!-- ── tray 托盘 ── -->
-  <data name="tray/sendClipboardTip"><value>把剪贴板里的文字 / URL 立即发给该设备</value></data>
+  <data name="tray/sendClipboardTip"><value>立即发送剪贴板内容给该设备</value></data>
   <data name="tray/onlineCountFormat"><value>在线 {0} 台</value></data>
-  <data name="tray/nearbyDividerFormat"><value>── 附近 · {0} ──</value></data>
-  <data name="tray/actionsDivider"><value>── 操作 ──</value></data>
+  <data name="tray/nearbyDividerFormat"><value>附近 · {0}</value></data>
+  <data name="tray/actionsDivider"><value>操作</value></data>
   <data name="tray/send.Text"><value>发送</value></data>
-  <data name="tray/openApp.Text"><value>打开 meshdrop</value></data>
-  <data name="tray/menuOpen"><value>打开 meshdrop</value></data>
+  <data name="tray/openApp.Text"><value>打开 MeshDrop</value></data>
+  <data name="tray/menuOpen"><value>打开 MeshDrop</value></data>
   <data name="tray/menuSettings"><value>设置</value></data>
   <data name="tray/menuExit"><value>退出</value></data>
-  <data name="tray/tooltipFormat"><value>meshdrop · 附近 {0} 台</value></data>
-  <data name="tray/activeFormat"><value>meshdrop · 活跃 {0}</value></data>
+  <data name="tray/tooltipFormat"><value>MeshDrop · 附近 {0} 台</value></data>
+  <data name="tray/activeFormat"><value>MeshDrop · 活跃 {0}</value></data>
 
   <!-- ── 通知 Toast ── -->
-  <data name="toast/incomingFileTitleFormat"><value>{0} 想发文件给你</value></data>
-  <data name="toast/attributionFormat"><value>meshdrop · {0}</value></data>
+  <data name="toast/incomingFileTitleFormat"><value>{0} 发来文件</value></data>
+  <data name="toast/attributionFormat"><value>MeshDrop · {0}</value></data>
   <data name="toast/accept"><value>接收</value></data>
   <data name="toast/reject"><value>拒绝</value></data>
   <data name="toast/view"><value>查看</value></data>
   <data name="toast/pairingTitleFormat"><value>{0} 请求配对</value></data>
   <data name="toast/fingerprintFormat"><value>指纹 · {0}</value></data>
-  <data name="toast/pairingAttribution"><value>meshdrop · 请与对方屏幕核对指纹</value></data>
-  <data name="toast/allowRemember"><value>允许并记住</value></data>
-  <data name="toast/allowOnce"><value>允许一次</value></data>
+  <data name="toast/pairingAttribution"><value>MeshDrop · 请核对屏幕指纹</value></data>
+  <data name="toast/allowRemember"><value>信任并连接</value></data>
+  <data name="toast/allowOnce"><value>仅此次</value></data>
   <data name="toast/copy"><value>复制</value></data>
   <data name="toast/reply"><value>回复</value></data>
   <data name="toast/clipboardPeerFormat"><value>{0} · 剪贴板</value></data>
   <data name="newSession/title"><value>新会话</value></data>
   <data name="newSession/start"><value>开始会话</value></data>
   <data name="newSession/emptyTitle"><value>附近没有 MeshDrop 设备</value></data>
-  <data name="newSession/emptyHint"><value>让对方也打开 MeshDrop，并保持在同一局域网</value></data>
+  <data name="newSession/emptyHint"><value>让对方在同一局域网内打开 MeshDrop</value></data>
   <data name="common/clickToCopy"><value>点击复制</value></data>
+  <data name="file/open"><value>打开</value></data>
   <data name="file/open.Text"><value>打开</value></data>
-  <data name="file/reveal.Text"><value>打开所在文件夹</value></data>
+  <data name="file/reveal"><value>在文件夹中显示</value></data>
+  <data name="file/reveal.Text"><value>在文件夹中显示</value></data>
   <data name="file/saveCopy.Text"><value>转存…</value></data>
   <data name="settings/aboutScope.Text"><value>在 Windows、Mac、iPhone 和 iPad 之间直接分享文字、图片、视频和文件。免费开源，无需注册，传输不经过云端中转。</value></data>
   <data name="settings/aboutCompatibility.Text"><value>Windows 10（1809 或更新）和 Windows 11。跨 Windows 与 Apple 设备互传时，请连接同一局域网并保持双方 MeshDrop 打开；Apple 端需 1.1 或更新版本。Windows 暂不支持蓝牙传输或 Apple 点对点 Wi-Fi。</value></data>
@@ -370,4 +377,13 @@
   <data name="msg/deleteConfirm"><value>删除</value></data>
   <data name="file/close"><value>关闭</value></data>
   <data name="file/previewFailed"><value>无法预览此图片</value></data>
+  <data name="msg/expand"><value>展开全文</value></data>
+  <data name="msg/collapse"><value>收起</value></data>
+  <data name="msg/readerView"><value>阅读视图</value></data>
+  <data name="settings/vpnTag.Text"><value>跨网段与 IP 直连</value></data>
+  <data name="settings/vpnLocalLabel.Text"><value>本机虚拟网卡地址</value></data>
+  <data name="settings/vpnNone"><value>当前使用标准局域网发现</value></data>
+  <data name="settings/vpnRescan.Text"><value>立即探测</value></data>
+  <data name="settings/vpnInput.PlaceholderText"><value>输入对端跨网段内网 IP 或主机名</value></data>
+  <data name="settings/vpnAdd.Text"><value>添加</value></data>
 </root>

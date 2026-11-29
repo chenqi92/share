@@ -1,72 +1,112 @@
-/* MeshDrop · GTK4 CSS · paper + lime 报纸感设计语言。
- * 强制覆盖 libadwaita / GNOME 默认蓝色 accent。
+/* MeshDrop · GTK4 CSS · Glacier Liquid Glass (清透冰川水滴风)
+ * Light: Glacier Canvas #EEF4FA (#F3F8FD → #E8F1FA), Frosted Droplet Cards, Deep Slate #0B192C
+ * Dark:  Glacier Abyss  #070D17 (#091220 → #060B14), Translucent Cards, Ice-White #F0F6FC
  */
 
-/* ───── TOKEN ─────────────────────────────────────────── */
-@define-color meshdrop_paper       #F5F2EC;
-@define-color meshdrop_paper2      #EDE8DD;
-@define-color meshdrop_card        #FFFFFF;
-@define-color meshdrop_ink         #0A0A0A;
-@define-color meshdrop_ink80       alpha(#0A0A0A, 0.80);
-@define-color meshdrop_ink60       alpha(#0A0A0A, 0.60);
-@define-color meshdrop_ink45       alpha(#0A0A0A, 0.45);
-@define-color meshdrop_ink30       alpha(#0A0A0A, 0.30);
-@define-color meshdrop_ink12       alpha(#0A0A0A, 0.12);
-@define-color meshdrop_ink06       alpha(#0A0A0A, 0.06);
-@define-color meshdrop_line        #E2DCCD;
-@define-color meshdrop_lime        #DDF94B;
-@define-color meshdrop_lime_deep   #A8C800;
-@define-color meshdrop_lime_soft   alpha(#DDF94B, 0.32);
-@define-color meshdrop_flame       #FF5A2C;
-@define-color meshdrop_flame_deep  #C73E15;
-@define-color meshdrop_sky         #4DB8FF;
-@define-color meshdrop_error       #C4322B;
+/* ───── GLACIER TOKENS ────────────────────────────────── */
+@define-color meshdrop_paper         #EEF4FA;
+@define-color meshdrop_paper2        #E3EDF7;
+@define-color meshdrop_card          rgba(255, 255, 255, 0.80);
+@define-color meshdrop_card_rim      rgba(255, 255, 255, 0.92);
+@define-color meshdrop_ink           #0B192C;
+@define-color meshdrop_ink80         rgba(11, 25, 44, 0.82);
+@define-color meshdrop_ink60         rgba(11, 25, 44, 0.64);
+@define-color meshdrop_ink45         rgba(11, 25, 44, 0.46);
+@define-color meshdrop_ink30         rgba(11, 25, 44, 0.28);
+@define-color meshdrop_ink12         rgba(14, 65, 115, 0.12);
+@define-color meshdrop_ink06         rgba(14, 65, 115, 0.06);
+@define-color meshdrop_line          rgba(15, 41, 66, 0.10);
 
-@define-color meshdrop_dink        #0E0C09;
-@define-color meshdrop_dink2       #181612;
-@define-color meshdrop_dink3       #23201A;
-@define-color meshdrop_dpaper      #E8E3D6;
-@define-color meshdrop_dpaper60    alpha(#E8E3D6, 0.6);
-@define-color meshdrop_dpaper45    alpha(#E8E3D6, 0.5);
-@define-color meshdrop_dline       alpha(#FFFFFF, 0.10);
-@define-color meshdrop_dline_soft  alpha(#FFFFFF, 0.06);
+/* Semantic Accents (Light) */
+@define-color meshdrop_cyan          #0284C7;
+@define-color meshdrop_cyan_deep     #0369A1;
+@define-color meshdrop_cyan_soft     rgba(2, 132, 199, 0.14);
+@define-color meshdrop_emerald       #10B981;
+@define-color meshdrop_emerald_soft  rgba(16, 185, 129, 0.14);
+@define-color meshdrop_aqua          #06B6D4;
+@define-color meshdrop_aqua_soft     rgba(6, 182, 212, 0.14);
+@define-color meshdrop_indigo        #4F46E5;
+@define-color meshdrop_indigo_soft   rgba(79, 70, 229, 0.13);
+@define-color meshdrop_error         #DC2626;
+@define-color meshdrop_error_soft    rgba(220, 38, 38, 0.13);
 
-/* ───── 全局：强制 paper 主背景，不要 GNOME 默认 ───── */
+/* Legacy token aliases mapped to Glacier */
+@define-color meshdrop_lime          @meshdrop_cyan;
+@define-color meshdrop_lime_deep     @meshdrop_emerald;
+@define-color meshdrop_lime_soft     @meshdrop_cyan_soft;
+@define-color meshdrop_flame         @meshdrop_aqua;
+@define-color meshdrop_flame_deep    #0891B2;
+@define-color meshdrop_sky           @meshdrop_indigo;
+
+/* Dark Mode Primitives */
+@define-color meshdrop_dink          #070D17;
+@define-color meshdrop_dink2         rgba(16, 28, 48, 0.72);
+@define-color meshdrop_dink3         rgba(21, 35, 59, 0.78);
+@define-color meshdrop_dpaper        #F0F6FC;
+@define-color meshdrop_dpaper60      rgba(226, 238, 252, 0.68);
+@define-color meshdrop_dpaper45      rgba(226, 238, 252, 0.46);
+@define-color meshdrop_dline         rgba(255, 255, 255, 0.16);
+@define-color meshdrop_dline_soft    rgba(255, 255, 255, 0.08);
+
+@define-color meshdrop_dcyan         #38BDF8;
+@define-color meshdrop_demerald      #34D399;
+@define-color meshdrop_daqua         #22D3EE;
+@define-color meshdrop_dindigo       #818CF8;
+@define-color meshdrop_derror        #F87171;
+
+/* Override libadwaita accent variables so switches & focus rings match Glacier Cyan */
+@define-color accent_bg_color        #0284C7;
+@define-color accent_fg_color        #FFFFFF;
+@define-color accent_color           #0284C7;
+
+/* ───── GLOBAL GLACIER CANVAS ─────────────────────────── */
 window,
 window.background,
-windowhandle,
 .background {
   background-color: @meshdrop_paper;
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(56, 189, 248, 0.18), transparent 60%),
+    radial-gradient(ellipse at 92% 8%, rgba(79, 70, 229, 0.10), transparent 55%),
+    linear-gradient(180deg, #F3F8FD 0%, #E8F1FA 100%);
   color: @meshdrop_ink;
 }
 
 window.meshdrop-dark,
-window.meshdrop-dark windowhandle,
+window.meshdrop-dark.background,
 window.meshdrop-dark .background {
   background-color: @meshdrop_dink;
+  background-image:
+    radial-gradient(ellipse at 10% 0%, rgba(14, 165, 233, 0.20), transparent 60%),
+    radial-gradient(ellipse at 92% 8%, rgba(99, 102, 241, 0.12), transparent 55%),
+    linear-gradient(180deg, #091220 0%, #060B14 100%);
   color: @meshdrop_dpaper;
 }
 
-/* HeaderBar 走 paper（不要灰色） */
-headerbar {
-  background-color: @meshdrop_paper;
-  color: @meshdrop_ink;
-  border: none;
-  box-shadow: none;
-  min-height: 44px;
+windowhandle {
+  background: transparent;
 }
-window.meshdrop-dark headerbar { background-color: @meshdrop_dink; color: @meshdrop_dpaper; }
 
-headerbar > windowhandle { background-color: transparent; }
+/* HeaderBar: clean translucent top bar */
+headerbar {
+  background: rgba(243, 248, 253, 0.76);
+  color: @meshdrop_ink;
+  border-bottom: 1px solid rgba(15, 41, 66, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  min-height: 46px;
+}
+window.meshdrop-dark headerbar {
+  background: rgba(9, 18, 32, 0.76);
+  color: @meshdrop_dpaper;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
 
-/* libadwaita ToolbarView 顶栏分隔线 */
+headerbar > windowhandle { background: transparent; }
+
 toolbarview > .top-bar,
 toolbarview > .bottom-bar { background: transparent; box-shadow: none; }
 
-/* ───── 字体 ───────────────────────────────────────────── */
-/* GTK CSS 不支持 @font-face；字体由 main.rs 通过 fontconfig 注册。
- * 此处只指定 family，找不到时降级到系统 sans。 */
-
+/* ───── TYPOGRAPHY ────────────────────────────────────── */
 * {
   font-family: "Geist", "PingFang SC", "Noto Sans SC", -apple-system, system-ui, sans-serif;
 }
@@ -82,28 +122,27 @@ toolbarview > .bottom-bar { background: transparent; box-shadow: none; }
   font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
 }
 
-/* ───── 文字阶梯 ───────────────────────────────────────── */
 .meshdrop-hero {
   font-family: "Space Grotesk", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -1px;
+  letter-spacing: -0.8px;
   color: @meshdrop_ink;
 }
 .meshdrop-dark .meshdrop-hero { color: @meshdrop_dpaper; }
 
 .meshdrop-section {
   font-family: "Space Grotesk", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
   color: @meshdrop_ink;
 }
 .meshdrop-dark .meshdrop-section { color: @meshdrop_dpaper; }
 
 .meshdrop-card-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: @meshdrop_ink;
 }
 .meshdrop-dark .meshdrop-card-title { color: @meshdrop_dpaper; }
@@ -111,63 +150,112 @@ toolbarview > .bottom-bar { background: transparent; box-shadow: none; }
 .meshdrop-body { font-size: 13px; color: @meshdrop_ink; }
 .meshdrop-dark .meshdrop-body { color: @meshdrop_dpaper; }
 
-.meshdrop-muted { color: @meshdrop_ink45; font-size: 11px; }
-.meshdrop-dark .meshdrop-muted { color: @meshdrop_dpaper45; }
+.meshdrop-muted { color: @meshdrop_ink60; font-size: 12px; }
+.meshdrop-dark .meshdrop-muted { color: @meshdrop_dpaper60; }
 
 .meshdrop-meta {
   font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 11px;
   color: @meshdrop_ink45;
   letter-spacing: 0.2px;
 }
 .meshdrop-dark .meshdrop-meta { color: @meshdrop_dpaper45; }
 
-.meshdrop-ascii-divider {
-  font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
-  font-weight: 700;
-  font-size: 10px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: alpha(#0A0A0A, 0.45);
-}
-.meshdrop-dark .meshdrop-ascii-divider { color: alpha(#E8E3D6, 0.5); }
+.meshdrop-error { color: @meshdrop_error; }
+.meshdrop-dark .meshdrop-error { color: @meshdrop_derror; }
 
-/* ───── card ──────────────────────────────────────────── */
-.meshdrop-card {
-  background: @meshdrop_card;
-  border-radius: 14px;
-  border: 1px solid @meshdrop_line;
-  padding: 14px 16px;
+/* Clean section header (replaces noisy ASCII divider) */
+.meshdrop-section-label,
+.meshdrop-ascii-divider {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: @meshdrop_ink45;
 }
-.meshdrop-dark .meshdrop-card { background: @meshdrop_dink2; border-color: @meshdrop_dline; }
+.meshdrop-dark .meshdrop-section-label,
+.meshdrop-dark .meshdrop-ascii-divider {
+  color: @meshdrop_dpaper45;
+}
+
+/* ───── LIQUID GLASS DROPLET CARDS ────────────────────── */
+.meshdrop-card {
+  background-color: rgba(255, 255, 255, 0.80);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 249, 255, 0.72) 100%);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(14, 65, 115, 0.06),
+    0 10px 28px -8px rgba(14, 65, 115, 0.10),
+    0 2px 6px rgba(14, 65, 115, 0.04);
+  padding: 14px 18px;
+}
+.meshdrop-dark .meshdrop-card {
+  background-color: rgba(16, 28, 48, 0.72);
+  background-image: linear-gradient(155deg, rgba(22, 38, 64, 0.78) 0%, rgba(12, 21, 36, 0.66) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(56, 189, 248, 0.06),
+    0 14px 34px -10px rgba(0, 0, 0, 0.52),
+    0 2px 8px rgba(0, 0, 0, 0.26);
+}
 
 .meshdrop-card-flat {
-  background: @meshdrop_paper2;
-  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.62);
+  border-radius: 20px;
   padding: 12px 14px;
-  border: 1px solid @meshdrop_line;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 20px -8px rgba(14, 65, 115, 0.08);
 }
-.meshdrop-dark .meshdrop-card-flat { background: @meshdrop_dink3; border-color: @meshdrop_dline; }
+.meshdrop-dark .meshdrop-card-flat {
+  background: rgba(16, 28, 48, 0.56);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.42);
+}
+
+/* libadwaita PreferencesGroup cards in Settings */
+preferencesgroup > box > listbox.boxed-list {
+  background-color: rgba(255, 255, 255, 0.80);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 249, 255, 0.72) 100%);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 28px -8px rgba(14, 65, 115, 0.10);
+}
+.meshdrop-dark preferencesgroup > box > listbox.boxed-list {
+  background-color: rgba(16, 28, 48, 0.72);
+  background-image: linear-gradient(155deg, rgba(22, 38, 64, 0.78) 0%, rgba(12, 21, 36, 0.66) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.48);
+}
 
 .meshdrop-sidebar {
-  background: @meshdrop_paper2;
-  border-right: 1px solid @meshdrop_line;
+  background: rgba(255, 255, 255, 0.58);
+  border-right: 1px solid rgba(15, 41, 66, 0.08);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.70);
 }
-.meshdrop-dark .meshdrop-sidebar { background: @meshdrop_dink2; border-right-color: @meshdrop_dline; }
+.meshdrop-dark .meshdrop-sidebar {
+  background: rgba(11, 20, 35, 0.68);
+  border-right-color: rgba(255, 255, 255, 0.10);
+  box-shadow: none;
+}
 
 .meshdrop-statusbar {
-  background: @meshdrop_paper;
-  border-top: 1px solid @meshdrop_line;
-  padding: 6px 14px;
-  min-height: 24px;
+  background: rgba(255, 255, 255, 0.64);
+  border-top: 1px solid rgba(15, 41, 66, 0.08);
+  padding: 6px 16px;
+  min-height: 26px;
 }
-.meshdrop-dark .meshdrop-statusbar { background: @meshdrop_dink; border-top-color: @meshdrop_dline; }
+.meshdrop-dark .meshdrop-statusbar {
+  background: rgba(9, 18, 32, 0.76);
+  border-top-color: rgba(255, 255, 255, 0.10);
+}
 
-/* ───── chip ──────────────────────────────────────────── */
+/* ───── DROPLET PILLS & CHIPS ─────────────────────────── */
 .meshdrop-chip {
   border-radius: 999px;
-  padding: 2px 10px;
-  min-height: 20px;
+  padding: 3px 11px;
+  min-height: 22px;
   font-size: 11px;
   font-weight: 600;
 }
@@ -176,304 +264,605 @@ toolbarview > .bottom-bar { background: transparent; box-shadow: none; }
   color: @meshdrop_ink60;
 }
 .meshdrop-dark .meshdrop-chip.tone-mute {
-  background: alpha(#FFFFFF, 0.08);
+  background: rgba(255, 255, 255, 0.08);
   color: @meshdrop_dpaper60;
 }
 .meshdrop-chip.tone-lime {
-  background: @meshdrop_lime;
-  color: @meshdrop_ink;
+  background: @meshdrop_emerald_soft;
+  color: #059669;
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.28);
+}
+.meshdrop-dark .meshdrop-chip.tone-lime {
+  background: rgba(52, 211, 153, 0.16);
+  color: @meshdrop_demerald;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.32);
 }
 .meshdrop-chip.tone-ink {
-  background: @meshdrop_ink;
-  color: @meshdrop_paper;
+  background: @meshdrop_cyan;
+  color: #FFFFFF;
 }
 .meshdrop-dark .meshdrop-chip.tone-ink {
-  background: @meshdrop_dpaper;
-  color: @meshdrop_dink;
+  background: rgba(56, 189, 248, 0.22);
+  color: @meshdrop_dcyan;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.36);
 }
 .meshdrop-chip.tone-outline {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.45);
   color: @meshdrop_ink60;
   box-shadow: inset 0 0 0 1px @meshdrop_line;
 }
 .meshdrop-dark .meshdrop-chip.tone-outline {
+  background: rgba(255, 255, 255, 0.04);
   color: @meshdrop_dpaper60;
   box-shadow: inset 0 0 0 1px @meshdrop_dline;
 }
 .meshdrop-chip.tone-flame {
-  background: @meshdrop_flame;
-  color: #FFFFFF;
+  background: @meshdrop_aqua_soft;
+  color: #0891B2;
+  box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.28);
+}
+.meshdrop-dark .meshdrop-chip.tone-flame {
+  background: rgba(34, 211, 238, 0.16);
+  color: @meshdrop_daqua;
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.30);
 }
 .meshdrop-chip.tone-sky {
-  background: @meshdrop_sky;
-  color: @meshdrop_ink;
+  background: @meshdrop_indigo_soft;
+  color: @meshdrop_indigo;
+  box-shadow: inset 0 0 0 1px rgba(79, 70, 229, 0.24);
+}
+.meshdrop-dark .meshdrop-chip.tone-sky {
+  background: rgba(129, 140, 248, 0.16);
+  color: @meshdrop_dindigo;
+  box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.30);
 }
 .meshdrop-chip.tone-error {
-  background: alpha(#C4322B, 0.14);
+  background: @meshdrop_error_soft;
   color: @meshdrop_error;
+  box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.24);
+}
+.meshdrop-dark .meshdrop-chip.tone-error {
+  background: rgba(248, 113, 113, 0.16);
+  color: @meshdrop_derror;
+  box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.30);
 }
 .meshdrop-chip.mono {
   font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
-  letter-spacing: 1px;
-  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
-/* ───── 聊天气泡 ───────────────────────────────────────── */
+/* ───── CHAT MESSAGE BUBBLES ──────────────────────────── */
 .meshdrop-bubble-in {
-  background: @meshdrop_card;
+  background-color: rgba(255, 255, 255, 0.84);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.90) 0%, rgba(243, 249, 255, 0.76) 100%);
   color: @meshdrop_ink;
-  border-radius: 6px 16px 16px 16px;
-  padding: 8px 12px;
-  border: 1px solid @meshdrop_line;
+  border-radius: 6px 20px 20px 20px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 22px -8px rgba(14, 65, 115, 0.10);
 }
 .meshdrop-dark .meshdrop-bubble-in {
-  background: alpha(#FFFFFF, 0.07);
+  background-color: rgba(16, 28, 48, 0.76);
+  background-image: linear-gradient(155deg, rgba(24, 40, 66, 0.82) 0%, rgba(14, 24, 42, 0.70) 100%);
   color: @meshdrop_dpaper;
-  border-color: @meshdrop_dline;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.46);
 }
 
+/* Outgoing: Glacier Cyan #0284C7 with #FFFFFF (Light) / Deep Translucent Cyan #0369A1 with #F8FBFF (Dark) */
 .meshdrop-bubble-out {
-  background: @meshdrop_ink;
-  color: @meshdrop_paper;
-  border-radius: 16px 6px 16px 16px;
-  padding: 8px 12px;
+  background-color: #0284C7;
+  background-image: linear-gradient(145deg, #0284C7 0%, #0EA5E9 100%);
+  color: #FFFFFF;
+  border-radius: 20px 6px 20px 20px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 24px -8px rgba(2, 132, 199, 0.36);
 }
 .meshdrop-dark .meshdrop-bubble-out {
-  background: @meshdrop_lime;
-  color: @meshdrop_ink;
+  background-color: rgba(3, 105, 161, 0.88);
+  background-image: linear-gradient(145deg, rgba(3, 105, 161, 0.94) 0%, rgba(2, 132, 199, 0.80) 100%);
+  color: #F8FBFF;
+  border: 1px solid rgba(56, 189, 248, 0.30);
+  box-shadow: 0 12px 28px -10px rgba(2, 132, 199, 0.42);
+}
+
+.meshdrop-bubble-out label {
+  color: inherit;
 }
 
 .meshdrop-bubble-time {
   font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
   font-size: 10px;
   color: @meshdrop_ink45;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.3px;
 }
 .meshdrop-dark .meshdrop-bubble-time { color: @meshdrop_dpaper45; }
 
-.meshdrop-bubble-delivered { color: @meshdrop_lime_deep; }
+.meshdrop-bubble-delivered { color: @meshdrop_emerald; }
+.meshdrop-dark .meshdrop-bubble-delivered { color: @meshdrop_demerald; }
 
-/* ───── 终端块（discovery details 仿 Windows） ─────────── */
-.meshdrop-terminal {
-  background: @meshdrop_ink;
-  color: @meshdrop_lime;
+/* Rich Inline Preview surfaces inside bubbles & history */
+.meshdrop-preview-frame {
+  border-radius: 14px;
+  background: rgba(11, 25, 44, 0.05);
+  border: 1px solid rgba(15, 41, 66, 0.08);
+}
+.meshdrop-dark .meshdrop-preview-frame {
+  background: rgba(0, 0, 0, 0.24);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.meshdrop-bubble-out .meshdrop-preview-frame {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.meshdrop-code-snippet {
   font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
   font-size: 11px;
-  padding: 14px 16px;
-  border-radius: 8px;
-  border: 1px solid @meshdrop_dline;
-}
-.meshdrop-dark .meshdrop-terminal { background: #04060A; border-color: alpha(#DDF94B, 0.15); }
-
-/* ───── sidebar 行（device row 选中态） ───────────────── */
-.meshdrop-device-row {
   border-radius: 12px;
   padding: 10px 12px;
-  background: transparent;
-}
-.meshdrop-device-row:hover {
-  background: alpha(#0A0A0A, 0.04);
-}
-.meshdrop-dark .meshdrop-device-row:hover {
-  background: alpha(#FFFFFF, 0.05);
-}
-.meshdrop-device-row.selected {
-  background: @meshdrop_lime_soft;
-  box-shadow: inset 0 0 0 1px @meshdrop_lime;
-}
-.meshdrop-dark .meshdrop-device-row.selected {
-  background: alpha(#DDF94B, 0.16);
-  box-shadow: inset 0 0 0 1px @meshdrop_lime;
-}
-
-/* ───── sidebar 一级导航按钮 ───────────────────────────── */
-.meshdrop-nav-row {
-  border-radius: 10px;
-  padding: 8px 12px;
-  color: @meshdrop_ink80;
-  background: transparent;
-  border: none;
-  outline: none;
-  box-shadow: none;
-}
-.meshdrop-nav-row:hover { background: alpha(#0A0A0A, 0.05); }
-.meshdrop-dark .meshdrop-nav-row { color: @meshdrop_dpaper60; }
-.meshdrop-dark .meshdrop-nav-row:hover { background: alpha(#FFFFFF, 0.06); }
-/* 选中态统一规范：lime@32%(light)/16%(dark) 填充 + inset 1px lime 描边，
-   选中文字回主文字色——与 .meshdrop-device-row.selected 一致，不再用 ink 实底。 */
-.meshdrop-nav-row.active {
-  background: @meshdrop_lime_soft;
-  box-shadow: inset 0 0 0 1px @meshdrop_lime;
+  background: rgba(11, 25, 44, 0.05);
+  border: 1px solid rgba(15, 41, 66, 0.08);
   color: @meshdrop_ink;
 }
-.meshdrop-dark .meshdrop-nav-row.active {
-  background: alpha(#DDF94B, 0.16);
-  box-shadow: inset 0 0 0 1px @meshdrop_lime;
+.meshdrop-dark .meshdrop-code-snippet {
+  background: rgba(6, 11, 20, 0.56);
+  border-color: rgba(255, 255, 255, 0.12);
   color: @meshdrop_dpaper;
 }
+.meshdrop-bubble-out .meshdrop-code-snippet {
+  background: rgba(4, 19, 33, 0.26);
+  border-color: rgba(255, 255, 255, 0.20);
+  color: #F8FBFF;
+}
 
-/* ───── IconBtn ───────────────────────────────────────── */
-.meshdrop-iconbtn {
+.meshdrop-bubble-action {
   border-radius: 999px;
-  padding: 6px 10px;
-  background: transparent;
-  border: 1px solid @meshdrop_line;
-  color: @meshdrop_ink;
-  min-height: 30px;
-  min-width: 30px;
-}
-.meshdrop-dark .meshdrop-iconbtn { color: @meshdrop_dpaper; border-color: @meshdrop_dline; }
-.meshdrop-iconbtn:hover { background: alpha(#0A0A0A, 0.04); }
-.meshdrop-iconbtn.accent {
-  background: @meshdrop_lime;
-  color: @meshdrop_ink;
-  border-color: @meshdrop_lime_deep;
-}
-.meshdrop-iconbtn.accent:hover { background: @meshdrop_lime_deep; }
-.meshdrop-iconbtn.danger {
-  color: @meshdrop_error;
-  border-color: alpha(#C4322B, 0.4);
-}
-
-/* ───── 进度条配色 ─────────────────────────────────────── */
-progressbar > trough {
-  background-color: alpha(#0A0A0A, 0.08);
-  border-radius: 2px;
-  min-height: 4px;
-}
-.meshdrop-dark progressbar > trough { background-color: alpha(#FFFFFF, 0.08); }
-progressbar > trough > progress {
-  background-color: @meshdrop_lime_deep;
-  border-radius: 2px;
-}
-progressbar.sending > trough > progress { background-color: @meshdrop_flame; }
-progressbar.receiving > trough > progress { background-color: @meshdrop_sky; }
-progressbar.done > trough > progress { background-color: @meshdrop_lime_deep; }
-progressbar.failed > trough > progress { background-color: @meshdrop_error; }
-
-/* ───── Entry / TextView ──────────────────────────────── */
-entry, textview text {
-  background: @meshdrop_card;
-  color: @meshdrop_ink;
-  border: 1px solid @meshdrop_line;
-  border-radius: 10px;
-  min-height: 32px;
-  padding: 0 10px;
+  padding: 3px 10px;
+  min-height: 24px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(14, 65, 115, 0.07);
+  color: @meshdrop_ink80;
+  border: 1px solid rgba(15, 41, 66, 0.10);
   box-shadow: none;
 }
-.meshdrop-dark entry, .meshdrop-dark textview text {
-  background: @meshdrop_dink2;
+.meshdrop-bubble-action:hover {
+  background: rgba(2, 132, 199, 0.14);
+  color: @meshdrop_cyan;
+  border-color: rgba(2, 132, 199, 0.30);
+}
+.meshdrop-dark .meshdrop-bubble-action {
+  background: rgba(255, 255, 255, 0.08);
   color: @meshdrop_dpaper;
-  border-color: @meshdrop_dline;
+  border-color: rgba(255, 255, 255, 0.14);
 }
-entry:focus, textview:focus-within text {
-  border-color: @meshdrop_lime_deep;
-  box-shadow: inset 0 0 0 1px @meshdrop_lime_deep;
+.meshdrop-dark .meshdrop-bubble-action:hover {
+  background: rgba(56, 189, 248, 0.18);
+  color: @meshdrop_dcyan;
+  border-color: rgba(56, 189, 248, 0.34);
 }
-
-/* search */
-.meshdrop-search { padding: 0 10px; }
-
-/* ───── Button 覆盖 ───────────────────────────────────── */
-button.suggested-action {
-  background: @meshdrop_ink;
-  color: @meshdrop_paper;
-  border: none;
+.meshdrop-bubble-out .meshdrop-bubble-action {
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
 }
-.meshdrop-dark button.suggested-action {
-  background: @meshdrop_lime;
-  color: @meshdrop_ink;
-}
-button.destructive-action {
-  background: @meshdrop_error;
+.meshdrop-bubble-out .meshdrop-bubble-action:hover {
+  background: rgba(255, 255, 255, 0.30);
   color: #FFFFFF;
 }
 
-/* ───── ASCII divider 容器 ────────────────────────────── */
-.meshdrop-divider-line {
-  background: @meshdrop_line;
-  min-height: 1px;
-}
-.meshdrop-dark .meshdrop-divider-line { background: @meshdrop_dline; }
-
-/* ───── DropTarget 高亮 ───────────────────────────────── */
-.meshdrop-drop-active {
-  background: @meshdrop_lime_soft;
-  box-shadow: inset 0 0 0 2px @meshdrop_lime_deep;
+/* Rich Markdown: Frosted Long-Message Card, Math, Mermaid, Callouts & Tables */
+.meshdrop-rich-card {
+  background: rgba(255, 255, 255, 0.92);
+  color: @meshdrop_ink;
   border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(15, 41, 66, 0.10);
+}
+.meshdrop-dark .meshdrop-rich-card {
+  background: rgba(9, 18, 32, 0.86);
+  color: @meshdrop_dpaper;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.meshdrop-bubble-out .meshdrop-rich-card {
+  background: rgba(255, 255, 255, 0.95);
+  color: @meshdrop_ink;
+  border-color: rgba(255, 255, 255, 0.65);
+}
+.meshdrop-dark .meshdrop-bubble-out .meshdrop-rich-card {
+  background: rgba(7, 15, 28, 0.88);
+  color: @meshdrop_dpaper;
+  border-color: rgba(56, 189, 248, 0.34);
+}
+.meshdrop-bubble-out .meshdrop-rich-card label {
+  color: @meshdrop_ink;
+}
+.meshdrop-dark .meshdrop-bubble-out .meshdrop-rich-card label {
+  color: @meshdrop_dpaper;
+}
+.meshdrop-bubble-out .meshdrop-rich-card .meshdrop-bubble-action {
+  background: rgba(2, 132, 199, 0.12);
+  color: @meshdrop_cyan_deep;
+  border-color: rgba(2, 132, 199, 0.28);
+}
+.meshdrop-dark .meshdrop-bubble-out .meshdrop-rich-card .meshdrop-bubble-action {
+  background: rgba(56, 189, 248, 0.16);
+  color: @meshdrop_dcyan;
+  border-color: rgba(56, 189, 248, 0.34);
 }
 
-/* ───── Trust 表格行 ──────────────────────────────────── */
-.meshdrop-trust-row {
-  background: @meshdrop_card;
+.meshdrop-math-card {
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: rgba(2, 132, 199, 0.07);
+  border: 1px solid rgba(2, 132, 199, 0.18);
+}
+.meshdrop-dark .meshdrop-math-card {
+  background: rgba(56, 189, 248, 0.10);
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+.meshdrop-mermaid-card {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: rgba(14, 65, 115, 0.05);
+  border: 1px solid rgba(2, 132, 199, 0.20);
+}
+.meshdrop-dark .meshdrop-mermaid-card {
+  background: rgba(6, 12, 22, 0.62);
+  border-color: rgba(56, 189, 248, 0.24);
+}
+
+.meshdrop-mermaid-node {
+  border-radius: 12px;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid rgba(2, 132, 199, 0.34);
+  font-weight: 600;
+}
+.meshdrop-dark .meshdrop-mermaid-node {
+  background: rgba(16, 30, 52, 0.92);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.meshdrop-md-callout {
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: rgba(2, 132, 199, 0.08);
+  border-left: 3px solid @meshdrop_cyan;
+}
+.meshdrop-dark .meshdrop-md-callout {
+  background: rgba(56, 189, 248, 0.12);
+  border-left-color: @meshdrop_dcyan;
+}
+
+.meshdrop-md-quote {
+  padding: 4px 10px;
+  border-left: 3px solid rgba(15, 41, 66, 0.26);
+  opacity: 0.90;
+}
+.meshdrop-dark .meshdrop-md-quote {
+  border-left-color: rgba(255, 255, 255, 0.32);
+}
+
+.meshdrop-md-table {
   border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(14, 65, 115, 0.04);
+}
+.meshdrop-dark .meshdrop-md-table {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ───── DIAGNOSTIC / TRACE CARD ───────────────────────── */
+.meshdrop-terminal {
+  background: rgba(11, 25, 44, 0.88);
+  color: @meshdrop_dcyan;
+  font-family: "Geist Mono", "SF Mono", ui-monospace, monospace;
+  font-size: 11px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+}
+.meshdrop-dark .meshdrop-terminal {
+  background: rgba(6, 11, 20, 0.78);
+  border-color: rgba(56, 189, 248, 0.20);
+}
+
+/* ───── SIDEBAR & DEVICE ROWS ─────────────────────────── */
+.meshdrop-device-row {
+  border-radius: 16px;
   padding: 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.meshdrop-device-row:hover {
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(255, 255, 255, 0.80);
+}
+.meshdrop-dark .meshdrop-device-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+.meshdrop-device-row.selected {
+  background: @meshdrop_cyan_soft;
+  border-color: rgba(2, 132, 199, 0.42);
+}
+.meshdrop-dark .meshdrop-device-row.selected {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+}
+
+.meshdrop-nav-row {
+  border-radius: 14px;
+  padding: 8px 12px;
+  color: @meshdrop_ink80;
+  background: transparent;
+  border: 1px solid transparent;
+  outline: none;
+  box-shadow: none;
+}
+.meshdrop-nav-row:hover {
+  background: rgba(255, 255, 255, 0.50);
+}
+.meshdrop-dark .meshdrop-nav-row { color: @meshdrop_dpaper60; }
+.meshdrop-dark .meshdrop-nav-row:hover { background: rgba(255, 255, 255, 0.06); }
+
+.meshdrop-nav-row.active {
+  background: @meshdrop_cyan_soft;
+  border-color: rgba(2, 132, 199, 0.36);
+  color: @meshdrop_cyan_deep;
+  font-weight: 600;
+}
+.meshdrop-dark .meshdrop-nav-row.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.36);
+  color: @meshdrop_dpaper;
+}
+
+/* ───── PILL BUTTONS & ICON BUTTONS ───────────────────── */
+.meshdrop-iconbtn {
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 41, 66, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  color: @meshdrop_ink;
+  min-height: 32px;
+  min-width: 32px;
+  font-weight: 600;
+}
+.meshdrop-dark .meshdrop-iconbtn {
+  background: rgba(24, 40, 66, 0.68);
+  color: @meshdrop_dpaper;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.meshdrop-iconbtn:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(2, 132, 199, 0.35);
+}
+.meshdrop-dark .meshdrop-iconbtn:hover {
+  background: rgba(32, 52, 84, 0.84);
+  border-color: rgba(56, 189, 248, 0.40);
+}
+.meshdrop-iconbtn.accent {
+  background-color: #0284C7;
+  background-image: linear-gradient(145deg, #0284C7 0%, #0EA5E9 100%);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.30);
+  box-shadow: 0 6px 16px -4px rgba(2, 132, 199, 0.40);
+}
+.meshdrop-iconbtn.accent:hover {
+  background-image: linear-gradient(145deg, #0369A1 0%, #0284C7 100%);
+}
+.meshdrop-dark .meshdrop-iconbtn.accent {
+  background-color: #0284C7;
+  background-image: linear-gradient(145deg, #0284C7 0%, #38BDF8 100%);
+  color: #041321;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.meshdrop-iconbtn.danger {
+  color: @meshdrop_error;
+  border-color: rgba(220, 38, 38, 0.30);
+}
+.meshdrop-dark .meshdrop-iconbtn.danger {
+  color: @meshdrop_derror;
+  border-color: rgba(248, 113, 113, 0.32);
+}
+
+/* ───── PROGRESS BARS ─────────────────────────────────── */
+progressbar > trough {
+  background-color: rgba(14, 65, 115, 0.10);
+  border-radius: 999px;
+  min-height: 6px;
+}
+.meshdrop-dark progressbar > trough { background-color: rgba(255, 255, 255, 0.10); }
+progressbar > trough > progress {
+  background-color: @meshdrop_cyan;
+  border-radius: 999px;
+  min-height: 6px;
+}
+progressbar.sending > trough > progress { background-color: @meshdrop_aqua; }
+.meshdrop-dark progressbar.sending > trough > progress { background-color: @meshdrop_daqua; }
+progressbar.receiving > trough > progress { background-color: @meshdrop_indigo; }
+.meshdrop-dark progressbar.receiving > trough > progress { background-color: @meshdrop_dindigo; }
+progressbar.done > trough > progress { background-color: @meshdrop_emerald; }
+.meshdrop-dark progressbar.done > trough > progress { background-color: @meshdrop_demerald; }
+progressbar.failed > trough > progress { background-color: @meshdrop_error; }
+.meshdrop-dark progressbar.failed > trough > progress { background-color: @meshdrop_derror; }
+
+/* ───── ENTRY / TEXTVIEW ──────────────────────────────── */
+entry, textview text {
+  background: rgba(255, 255, 255, 0.84);
+  color: @meshdrop_ink;
+  border: 1px solid rgba(15, 41, 66, 0.12);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 14px;
+  box-shadow: inset 0 1px 2px rgba(14, 65, 115, 0.04);
+}
+textview, textview text {
+  border-radius: 14px;
+  padding: 8px 10px;
+}
+.meshdrop-dark entry, .meshdrop-dark textview text {
+  background: rgba(16, 28, 48, 0.78);
+  color: @meshdrop_dpaper;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+entry:focus, textview:focus-within text {
+  border-color: @meshdrop_cyan;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.20);
+}
+.meshdrop-dark entry:focus, .meshdrop-dark textview:focus-within text {
+  border-color: @meshdrop_dcyan;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+
+.meshdrop-search { padding: 0 12px; }
+
+/* ───── STANDARD DIALOG & ACTION BUTTONS ──────────────── */
+button.suggested-action {
+  background-color: #0284C7;
+  background-image: linear-gradient(145deg, #0284C7 0%, #0EA5E9 100%);
+  color: #FFFFFF;
+  border-radius: 999px;
+  padding: 8px 20px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: 0 8px 20px -6px rgba(2, 132, 199, 0.42);
+}
+button.suggested-action:hover {
+  background-image: linear-gradient(145deg, #0369A1 0%, #0284C7 100%);
+}
+.meshdrop-dark button.suggested-action {
+  background-color: #0EA5E9;
+  background-image: linear-gradient(145deg, #0284C7 0%, #38BDF8 100%);
+  color: #041321;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+button.destructive-action {
+  background: @meshdrop_error_soft;
+  color: @meshdrop_error;
+  border-radius: 999px;
+  padding: 8px 16px;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+}
+.meshdrop-dark button.destructive-action {
+  background: rgba(248, 113, 113, 0.16);
+  color: @meshdrop_derror;
+  border-color: rgba(248, 113, 113, 0.32);
+}
+button.meshdrop-pill-btn {
+  border-radius: 999px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.72);
   border: 1px solid @meshdrop_line;
+  color: @meshdrop_ink;
+}
+.meshdrop-dark button.meshdrop-pill-btn {
+  background: rgba(24, 40, 66, 0.68);
+  border-color: @meshdrop_dline;
+  color: @meshdrop_dpaper;
+}
+
+/* ───── DROP TARGET HIGHLIGHT ─────────────────────────── */
+.meshdrop-drop-active {
+  background: rgba(2, 132, 199, 0.12);
+  box-shadow: inset 0 0 0 2px @meshdrop_cyan;
+  border-radius: 20px;
+}
+.meshdrop-dark .meshdrop-drop-active {
+  background: rgba(56, 189, 248, 0.14);
+  box-shadow: inset 0 0 0 2px @meshdrop_dcyan;
+}
+
+/* ───── TRUST TABLE ROWS ──────────────────────────────── */
+.meshdrop-trust-row {
+  background-color: rgba(255, 255, 255, 0.80);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(242, 249, 255, 0.72) 100%);
+  border-radius: 20px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 22px -8px rgba(14, 65, 115, 0.08);
 }
 .meshdrop-dark .meshdrop-trust-row {
-  background: @meshdrop_dink2;
-  border-color: @meshdrop_dline;
+  background-color: rgba(16, 28, 48, 0.72);
+  background-image: linear-gradient(155deg, rgba(22, 38, 64, 0.78) 0%, rgba(12, 21, 36, 0.66) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.44);
 }
 
-/* ───── 雷达 label ────────────────────────────────────── */
+/* ───── RADAR PILLS & SPEED CHART LEGEND ──────────────── */
 .meshdrop-radar-label {
-  background: @meshdrop_card;
+  background: rgba(255, 255, 255, 0.86);
   color: @meshdrop_ink;
-  border: 1px solid @meshdrop_line;
+  border: 1px solid rgba(255, 255, 255, 0.94);
+  box-shadow: 0 4px 12px rgba(14, 65, 115, 0.10);
   border-radius: 999px;
-  padding: 1px 8px;
+  padding: 2px 10px;
   font-size: 11px;
   font-weight: 600;
 }
 .meshdrop-dark .meshdrop-radar-label {
-  background: @meshdrop_dink2;
+  background: rgba(16, 28, 48, 0.84);
   color: @meshdrop_dpaper;
-  border-color: @meshdrop_dline;
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
 .meshdrop-radar-label.selected {
-  background: @meshdrop_flame;
+  background: @meshdrop_cyan;
   color: #FFFFFF;
-  border-color: @meshdrop_flame_deep;
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.meshdrop-dark .meshdrop-radar-label.selected {
+  background: @meshdrop_dcyan;
+  color: #041321;
 }
 
-/* ───── Speed chart legend ────────────────────────────── */
-.meshdrop-legend-up { color: @meshdrop_flame; }
-.meshdrop-legend-down { color: @meshdrop_sky; }
+.meshdrop-legend-up { color: @meshdrop_aqua; }
+.meshdrop-dark .meshdrop-legend-up { color: @meshdrop_daqua; }
+.meshdrop-legend-down { color: @meshdrop_indigo; }
+.meshdrop-dark .meshdrop-legend-down { color: @meshdrop_dindigo; }
 
-/* ───── Composer 区 ───────────────────────────────────── */
+/* ───── COMPOSER BAR ──────────────────────────────────── */
 .meshdrop-composer {
-  background: @meshdrop_card;
-  border-top: 1px solid @meshdrop_line;
-  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border-top: 1px solid rgba(15, 41, 66, 0.08);
+  padding: 12px 18px;
 }
 .meshdrop-dark .meshdrop-composer {
-  background: @meshdrop_dink2;
-  border-top-color: @meshdrop_dline;
+  background: rgba(11, 20, 35, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.10);
 }
 
-/* ───── popover / dialog 背景 ─────────────────────────── */
+/* ───── POPOVER / DIALOG SURFACES ─────────────────────── */
 popover > contents,
 dialog,
 window.dialog {
-  background: @meshdrop_card;
+  background: rgba(246, 250, 255, 0.94);
   color: @meshdrop_ink;
+  border-radius: 20px;
 }
 .meshdrop-dark popover > contents,
 .meshdrop-dark dialog,
 .meshdrop-dark window.dialog {
-  background: @meshdrop_dink2;
+  background: rgba(12, 22, 38, 0.94);
   color: @meshdrop_dpaper;
 }
 
-/* ───── ListBox 行去默认背景 ──────────────────────────── */
+/* ───── LISTBOX RESET ─────────────────────────────────── */
 listbox, listbox row {
   background: transparent;
 }
 listbox row:selected {
-  background: @meshdrop_lime_soft;
+  background: @meshdrop_cyan_soft;
   color: @meshdrop_ink;
 }
 .meshdrop-dark listbox row:selected {
-  background: alpha(#DDF94B, 0.16);
+  background: rgba(56, 189, 248, 0.16);
   color: @meshdrop_dpaper;
 }

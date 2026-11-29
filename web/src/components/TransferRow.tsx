@@ -6,21 +6,18 @@ import { ProgressBar } from './ProgressBar'
 
 interface Props {
   row: Row
-  /** 传入后且 state 是 sending / receiving 时，渲染取消按钮。 */
   onCancel?: () => void
-  /** 传入后且 state 是 failed 时，渲染重试按钮。调用方需自行限制只给 outgoing 项传入。 */
   onRetry?: () => void
 }
 
-// 文案走 i18n（transfer.state.*），这里只保留符号 / 配色等视觉常量。
 function stateVisual(state: Row['state'], t: TFunction): { label: string; symbol: string; color: string } {
   switch (state) {
     case 'sending':
-      return { label: t('transfer.state.sending'), symbol: '↑', color: 'var(--flame)' }
+      return { label: t('transfer.state.sending'), symbol: '↑', color: 'var(--accent)' }
     case 'receiving':
       return { label: t('transfer.state.receiving'), symbol: '↓', color: 'var(--sky)' }
     case 'done':
-      return { label: t('transfer.state.done'), symbol: '✓', color: 'var(--lime-deep)' }
+      return { label: t('transfer.state.done'), symbol: '✓', color: 'var(--online)' }
     case 'failed':
       return { label: t('transfer.state.failed'), symbol: '×', color: 'var(--error)' }
     case 'queued':
@@ -34,100 +31,87 @@ export function TransferRow({ row, onCancel, onRetry }: Props) {
   const s = stateVisual(row.state, t)
   const isActive = row.state === 'sending' || row.state === 'receiving' || row.state === 'queued'
   const isFailed = row.state === 'failed'
+
   return (
     <div
+      className="water-droplet"
       style={{
-        padding: '14px 16px',
-        background: 'var(--surface)',
-        border: '1px solid var(--border)',
-        borderRadius: 14,
+        padding: '14px 18px',
+        borderRadius: 20,
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
       }}
     >
-      <div className="flex items-start gap-4">
+      <div className="flex items-center gap-3">
         <FileCard ext={row.ext} name={row.name} size={row.size} meta={`${row.from} → ${row.to}`} />
         <div
           style={{
             color: s.color,
-            fontFamily: '"Geist Mono", monospace',
-            fontSize: 10.5,
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.16em',
+            fontSize: 12,
+            fontWeight: 600,
             whiteSpace: 'nowrap',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 6,
+            gap: 4,
           }}
         >
-          <span style={{ fontSize: 14 }}>{s.symbol}</span> {s.label}
+          <span>{s.symbol}</span>
+          <span>{s.label}</span>
         </div>
         {isActive && onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            title={t('transfer.cancel')}
-            aria-label={t('transfer.cancel')}
+            className="droplet-pill"
             style={{
-              marginLeft: 'auto',
-              background: 'transparent',
-              border: '1px solid var(--border)',
-              borderRadius: 8,
-              padding: '4px 8px',
-              color: 'var(--flame)',
-              fontFamily: '"Geist Mono", monospace',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              cursor: 'pointer',
+              padding: '5px 12px',
+              color: 'var(--text-mute)',
+              fontSize: 11.5,
+              fontWeight: 600,
             }}
           >
-            × CANCEL
+            {t('transfer.cancel')}
           </button>
         )}
         {isFailed && onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            title={t('transfer.retry')}
-            aria-label={t('transfer.retry')}
+            className="droplet-primary"
             style={{
-              marginLeft: 'auto',
-              background: 'transparent',
-              border: '1px solid var(--flame)',
-              borderRadius: 8,
-              padding: '4px 8px',
-              color: 'var(--flame)',
-              fontFamily: '"Geist Mono", monospace',
-              fontSize: 11,
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              cursor: 'pointer',
+              padding: '5px 12px',
+              borderRadius: 9999,
+              fontSize: 11.5,
+              fontWeight: 600,
             }}
           >
-            ↻ RETRY
+            {t('transfer.retry')}
           </button>
         )}
       </div>
 
-      {row.statusDetail && <p role="status" style={{ color: isFailed ? 'var(--error)' : 'var(--text-mute)', fontSize: 13 }}>{row.statusDetail}</p>}
+      {row.statusDetail && (
+        <p role="status" style={{ margin: 0, color: isFailed ? 'var(--error)' : 'var(--text-mute)', fontSize: 12.5 }}>
+          {row.statusDetail}
+        </p>
+      )}
+
       <ProgressBar value={row.progress} state={row.state} />
 
       <div
         className="flex items-center justify-between"
         style={{
           fontFamily: '"Geist Mono", monospace',
-          fontSize: 10.5,
+          fontSize: 11,
           color: 'var(--text-faint)',
-          letterSpacing: '0.06em',
         }}
       >
         <span style={{ color: 'var(--text-mute)' }}>{row.progress}%</span>
         <span>
-          {row.speed ? `${row.speed} · ` : ''}
-          {row.eta ? `ETA ${row.eta}` : row.state === 'queued' ? t('transfer.waitingToSend') : ''}
+          {row.speed ? `${row.speed}` : ''}
+          {row.speed && row.eta ? ' · ' : ''}
+          {row.eta ? `${row.eta}` : row.state === 'queued' ? t('transfer.waitingToSend') : ''}
         </span>
       </div>
     </div>

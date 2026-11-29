@@ -1,5 +1,5 @@
-//! MeshDrop logo / wordmark / lockup。
-//! 两个交叠空心圆环 + 中间 lime 实心圆点（viewBox 24×24，COMMON §4）。
+//! MeshDrop logo / wordmark / lockup（Glacier Liquid Glass 版）。
+//! 两个交叠空心圆环 + 中心冰川青水滴圆点。
 
 use adw::prelude::*;
 use gtk::cairo;
@@ -8,22 +8,23 @@ use gtk::cairo;
 #[allow(dead_code)]
 pub enum LogoTone { Dark, Light }
 
-/// 矢量 logo（cairo 自绘）。
-pub fn mark(size: i32, tone: LogoTone) -> gtk::DrawingArea {
+pub fn mark(size: i32, _tone: LogoTone) -> gtk::DrawingArea {
     let area = gtk::DrawingArea::builder().content_width(size).content_height(size).build();
-    area.set_draw_func(move |_, cr, w, h| draw_mark(cr, w as f64, h as f64, tone));
+    area.set_draw_func(move |_, cr, w, h| draw_mark(cr, w as f64, h as f64));
     area
 }
 
-fn draw_mark(cr: &cairo::Context, w: f64, h: f64, tone: LogoTone) {
+fn draw_mark(cr: &cairo::Context, w: f64, h: f64) {
+    let dark = crate::color::is_dark();
     let scale = w.min(h) / 24.0;
     cr.save().ok();
     cr.translate((w - 24.0 * scale) / 2.0, (h - 24.0 * scale) / 2.0);
     cr.scale(scale, scale);
 
-    let (sr, sg, sb) = match tone {
-        LogoTone::Dark  => (10.0 / 255.0, 10.0 / 255.0, 10.0 / 255.0),
-        LogoTone::Light => (232.0 / 255.0, 227.0 / 255.0, 214.0 / 255.0),
+    let (sr, sg, sb) = if dark {
+        crate::color::DARK_INK_RGB
+    } else {
+        crate::color::INK_RGB
     };
     cr.set_source_rgb(sr, sg, sb);
     cr.set_line_width(2.0);
@@ -33,15 +34,18 @@ fn draw_mark(cr: &cairo::Context, w: f64, h: f64, tone: LogoTone) {
     cr.arc(15.0, 12.0, 6.5, 0.0, std::f64::consts::TAU);
     cr.stroke().ok();
 
-    // lime dot
-    cr.set_source_rgb(221.0 / 255.0, 249.0 / 255.0, 75.0 / 255.0);
-    cr.arc(12.0, 12.0, 1.8, 0.0, std::f64::consts::TAU);
+    let (ar, ag, ab) = if dark {
+        crate::color::DARK_ACCENT_RGB
+    } else {
+        crate::color::ACCENT_RGB
+    };
+    cr.set_source_rgb(ar, ag, ab);
+    cr.arc(12.0, 12.0, 2.1, 0.0, std::f64::consts::TAU);
     cr.fill().ok();
 
     cr.restore().ok();
 }
 
-/// wordmark：小写 meshdrop + 紧贴 lime 圆点。
 pub fn wordmark() -> gtk::Box {
     wordmark_sized(18)
 }
@@ -64,7 +68,12 @@ pub fn wordmark_sized(font_px: i32) -> gtk::Box {
     dot.set_draw_func(move |_, cr, w, h| {
         let cx = w as f64 / 2.0;
         let cy = h as f64 * 0.72;
-        cr.set_source_rgb(221.0 / 255.0, 249.0 / 255.0, 75.0 / 255.0);
+        let (ar, ag, ab) = if crate::color::is_dark() {
+            crate::color::DARK_ACCENT_RGB
+        } else {
+            crate::color::ACCENT_RGB
+        };
+        cr.set_source_rgb(ar, ag, ab);
         cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
         cr.fill().ok();
     });
@@ -73,7 +82,6 @@ pub fn wordmark_sized(font_px: i32) -> gtk::Box {
     b
 }
 
-/// logo + wordmark 横排锁定组合。
 pub fn lockup(size: i32, tone: LogoTone) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     b.set_valign(gtk::Align::Center);

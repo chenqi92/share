@@ -8,8 +8,8 @@ WinUI 3 (Windows App SDK 1.7) + .NET 8 + C# 12。最低支持 Windows 10 1809
 
 - [Apple App Store：iPhone / iPad / Mac](https://apps.apple.com/app/meshdrop/id6772689903)
 - [GitHub 开源仓库（MIT）](https://github.com/chenqi92/share)
-- [官网与使用介绍](https://kkape.com/tools/share)
-- [隐私政策](https://kkape.com/privacy/share/)
+- [官网与使用介绍](https://palveni.com/zh-Hans/tools/meshdrop)
+- [隐私政策](https://palveni.com/zh-Hans/tools/meshdrop/privacy)
 
 ```
 windows/

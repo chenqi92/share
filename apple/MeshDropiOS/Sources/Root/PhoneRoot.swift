@@ -4,7 +4,6 @@ import MeshDropKit
 struct PhoneRoot: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var engine: ShareEngine
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         TabView(selection: $state.phoneTab) {
@@ -12,7 +11,7 @@ struct PhoneRoot: View {
                 .tabItem { Label(MD("tab.discover"), systemImage: "dot.radiowaves.left.and.right") }
                 .tag(PhoneTab.discover)
 
-            NavigationStack { ChatListTab() }
+            NavigationStack(path: $state.chatNavigationPath) { ChatListTab() }
                 .tabItem { Label(MD("tab.send"), systemImage: "paperplane") }
                 .badge(engine.unreadTotal)
                 .tag(PhoneTab.chats)
@@ -26,41 +25,22 @@ struct PhoneRoot: View {
                 .tag(PhoneTab.me)
         }
         .tint(MeshDropColor.limeDeep)
-        .onAppear { presentIncomingPromptsIfNeeded() }
-        .onChange(of: engine.pendingPairings.first?.id) { _, _ in
-            presentIncomingPromptsIfNeeded()
+        .onChange(of: state.chatNavigationPath) { _, path in
+            state.hasActiveChatContext = !path.isEmpty
         }
-        .onChange(of: engine.pendingFileOffers.first?.id) { _, _ in
-            presentIncomingPromptsIfNeeded()
+        // 以下三项在展开内屏（PadRoot）里直接作为主分栏呈现，仅在紧凑态以 sheet 弹出；
+        // 展开时由 RootView.handleHorizontalSizeClassChange 无缝承接到 PadSection。
+        .sheet(isPresented: $state.showSettings) {
+            NavigationStack { SettingsScreen(showsModalDismiss: true) }
+                .mdSheetSymmetricMargins()
         }
-        .sheet(isPresented: $state.showSendSheet) {
-            SendSheet(initialKind: state.sendSheetInitialKind,
-                      allowsKindSwitch: state.sendSheetAllowsKindSwitch)
+        .sheet(isPresented: $state.showTrustManager) {
+            NavigationStack { TrustManagerScreen(showsModalDismiss: true) }
+                .mdSheetSymmetricMargins()
         }
-        .sheet(isPresented: $state.showOfferSheet) { FileOfferSheet() }
-        .sheet(isPresented: $state.showPairingSheet) { PairingSheet() }
-        .sheet(isPresented: $state.showOnboarding) { OnboardingSheet() }
-        .sheet(isPresented: $state.showSettings) { NavigationStack { SettingsScreen() } }
-        .sheet(isPresented: $state.showTrustManager) { NavigationStack { TrustManagerScreen() } }
-        .sheet(isPresented: $state.showHistory) { NavigationStack { HistoryScreen() } }
-        .sheet(isPresented: $state.showClipboardSheet) { NavigationStack { ClipboardTab() } }
-#if DEBUG
-        .sheet(isPresented: $state.showShareExt) { NavigationStack { ShareExtensionMock() } }
-#endif
-        .sheet(isPresented: $state.showLiveActivity) { NavigationStack { LiveActivityMock() } }
-        .sheet(isPresented: $state.showPendingShareResolver, onDismiss: {
-            state.pendingShares = PendingShareQueue.shared.unresolvedItems()
-        }) {
-            PendingShareResolverSheet(items: state.pendingShares)
-                .environmentObject(engine)
-        }
-    }
-
-    private func presentIncomingPromptsIfNeeded() {
-        if !engine.pendingPairings.isEmpty {
-            state.showPairingSheet = true
-        } else if !engine.pendingFileOffers.isEmpty {
-            state.showOfferSheet = true
+        .sheet(isPresented: $state.showHistory) {
+            NavigationStack { HistoryScreen(showsModalDismiss: true) }
+                .mdSheetSymmetricMargins()
         }
     }
 }

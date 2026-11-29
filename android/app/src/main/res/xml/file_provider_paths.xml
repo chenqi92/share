@@ -5,4 +5,8 @@
     <external-files-path
         name="meshdrop_received"
         path="MeshDrop/" />
+    <!-- 会话内录制的临时语音（.m4a）与拍摄视频（.mp4） -->
+    <cache-path
+        name="meshdrop_cache"
+        path="." />
 </paths>

@@ -63,10 +63,12 @@ class WearBridgeService : WearableListenerService() {
         try {
             when (env.type) {
                 WearCmdType.LIST_DEVICES -> {
+                    engine.refreshDiscovery()
                     val devices = engine.devices.value.map { it.toBridgeJson() }
                     reply(sourceNodeId, env.id, ok = true, result = JsonArray(devices))
                 }
                 WearCmdType.GET_STATE -> {
+                    engine.refreshDiscovery()
                     val state = buildJsonObject {
                         put("devices", JsonArray(engine.devices.value.map { it.toBridgeJson() }))
                         put("history", JsonArray(engine.history.value.map { it.toBridgeJson() }))

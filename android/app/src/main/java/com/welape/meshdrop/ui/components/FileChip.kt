@@ -19,8 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.TextStyle
@@ -29,45 +28,48 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.LimeDeep
 import com.welape.meshdrop.ui.theme.MeshTheme
 
 private fun extColor(ext: String): Color = when (ext.lowercase()) {
-    "pdf" -> Color(0xFFD15A3A)
-    "zip", "tar", "gz" -> Color(0xFFA68B3F)
-    "fig" -> Color(0xFF7B5BD9)
-    "heic", "jpg", "png", "webp", "raw" -> Color(0xFF2E8E6E)
-    "mp4", "mov", "mkv" -> Color(0xFF3F66C9)
-    "md", "txt" -> Color(0xFF555555)
-    "sh", "py", "kt", "swift" -> Color(0xFFCA4A6A)
-    else -> Color(0xFF666666)
+    "pdf" -> Color(0xFFE11D48)
+    "zip", "tar", "gz", "7z" -> Color(0xFFD97706)
+    "fig" -> Color(0xFF7C3AED)
+    "heic", "jpg", "jpeg", "png", "webp", "raw", "svg" -> Color(0xFF059669)
+    "mp4", "mov", "mkv", "webm" -> Color(0xFF0284C7)
+    "mp3", "m4a", "wav", "flac", "aac" -> Color(0xFF6366F1)
+    "md", "txt", "json", "csv" -> Color(0xFF0F766E)
+    "sh", "py", "kt", "swift", "rs", "ts" -> Color(0xFF2563EB)
+    else -> Color(0xFF475569)
 }
 
-/** "纸样" icon：白底卡 + 右上折角 + 中下大写扩展名（彩色）。 */
 @Composable
 fun FileGlyph(ext: String, sizeDp: Dp = 38.dp) {
     val mesh = MeshTheme.colors
+    val tint = extColor(ext)
     Box(
         modifier = Modifier
-            .size(sizeDp, sizeDp * 1.21f)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (mesh.isDark) Color(0xFFF5EFE2) else Color.White)
-            .border(1.dp, mesh.outline, RoundedCornerShape(6.dp)),
+            .size(sizeDp, sizeDp * 1.2f)
+            .clip(RoundedCornerShape(9.dp))
+            .background(
+                Brush.verticalGradient(
+                    if (mesh.isDark) listOf(Color(0xFF1A2A44), Color(0xFF111D30))
+                    else listOf(Color.White, Color(0xFFEFF6FF)),
+                ),
+            )
+            .border(1.dp, tint.copy(alpha = 0.32f), RoundedCornerShape(9.dp)),
     ) {
-        // 折角阴影
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val foldSize = size.width * 0.32f
+            val foldSize = size.width * 0.30f
             val foldPath = Path().apply {
                 moveTo(size.width - foldSize, 0f)
                 lineTo(size.width, foldSize)
                 lineTo(size.width - foldSize, foldSize)
                 close()
             }
-            drawPath(foldPath, color = Color(0x14000000))
+            drawPath(foldPath, color = tint.copy(alpha = 0.18f))
         }
-        // 文件名行（淡灰横线）
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -79,11 +81,10 @@ fun FileGlyph(ext: String, sizeDp: Dp = 38.dp) {
                     Modifier
                         .height(2.dp)
                         .fillMaxWidth(fraction = listOf(0.72f, 0.55f, 0.40f)[i])
-                        .background(Color(0x33000000)),
+                        .background(tint.copy(alpha = 0.22f)),
                 )
             }
         }
-        // 中下 大写扩展名
         Text(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -92,15 +93,14 @@ fun FileGlyph(ext: String, sizeDp: Dp = 38.dp) {
             style = TextStyle(
                 fontFamily = GeistMono,
                 fontWeight = FontWeight.W700,
-                fontSize = 9.sp,
-                letterSpacing = 0.4.sp,
-                color = extColor(ext),
+                fontSize = 8.5.sp,
+                letterSpacing = 0.3.sp,
+                color = tint,
             ),
         )
     }
 }
 
-/** 文件 chip：左侧 glyph + 右侧 name + size（可选 progress 进度条）。 */
 @Composable
 fun FileChip(
     name: String,
@@ -120,12 +120,13 @@ fun FileChip(
                 Text(
                     text = name,
                     style = TextStyle(
-                        fontFamily = com.welape.meshdrop.ui.theme.Geist,
+                        fontFamily = Geist,
                         fontWeight = FontWeight.W600,
                         fontSize = 13.sp,
                         color = onSurface,
                     ),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Box(Modifier.size(2.dp))
                 Text(
@@ -146,13 +147,13 @@ fun FileChip(
                     .height(4.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(2.dp))
-                    .background(mesh.outline),
+                    .background(onSurface.copy(alpha = 0.20f)),
             ) {
                 Box(
                     Modifier
-                        .fillMaxWidth(progress / 100f)
+                        .fillMaxWidth((progress / 100f).coerceIn(0f, 1f))
                         .fillMaxSize()
-                        .background(LimeDeep),
+                        .background(if (onSurface == Color.White) Color.White else mesh.accent),
                 )
             }
         }

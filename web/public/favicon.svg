@@ -1,6 +1,16 @@
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-  <rect width="24" height="24" rx="5" fill="#0E0C09"/>
-  <circle cx="9"  cy="12" r="6.5" fill="none" stroke="#E8E3D6" stroke-width="2"/>
-  <circle cx="15" cy="12" r="6.5" fill="none" stroke="#E8E3D6" stroke-width="2"/>
-  <circle cx="12" cy="12" r="1.8" fill="#DDF94B"/>
+  <defs>
+    <linearGradient id="glacierBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C192C"/>
+      <stop offset="100%" stop-color="#07101E"/>
+    </linearGradient>
+    <linearGradient id="dropletAccent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <rect width="24" height="24" rx="6.5" fill="url(#glacierBg)"/>
+  <circle cx="9.2" cy="12" r="5.8" fill="none" stroke="#E0F2FE" stroke-width="1.8" stroke-opacity="0.9"/>
+  <circle cx="14.8" cy="12" r="5.8" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-opacity="0.95"/>
+  <circle cx="12" cy="12" r="2.2" fill="url(#dropletAccent)"/>
 </svg>

@@ -396,6 +396,38 @@ fn handle_command(raw: &str, engine: &ShareEngine) -> Value {
                 None => (false, Some("bad_item_id".into()), None),
             }
         }
+        "add_vpn_peer" => {
+            let addr = payload.get("addr")
+                .or_else(|| payload.get("address"))
+                .or_else(|| payload.get("host"))
+                .and_then(|p| p.as_str())
+                .unwrap_or("")
+                .trim();
+            if addr.is_empty() {
+                (false, Some("empty_address".into()), None)
+            } else {
+                let added = engine.add_vpn_peer(addr);
+                (true, None, Some(json!({ "added": added, "vpnPeers": engine.vpn_peers(), "vpnIps": engine.vpn_addresses() })))
+            }
+        }
+        "remove_vpn_peer" => {
+            let addr = payload.get("addr")
+                .or_else(|| payload.get("address"))
+                .or_else(|| payload.get("host"))
+                .and_then(|p| p.as_str())
+                .unwrap_or("")
+                .trim();
+            if addr.is_empty() {
+                (false, Some("empty_address".into()), None)
+            } else {
+                let removed = engine.remove_vpn_peer(addr);
+                (true, None, Some(json!({ "removed": removed, "vpnPeers": engine.vpn_peers(), "vpnIps": engine.vpn_addresses() })))
+            }
+        }
+        "refresh_discovery" => {
+            engine.refresh_vpn_discovery();
+            (true, None, Some(json!({ "vpnPeers": engine.vpn_peers(), "vpnIps": engine.vpn_addresses() })))
+        }
         other => {
             warn!("gateway: unsupported command type {}", other);
             (false, Some("unsupported_command".into()), None)
@@ -483,6 +515,8 @@ fn make_state_snapshot_from(
                 "fingerprint": engine.identity.fingerprint,
                 "ip": ip.clone(),
                 "hostIp": ip,
+                "vpnIps": engine.vpn_addresses(),
+                "vpnPeers": engine.vpn_peers(),
             },
             "devices": devs.iter().map(|d| device_json(d, engine)).collect::<Vec<_>>(),
             "history": hist.iter().map(history_json).collect::<Vec<_>>(),
@@ -508,6 +542,7 @@ fn device_json(d: &Device, engine: &ShareEngine) -> Value {
         "online": true,
         "trusted": trusted,
         "busy": busy,
+        "viaVpn": d.via_vpn,
     })
 }
 

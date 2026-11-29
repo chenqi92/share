@@ -6,7 +6,7 @@ struct TransferTab: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var engine: ShareEngine
     @Environment(\.colorScheme) private var scheme
-    /// QuickLook 预览的本地文件；非空时弹出系统预览。
+    @Environment(\.horizontalSizeClass) private var hSize
     @State private var previewURL: URL?
 
     private var transfers: [MockTransfer] {
@@ -22,14 +22,23 @@ struct TransferTab: View {
 
     var body: some View {
         ZStack {
-            (scheme == .dark ? MeshDropColor.dink : MeshDropColor.paper)
-                .ignoresSafeArea()
+            GlacierBackdrop()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(MD("transfer.title"))
+                        .font(MeshDropFont.display(28, weight: .bold))
+
                     if transfers.isEmpty {
-                        emptyCard
+                        VStack(spacing: 8) {
+                            Image(systemName: "arrow.up.arrow.down")
+                                .font(.system(size: 26, weight: .light))
+                                .foregroundStyle(MeshDropColor.lime)
+                            Text(MD("transfer.empty.title"))
+                                .font(MeshDropFont.body(14, weight: .semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 140)
+                        .liquidGlass(.rect(20))
                     } else {
                         if !active.isEmpty {
                             AsciiDivider(MD("transfer.section.active", active.count))
@@ -56,25 +65,20 @@ struct TransferTab: View {
                     }
                     Spacer(minLength: 60)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 18)
                 .padding(.top, 8)
+                .mdReadableColumn(maxWidth: 740)
             }
+            .mdVerticalBarTitleEdge()
         }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .principal) { MeshDropLockup(size: 17) }
+            if hSize != .regular {
+                ToolbarItem(placement: .principal) { MeshDropLockup(size: 17) }
+                    .mdHorizontalOnlyAxis()
+            }
         }
         .quickLookPreview($previewURL)
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(MD("transfer.title"))
-                .font(MeshDropFont.display(28, weight: .bold))
-            Text(MD("nav.transfers.subtitle"))
-                .font(MeshDropFont.display(18, weight: .semibold))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.5) : MeshDropColor.ink60)
-        }
     }
 
     private func cancel(_ item: MockTransfer) {
@@ -82,36 +86,17 @@ struct TransferTab: View {
         engine.cancelTransfer(id)
     }
 
-    /// 仅对 outgoing 的失败项给重试闭包；URL 失效（外置盘断开等）时 retryTransfer 返回 false。
     private func retryClosure(for item: MockTransfer) -> (() -> Void)? {
         guard item.direction == .outgoing,
               let id = UUID(uuidString: item.id) else { return nil }
         return { [engine] in engine.retryTransfer(id) }
     }
 
-    /// 仅对已接收完成的文件给打开闭包：按 history.id 查回落盘 URL，点了用 QuickLook 预览。
     private func openClosure(for item: MockTransfer) -> (() -> Void)? {
-        guard item.direction == .incoming,
-              let id = UUID(uuidString: item.id),
+        guard let id = UUID(uuidString: item.id),
               let entry = engine.history.first(where: { $0.id == id }),
               case .file(_, _, let url) = entry.kind,
-              let fileURL = url,
-              FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
+              let fileURL = LocalFileContent.readableURL(url) else { return nil }
         return { previewURL = fileURL }
-    }
-
-    private var emptyCard: some View {
-        VStack(spacing: 8) {
-            Text(MD("transfer.empty.title"))
-                .font(MeshDropFont.body(14, weight: .semibold))
-            Text(MD("transfer.empty.subtitle"))
-                .font(MeshDropFont.mono(10.5))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-        }
-        .frame(maxWidth: .infinity, minHeight: 120)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(scheme == .dark ? MeshDropColor.dink2 : MeshDropColor.card)
-        )
     }
 }

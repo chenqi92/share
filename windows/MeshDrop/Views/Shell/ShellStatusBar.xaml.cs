@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using MeshDrop.Transport;
+using MeshDrop.Views.Controls;
 
 namespace MeshDrop.Views.Shell;
 
@@ -11,6 +12,7 @@ public sealed partial class ShellStatusBar : Microsoft.UI.Xaml.Controls.UserCont
     {
         InitializeComponent();
         Loaded += (_, _) => { Refresh(); Subscribe(); };
+        ActualThemeChanged += (_, _) => Refresh();
         Unloaded += (_, _) => Unsubscribe();
     }
 
@@ -39,32 +41,34 @@ public sealed partial class ShellStatusBar : Microsoft.UI.Xaml.Controls.UserCont
     private void Refresh()
     {
         IpLabel.Text = _engine.LocalIp;
-        // 设备台数走本地化模板（status.peersFormat：「{0} 台」/「{0} peers」）。
         PeerCountLabel.Text = I18n.T("status.peersFormat", _engine.Devices.Count);
         DisplayNameLabel.Text = _engine.DisplayName;
 
         if (_engine.IsStarting)
         {
             StateLabel.Text = I18n.T("status.scanning");
-            StateLabel.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdSkyBrush"];
-            StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdSkyBrush"];
+            var brush = ThemeRes.Brush(this, "MdFlameBrush");
+            StateLabel.Foreground = brush;
+            StatusDot.Fill = brush;
         }
         else if (_engine.IsRunning)
         {
             StateLabel.Text = I18n.T("status.online");
-            StateLabel.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdLimeDeepBrush"];
-            StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdLimeDeepBrush"];
+            var brush = ThemeRes.Brush(this, "MdLimeDeepBrush");
+            StateLabel.Foreground = brush;
+            StatusDot.Fill = brush;
         }
         else
         {
             StateLabel.Text = I18n.T("status.offline");
-            StateLabel.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdFlameBrush"];
-            StatusDot.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["MdFlameBrush"];
+            var brush = ThemeRes.Brush(this, "MdErrorBrush");
+            StateLabel.Foreground = brush;
+            StatusDot.Fill = brush;
         }
 
         if (_engine.LastError is { } err && !string.IsNullOrEmpty(err))
         {
-            ErrorLabel.Text = $"⚠ {err}";
+            ErrorLabel.Text = err;
             ErrorLabel.Visibility = Visibility.Visible;
         }
         else

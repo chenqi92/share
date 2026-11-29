@@ -2,50 +2,57 @@ package com.welape.meshdrop.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ─── LIGHT 报纸感色板 ──────────────────────────────────────────
-val Ink     = Color(0xFF0A0A0A)
-val Ink80   = Color(0xCC0A0A0A)
-val Ink60   = Color(0x990A0A0A)
-val Ink45   = Color(0x730A0A0A)
-val Ink30   = Color(0x4D0A0A0A)
-val Ink12   = Color(0x1F0A0A0A)
-val Ink06   = Color(0x0F0A0A0A)
+// ─── Glacier Liquid Glass · Light Palette ────────────────────────────
+val Ink     = Color(0xFF0B192C)
+val Ink80   = Color(0xCC0B192C)
+val Ink60   = Color(0x990B192C)
+val Ink45   = Color(0x73475569)
+val Ink30   = Color(0x4D64748B)
+val Ink12   = Color(0x1F0EA5E9)
+val Ink06   = Color(0x0F0284C7)
 
-val Paper   = Color(0xFFF5F2EC)
-val Paper2  = Color(0xFFEDE8DD)
-val CardLt  = Color(0xFFFFFFFF)
-val LineLt  = Color(0xFFE2DCCD)
+val Paper   = Color(0xFFEEF4FA)
+val Paper2  = Color(0xFFF6FAFF)
+val CardLt  = Color(0xC8FFFFFF)
+val LineLt  = Color(0x1E0F172A)
 
-// ─── DARK（不是反相） ────────────────────────────────────────
-val Dink    = Color(0xFF0E0C09)
-val Dink2   = Color(0xFF181612)
-val Dink3   = Color(0xFF23201A)
-val Dpaper  = Color(0xFFE8E3D6)
-val Dpaper60 = Color(0x99E8E3D6)
-val Dpaper45 = Color(0x73E8E3D6)
-val DlineSt = Color(0x1AFFFFFF)
-val DincomingBubble = Color(0x12FFFFFF) // incoming 气泡：白色 ~7% 半透明（§6）
+// ─── Glacier Liquid Glass · Dark Palette ─────────────────────────────
+val Dink    = Color(0xFF070D17)
+val Dink2   = Color(0xFF0E1726)
+val Dink3   = Color(0xFF16243A)
+val Dpaper  = Color(0xFFF1F5F9)
+val Dpaper60 = Color(0xB394A3B8)
+val Dpaper45 = Color(0x8064748B)
+val DlineSt = Color(0x2438BDF8)
+val DincomingBubble = Color(0xAD132035)
 
-// ─── 三色语义 accent ─────────────────────────────────────────
-val Lime       = Color(0xFFDDF94B)
-val LimeDeep   = Color(0xFFA8C800)
-val Flame      = Color(0xFFFF5A2C)
-val FlameDeep  = Color(0xFFC73E15)
-val Sky        = Color(0xFF4DB8FF)
-val ErrorRed   = Color(0xFFC4322B)
+// ─── Semantic Accents (Glacier Cyan / Emerald / Indigo) ──────────────
+val GlacierCyan     = Color(0xFF0284C7)
+val GlacierCyanBright = Color(0xFF38BDF8)
+val GlacierEmerald  = Color(0xFF10B981)
+val GlacierEmeraldBright = Color(0xFF34D399)
+val GlacierIndigo   = Color(0xFF6366F1)
+val GlacierIndigoBright = Color(0xFF818CF8)
 
-// ─── 设备 avatar 配色（来自 mock 数据） ────────────────────────
-val AvatarPeach    = Color(0xFFFFB4A1)
-val AvatarMint     = Color(0xFFB7E5C8)
-val AvatarLilac    = Color(0xFFC7B8FF)
-val AvatarSun      = Color(0xFFFFD970)
-val AvatarSky      = Color(0xFF9AD0FF)
+// Legacy aliases mapped to Glacier tokens for clean cross-module compatibility
+val Lime       = GlacierCyanBright
+val LimeDeep   = GlacierCyan
+val Flame      = GlacierIndigo
+val FlameDeep  = Color(0xFF4F46E5)
+val Sky        = Color(0xFF0EA5E9)
+val ErrorRed   = Color(0xFFEF4444)
 
-// ─── 半透明填充（lime 区域 / outgoing 选中等） ─────────────────
-val LimeFillLt = Color(0x52DDF94B) // .32
-val LimeFillDk = Color(0x29DDF94B) // .16
-val LimeFillSubtle = Color(0x1ADDF94B) // .10
+// ─── Crystal Device Avatar Palette ───────────────────────────────────
+val AvatarPeach    = Color(0xFFBAE6FD)
+val AvatarMint     = Color(0xFFA7F3D0)
+val AvatarLilac    = Color(0xFFC7D2FE)
+val AvatarSun      = Color(0xFF99F6E4)
+val AvatarSky      = Color(0xFFDDD6FE)
 
-// 玻璃 / sidebar 背景
-val GlassLt = Color(0x8CFFFFFF) // .55 (报纸感，不真做 blur)
-val GlassDk = Color(0x0AFFFFFF)
+// ─── Translucent Droplet Fills ───────────────────────────────────────
+val LimeFillLt = Color(0x220284C7)
+val LimeFillDk = Color(0x2E38BDF8)
+val LimeFillSubtle = Color(0x140EA5E9)
+
+val GlassLt = Color(0xB8FFFFFF)
+val GlassDk = Color(0x990F1B2D)

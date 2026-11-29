@@ -8,60 +8,54 @@
     mc:Ignorable="d">
 
     <Grid x:Name="Root" Width="{x:Bind Diameter, Mode=OneWay}" Height="{x:Bind Diameter, Mode=OneWay}">
-        <!-- 背景 grid（极淡 grid 变体） -->
         <Canvas x:Name="GridLayer"/>
 
-        <!-- 3 同心圆 -->
         <Ellipse x:Name="Ring1"
-                 Stroke="{ThemeResource MdLineBrush}"
+                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 StrokeDashArray="2,3"
-                 Opacity="0.6"
+                 Opacity="0.22"
                  Margin="0"/>
         <Ellipse x:Name="Ring2"
-                 Stroke="{ThemeResource MdLineBrush}"
+                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 StrokeDashArray="2,3"
-                 Opacity="0.45"/>
+                 Opacity="0.17"/>
         <Ellipse x:Name="Ring3"
-                 Stroke="{ThemeResource MdLineBrush}"
+                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 StrokeDashArray="2,3"
-                 Opacity="0.3"/>
+                 Opacity="0.14"/>
 
-        <!-- 十字线 + N/E/S/W 罗盘字母 -->
         <Canvas x:Name="CompassLayer"/>
 
-        <!-- Sweep 扫描臂 -->
         <Canvas x:Name="SweepLayer">
             <Canvas.RenderTransform>
                 <RotateTransform x:Name="SweepRotate" Angle="0"/>
             </Canvas.RenderTransform>
         </Canvas>
 
-        <!-- 设备点层 -->
         <Canvas x:Name="DotsLayer"/>
 
-        <!-- 中心 60x60 黑圆：YOU + IP -->
+        <!-- Glacier Cyan Center Droplet -->
         <Border x:Name="CenterDisc"
-                Width="62" Height="62"
+                Width="66" Height="66"
                 CornerRadius="999"
-                Background="{ThemeResource MdInkBrush}"
+                Background="{ThemeResource MdPrimaryBgBrush}"
+                BorderBrush="#66FFFFFF"
+                BorderThickness="1.2"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-2">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-1">
                 <TextBlock Text="YOU"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="Bold"
-                           FontSize="11"
-                           Foreground="{ThemeResource MdLimeBrush}"
+                           FontSize="12"
+                           Foreground="#FFFFFFFF"
                            HorizontalAlignment="Center"
-                           CharacterSpacing="100"/>
+                           CharacterSpacing="80"/>
                 <TextBlock x:Name="CenterIp"
                            Text="—"
                            FontFamily="{StaticResource MdMonoFontFamily}"
                            FontSize="8"
-                           Foreground="#88FFFFFF"
+                           Foreground="#CCFFFFFF"
                            HorizontalAlignment="Center"/>
             </StackPanel>
         </Border>

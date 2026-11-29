@@ -68,6 +68,69 @@ final class PairingIntegrationTests: XCTestCase {
 
     }
 
+    func testDirectFileSendEstablishesMutualTrustAndSkipsSecondOfferPrompt() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func engine(_ name: String) -> ShareEngine {
+            ShareEngine(identity: Identity(id: name, privateKey: .init()),
+                        trustStore: TrustStore(storeURL: root.appendingPathComponent(name + ".trust")),
+                        resumeStore: ResumeStore(storeURL: root.appendingPathComponent(name + ".resume")),
+                        receiveDirectory: root.appendingPathComponent(name))
+        }
+        let sender = engine("sender"), receiver = engine("receiver")
+        let previousAutoAccept = UserDefaults.standard.object(forKey: "meshdrop.autoReceiveTrusted")
+        defer {
+            if let previousAutoAccept {
+                UserDefaults.standard.set(previousAutoAccept, forKey: "meshdrop.autoReceiveTrusted")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "meshdrop.autoReceiveTrusted")
+            }
+        }
+        receiver.autoAcceptFromTrusted = false // Even if autoAcceptFromTrusted is false, approving pairing on this connection skips a duplicate offer prompt.
+        let (l1, receiverDevice) = try await listen(receiver)
+        let (l2, senderDevice) = try await listen(sender)
+        defer { l1.cancel(); l2.cancel(); sender.stop(); receiver.stop() }
+
+        let fileA = root.appendingPathComponent("first.txt")
+        let fileB = root.appendingPathComponent("second.txt")
+        try Data("hello-a".utf8).write(to: fileA)
+        try Data("hello-b".utf8).write(to: fileB)
+
+        let pairingArrived = expectation(description: "single pairing request presented")
+        let subPair = receiver.$pendingPairings.filter { !$0.isEmpty }.first().sink { _ in pairingArrived.fulfill() }
+        let noOffers = receiver.$pendingFileOffers.sink { XCTAssertTrue($0.isEmpty) }
+        let bothDone = expectation(description: "both files received without second prompt")
+        let subDone = receiver.$history.filter { items in
+            items.filter { $0.status == .completed }.count == 2
+        }.first().sink { _ in bothDone.fulfill() }
+
+        sender.sendFiles(to: receiverDevice, sourceURLs: [fileA, fileB])
+        await fulfillment(of: [pairingArrived], timeout: 5)
+        try await Task.sleep(for: .milliseconds(100))
+        // Deduplicated: only 1 pairing request even for 2 concurrent file sends.
+        XCTAssertEqual(receiver.pendingPairings.count, 1)
+        let req = try XCTUnwrap(receiver.pendingPairings.first)
+        receiver.respondToPairing(req.id, decision: .trust)
+        await fulfillment(of: [bothDone], timeout: 8)
+
+        // Mutual trust established automatically from direct file send!
+        XCTAssertEqual(sender.trusted.map(\.fingerprint), [receiver.identity.fingerprint])
+        XCTAssertEqual(receiver.trusted.map(\.fingerprint), [sender.identity.fingerprint])
+
+        // Reverse reply now requires zero pairing prompts on sender.
+        let noSenderPairings = sender.$pendingPairings.sink { XCTAssertTrue($0.isEmpty) }
+        let replyReceived = expectation(description: "reverse text received without pairing")
+        let subReply = sender.$history.filter { items in
+            items.contains { if case .text("got it") = $0.kind { return true }; return false }
+        }.first().sink { _ in replyReceived.fulfill() }
+        receiver.sendText(to: senderDevice, content: "got it")
+        await fulfillment(of: [replyReceived], timeout: 5)
+
+        withExtendedLifetime((subPair, noOffers, subDone, noSenderPairings, subReply)) {}
+    }
+
     private func listen(_ engine: ShareEngine) async throws -> (NWListener, Device) {
         let parameters = try TransportSecurity.parameters(identity: engine.identity)
         parameters.requiredInterfaceType = .loopback

@@ -1,16 +1,23 @@
-//! 聊天气泡。in / out 两侧。
-//! incoming：白底 / dark 半透明灰
-//! outgoing：light 黑底 / **dark lime 底**（一定注意暗模式 lime）。
+//! 聊天气泡（Glacier Liquid Glass 版）。
+//! 支持文本、图片、视频、音频、Markdown/代码首段内联预览，以及一键打开/目录/复制操作。
 
-use crate::components::file_chip;
+use crate::components::{file_preview, rich_markdown};
 use crate::mock::{ChatBody, ChatMsg, Dir};
 use adw::prelude::*;
+use std::path::Path;
 
-/// 借用型气泡内容。real 路径直接用 &str 构造，避免把每条历史 Box::leak 成 'static。
 pub enum BubbleBody<'a> {
     Text(&'a str),
-    File { name: &'a str, size: &'a str, ext: &'a str },
-    Image { caption: &'a str },
+    File {
+        name: &'a str,
+        size: &'a str,
+        ext: &'a str,
+        progress: Option<u32>,
+        local_path: Option<&'a Path>,
+    },
+    Image {
+        caption: &'a str,
+    },
 }
 
 pub struct BubbleView<'a> {
@@ -21,23 +28,31 @@ pub struct BubbleView<'a> {
 }
 
 impl<'a> BubbleView<'a> {
-    /// 从 mock::ChatMsg（'static 字段）借用，供截图 / mock 路径复用。
     pub fn from_mock(msg: &'a ChatMsg) -> Self {
         let body = match &msg.body {
             ChatBody::Text(t) => BubbleBody::Text(t),
-            ChatBody::File { name, size, ext } => BubbleBody::File { name, size, ext },
+            ChatBody::File { name, size, ext } => BubbleBody::File {
+                name,
+                size,
+                ext,
+                progress: None,
+                local_path: None,
+            },
             ChatBody::Image { caption } => BubbleBody::Image { caption },
         };
-        BubbleView { side: msg.side, time: msg.time, body, delivered: msg.delivered }
+        BubbleView {
+            side: msg.side,
+            time: msg.time,
+            body,
+            delivered: msg.delivered,
+        }
     }
 }
 
-/// mock 路径入口（保持旧签名，内部转 BubbleView）。
 pub fn bubble(msg: &ChatMsg) -> gtk::Box {
     bubble_view(&BubbleView::from_mock(msg))
 }
 
-/// 借用型渲染入口：real 路径用 &str 直接构造 BubbleView，无内存泄漏。
 pub fn bubble_view(msg: &BubbleView) -> gtk::Box {
     let outer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     let group = gtk::Box::new(gtk::Orientation::Vertical, 4);
@@ -45,37 +60,50 @@ pub fn bubble_view(msg: &BubbleView) -> gtk::Box {
 
     match msg.side {
         Dir::Out => outer.set_halign(gtk::Align::End),
-        Dir::In  => outer.set_halign(gtk::Align::Start),
+        Dir::In => outer.set_halign(gtk::Align::Start),
     }
 
-    let body_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let body_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
     match msg.side {
         Dir::Out => body_box.add_css_class("meshdrop-bubble-out"),
-        Dir::In  => body_box.add_css_class("meshdrop-bubble-in"),
+        Dir::In => body_box.add_css_class("meshdrop-bubble-in"),
     }
-    body_box.set_size_request(180, -1);
-    if let Some(w) = max_bubble_width(&msg.body) { body_box.set_size_request(w, -1); }
+    if let Some(w) = min_bubble_width(&msg.body) {
+        body_box.set_size_request(w, -1);
+    }
 
     match &msg.body {
         BubbleBody::Text(t) => {
-            let lb = gtk::Label::new(Some(*t));
-            lb.set_wrap(true);
-            lb.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            lb.set_xalign(0.0);
-            lb.set_halign(gtk::Align::Start);
-            lb.set_max_width_chars(36);
-            body_box.append(&lb);
+            body_box.append(&rich_markdown::build_message_content(t, 46));
         }
-        BubbleBody::File { name, size, ext } => {
-            body_box.append(&file_chip::chip(name, size, ext, None));
+        BubbleBody::File {
+            name,
+            size,
+            ext,
+            progress,
+            local_path,
+        } => {
+            body_box.append(&file_preview::build_rich_file_card(
+                name,
+                size,
+                ext,
+                *progress,
+                *local_path,
+            ));
         }
         BubbleBody::Image { caption } => {
-            let img = crate::components::photo::photo(220, 130, 180.0);
-            body_box.append(&img);
-            let lb = gtk::Label::new(Some(*caption));
-            lb.set_xalign(0.0);
-            lb.set_wrap(true);
-            body_box.append(&lb);
+            let frame = gtk::Box::new(gtk::Orientation::Vertical, 0);
+            frame.set_overflow(gtk::Overflow::Hidden);
+            frame.add_css_class("meshdrop-preview-frame");
+            let img = crate::components::photo::photo(240, 144, 198.0);
+            frame.append(&img);
+            body_box.append(&frame);
+            if !caption.is_empty() {
+                let lb = gtk::Label::new(Some(*caption));
+                lb.set_xalign(0.0);
+                lb.set_wrap(true);
+                body_box.append(&lb);
+            }
         }
     }
     group.append(&body_box);
@@ -83,7 +111,7 @@ pub fn bubble_view(msg: &BubbleView) -> gtk::Box {
     let time_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     match msg.side {
         Dir::Out => time_row.set_halign(gtk::Align::End),
-        Dir::In  => time_row.set_halign(gtk::Align::Start),
+        Dir::In => time_row.set_halign(gtk::Align::Start),
     }
     let t = gtk::Label::new(Some(msg.time));
     t.add_css_class("meshdrop-bubble-time");
@@ -100,15 +128,19 @@ pub fn bubble_view(msg: &BubbleView) -> gtk::Box {
     outer
 }
 
-fn max_bubble_width(body: &BubbleBody) -> Option<i32> {
+fn min_bubble_width(body: &BubbleBody) -> Option<i32> {
     match body {
         BubbleBody::Text(s) => {
             let len = s.chars().count();
-            if len < 12 { Some(140) }
-            else if len < 24 { Some(220) }
-            else { Some(320) }
+            if len < 12 {
+                Some(130)
+            } else if len < 26 {
+                Some(220)
+            } else {
+                Some(320)
+            }
         }
-        BubbleBody::File { .. } => Some(280),
-        BubbleBody::Image { .. } => Some(240),
+        BubbleBody::File { .. } => Some(290),
+        BubbleBody::Image { .. } => Some(256),
     }
 }

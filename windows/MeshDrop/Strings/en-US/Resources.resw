@@ -61,12 +61,13 @@
   </resheader>
 
   <!-- ── common ── -->
-  <data name="common/reject.Text"><value>× Reject</value></data>
+  <data name="common/reject.Text"><value>Reject</value></data>
   <data name="common/cancel"><value>Cancel</value></data>
+  <data name="common/copy"><value>Copy</value></data>
   <data name="common/copy.Text"><value>Copy</value></data>
   <data name="common/send.Text"><value>Send</value></data>
-  <data name="common/allowOnce.Text"><value>Allow once</value></data>
-  <data name="common/allowRemember.Text"><value>✓ Allow &amp; remember</value></data>
+  <data name="common/allowOnce.Text"><value>Allow Once</value></data>
+  <data name="common/allowRemember.Text"><value>Trust &amp; Connect</value></data>
   <data name="common/view.Text"><value>View…</value></data>
   <data name="common/me"><value>Me</value></data>
 
@@ -80,7 +81,7 @@
   <data name="shell/nav/clipboard.Text"><value>Clipboard</value></data>
   <data name="shell/nav/trust.Text"><value>Trust</value></data>
   <data name="shell/nav/settings.Text"><value>Settings</value></data>
-  <data name="shell/pairedDivider"><value>── PAIRED ──</value></data>
+  <data name="shell/pairedDivider"><value>Paired Devices</value></data>
   <data name="shell/selfTag.Text"><value>DEV-01 · Me</value></data>
 
   <!-- ── status bar ── -->
@@ -112,52 +113,56 @@
   <data name="discovery/dropTitle.Text"><value>Drop files here</value></data>
   <data name="discovery/tipLabel.Text"><value>TIP</value></data>
   <data name="discovery/tipText.Text"><value>WIN+S to summon tray · Ctrl+, for settings</value></data>
-  <data name="discovery/peerCountFormat"><value>Nearby · {0} peers</value></data>
-  <data name="discovery/sweepFooterFormat"><value>── SWEEP 4.5s · PULSE 2.6s · {0} PEERS ──</value></data>
+  <data name="discovery/peerCountFormat"><value>Nearby · {0}</value></data>
+  <data name="discovery/sweepFooterFormat"><value>Nearby · {0}</value></data>
+  <data name="discovery/selectDeviceHint.Text"><value>Select a device to share or chat</value></data>
 
   <!-- ── chat ── -->
   <data name="chat/chipPlaintext"><value>LAN · TLS 1.3</value></data>
   <data name="chat/dropToSend.Text"><value>Drop to send</value></data>
   <data name="chat/dropToSendCaption"><value>Drop to send</value></data>
-  <data name="chat/dropOverlayFormat"><value>Drop to send · → {0}</value></data>
-  <data name="chat/addFile.Text"><value>+ Add file</value></data>
-  <data name="chat/composer.PlaceholderText"><value>Type a message</value></data>
+  <data name="chat/dropOverlayFormat"><value>Send to {0}</value></data>
+  <data name="chat/addFile.Text"><value>+ File</value></data>
+  <data name="chat/paste.Text"><value>Paste</value></data>
+  <data name="chat/pasteTip"><value>Send clipboard files, screenshot, or text (Ctrl+V)</value></data>
+  <data name="chat/emojiTip"><value>Insert emoji</value></data>
+  <data name="chat/composer.PlaceholderText"><value>Type a message, or press Ctrl+V to paste files/screenshots…</value></data>
   <data name="chat/noPeer"><value>No peer selected</value></data>
   <data name="chat/peerFallback"><value>peer</value></data>
   <data name="msg/delivered.Text"><value>· Delivered</value></data>
 
   <!-- ── transfers ── -->
   <data name="transfers/title.Text"><value>Transfers</value></data>
-  <data name="transfers/subtitle.Text"><value>6 tasks · 2 in progress</value></data>
+  <data name="transfers/subtitle.Text"><value>Live queue</value></data>
   <data name="transfers/filterAll"><value>All</value></data>
-  <data name="transfers/filterActive"><value>Active · 2</value></data>
+  <data name="transfers/filterActive"><value>Active</value></data>
   <data name="transfers/filterDone"><value>Done</value></data>
-  <data name="transfers/tileSession"><value>── SESSION TOTAL ──</value></data>
-  <data name="transfers/tileUp"><value>── UP ↑ ──</value></data>
-  <data name="transfers/tileDown"><value>── DOWN ↓ ──</value></data>
-  <data name="transfers/tasksDivider"><value>── TASKS · 6 ──</value></data>
+  <data name="transfers/tileSession"><value>Session Total</value></data>
+  <data name="transfers/tileUp"><value>Upload</value></data>
+  <data name="transfers/tileDown"><value>Download</value></data>
+  <data name="transfers/tasksDivider"><value>Transfers</value></data>
   <data name="transfers/peakFormat"><value>peak {0}</value></data>
   <data name="transfers/cancel"><value>Cancel</value></data>
   <data name="transfers/stateSending"><value>↑ Sending</value></data>
   <data name="transfers/stateSendingFormat"><value>↑ {0}</value></data>
   <data name="transfers/stateReceiving"><value>↓ Receiving</value></data>
   <data name="transfers/stateReceivingFormat"><value>↓ {0}</value></data>
-  <data name="transfers/stateDone"><value>✓ Done</value></data>
-  <data name="transfers/stateFailed"><value>× Failed</value></data>
-  <data name="transfers/stateQueued"><value>· Queued</value></data>
+  <data name="transfers/stateDone"><value>Done</value></data>
+  <data name="transfers/stateFailed"><value>Failed</value></data>
+  <data name="transfers/stateQueued"><value>Queued</value></data>
 
   <!-- ── history ── -->
   <data name="history/title.Text"><value>History</value></data>
-  <data name="history/subtitle.Text"><value>6 today · 12 yesterday · 38 total</value></data>
+  <data name="history/subtitle.Text"><value>Transfers and clipboard</value></data>
   <data name="history/filterAll"><value>All</value></data>
   <data name="history/filterFile"><value>Files</value></data>
   <data name="history/filterImage"><value>Images</value></data>
   <data name="history/filterText"><value>Text</value></data>
-  <data name="history/clipboardDivider"><value>── CLIPBOARD SYNC · 5 ──</value></data>
-  <data name="history/todayDivider"><value>── TODAY · 6 ──</value></data>
-  <data name="history/todayLabelFormat"><value>── HISTORY · {0} ──</value></data>
-  <data name="history/earlierDivider"><value>── EARLIER ──</value></data>
-  <data name="history/clipboardLabelFormat"><value>── CLIPBOARD · {0} ──</value></data>
+  <data name="history/clipboardDivider"><value>Clipboard</value></data>
+  <data name="history/todayDivider"><value>Recent</value></data>
+  <data name="history/todayLabelFormat"><value>History · {0}</value></data>
+  <data name="history/earlierDivider"><value>Earlier</value></data>
+  <data name="history/clipboardLabelFormat"><value>Clipboard · {0}</value></data>
   <data name="history/imageCountFormat"><value>{0} images</value></data>
   <data name="history/imageSummaryFormat"><value>{0} images</value></data>
   <data name="history/image"><value>Image</value></data>
@@ -165,19 +170,19 @@
 
   <!-- ── clipboard ── -->
   <data name="clipboard/title.Text"><value>Clipboard</value></data>
-  <data name="clipboard/subtitle.Text"><value>Explicit push · sent only when you tap, never silent background sync</value></data>
-  <data name="clipboard/pushTo.Text"><value>Push to</value></data>
+  <data name="clipboard/subtitle.Text"><value>Cross-device push</value></data>
+  <data name="clipboard/pushTo.Text"><value>Send to</value></data>
   <data name="clipboard/selectDevice.PlaceholderText"><value>Select device</value></data>
   <data name="clipboard/readClipboard.Text"><value>Read clipboard</value></data>
-  <data name="clipboard/editor.PlaceholderText"><value>Paste or type the content to push…</value></data>
-  <data name="clipboard/push.Text"><value>↑ Push</value></data>
-  <data name="clipboard/inboxLabelFormat"><value>── INBOX · {0} ──</value></data>
+  <data name="clipboard/editor.PlaceholderText"><value>Paste or type content to push…</value></data>
+  <data name="clipboard/push.Text"><value>Push</value></data>
+  <data name="clipboard/inboxLabelFormat"><value>Received · {0}</value></data>
 
   <!-- ── trust ── -->
-  <data name="trust/title.Text"><value>Trust manager</value></data>
-  <data name="trust/revoke.Text"><value>Revoke trust</value></data>
-  <data name="trust/subtitleFormat"><value>{0} devices verified by fingerprint. Revoking requires re-confirming on both ends next time.</value></data>
-  <data name="trust/pendingDividerFormat"><value>── PENDING · {0} ──</value></data>
+  <data name="trust/title.Text"><value>Trusted</value></data>
+  <data name="trust/revoke.Text"><value>Revoke</value></data>
+  <data name="trust/subtitleFormat"><value>{0} verified devices</value></data>
+  <data name="trust/pendingDividerFormat"><value>Pending · {0}</value></data>
 
   <!-- ── settings ── -->
   <data name="settings/title.Text"><value>Settings</value></data>
@@ -260,64 +265,66 @@
   <data name="send/send"><value>Send →</value></data>
   <data name="send/toFormat.Text"><value>Send to · Lily</value></data>
   <data name="send/chipPlaintext"><value>LAN · TLS 1.3</value></data>
-  <data name="send/kindDivider"><value>── KIND ──</value></data>
+  <data name="send/kindDivider"><value>Type</value></data>
   <data name="send/kindText.Text"><value>Text</value></data>
   <data name="send/kindFile.Text"><value>File</value></data>
   <data name="send/kindNote.Text"><value>Note</value></data>
   <data name="send/editor.PlaceholderText"><value>Type something…</value></data>
-  <data name="send/shortcutHint.Text"><value>Press Ctrl+Enter to send now · ESC to close</value></data>
-  <data name="send/securityNote.Text"><value>Sent directly over your LAN with TLS 1.3 encryption and peer identity verification.</value></data>
+  <data name="send/shortcutHint.Text"><value>Ctrl+Enter to send</value></data>
+  <data name="send/securityNote.Text"><value>Direct LAN transfer over TLS 1.3.</value></data>
 
   <!-- ── pairing dialog ── -->
-  <data name="pairing/title.Text"><value>New device requests pairing</value></data>
-  <data name="pairing/compareDivider"><value>── COMPARE FINGERPRINT · same string on their screen ──</value></data>
-  <data name="pairing/step1.Text"><value>The other device shows the same 8-group fingerprint</value></data>
-  <data name="pairing/step2.Text"><value>Compare group by group (first 4 + last 4)</value></data>
-  <data name="pairing/step3.Text"><value>Match → allow &amp; remember; mismatch → reject immediately (possible MITM)</value></data>
+  <data name="pairing/title.Text"><value>Pairing Request</value></data>
+  <data name="pairing/compareDivider"><value>Fingerprint</value></data>
+  <data name="pairing/step1.Text"><value>Verify that both devices show the same fingerprint</value></data>
+  <data name="pairing/step2.Text"><value>Compare group by group</value></data>
+  <data name="pairing/step3.Text"><value>Trust &amp; Connect</value></data>
 
   <!-- ── file offer dialog ── -->
   <data name="fileOffer/titleFormat.Text"><value>Jiawei wants to send you a file</value></data>
-  <data name="fileOffer/noteLabel.Text"><value>note</value></data>
+  <data name="fileOffer/noteLabel.Text"><value>Note</value></data>
   <data name="fileOffer/noteSample.Text"><value>Done with edits — please review chapter 2, especially §2.3</value></data>
-  <data name="fileOffer/saveToLabel.Text"><value>Will save to</value></data>
-  <data name="fileOffer/checksumLabel.Text"><value>Checksum · sha-256</value></data>
-  <data name="fileOffer/checksumHint.Text"><value>Auto-verified on completion</value></data>
-  <data name="fileOffer/acceptSize.Text"><value>✓ Accept · 3.4 MB</value></data>
+  <data name="fileOffer/saveToLabel.Text"><value>Save to</value></data>
+  <data name="fileOffer/checksumLabel.Text"><value>SHA-256</value></data>
+  <data name="fileOffer/checksumHint.Text"><value>Auto-verified</value></data>
+  <data name="fileOffer/acceptSize.Text"><value>Accept · 3.4 MB</value></data>
 
   <!-- ── tray ── -->
-  <data name="tray/sendClipboardTip"><value>Send the clipboard text / URL to this device immediately</value></data>
+  <data name="tray/sendClipboardTip"><value>Send clipboard content to this device immediately</value></data>
   <data name="tray/onlineCountFormat"><value>{0} online</value></data>
-  <data name="tray/nearbyDividerFormat"><value>── NEARBY · {0} ──</value></data>
-  <data name="tray/actionsDivider"><value>── ACTIONS ──</value></data>
+  <data name="tray/nearbyDividerFormat"><value>Nearby · {0}</value></data>
+  <data name="tray/actionsDivider"><value>Actions</value></data>
   <data name="tray/send.Text"><value>Send</value></data>
-  <data name="tray/openApp.Text"><value>Open meshdrop</value></data>
-  <data name="tray/menuOpen"><value>Open meshdrop</value></data>
+  <data name="tray/openApp.Text"><value>Open MeshDrop</value></data>
+  <data name="tray/menuOpen"><value>Open MeshDrop</value></data>
   <data name="tray/menuSettings"><value>Settings</value></data>
   <data name="tray/menuExit"><value>Exit</value></data>
-  <data name="tray/tooltipFormat"><value>meshdrop · {0} nearby</value></data>
-  <data name="tray/activeFormat"><value>meshdrop · {0} active</value></data>
+  <data name="tray/tooltipFormat"><value>MeshDrop · {0} nearby</value></data>
+  <data name="tray/activeFormat"><value>MeshDrop · {0} active</value></data>
 
   <!-- ── notifications / toast ── -->
-  <data name="toast/incomingFileTitleFormat"><value>{0} wants to send you a file</value></data>
-  <data name="toast/attributionFormat"><value>meshdrop · {0}</value></data>
+  <data name="toast/incomingFileTitleFormat"><value>{0} sent a file</value></data>
+  <data name="toast/attributionFormat"><value>MeshDrop · {0}</value></data>
   <data name="toast/accept"><value>Accept</value></data>
   <data name="toast/reject"><value>Reject</value></data>
   <data name="toast/view"><value>View</value></data>
   <data name="toast/pairingTitleFormat"><value>{0} requests pairing</value></data>
   <data name="toast/fingerprintFormat"><value>Fingerprint · {0}</value></data>
-  <data name="toast/pairingAttribution"><value>meshdrop · please compare the fingerprint with their screen</value></data>
-  <data name="toast/allowRemember"><value>Allow &amp; remember</value></data>
-  <data name="toast/allowOnce"><value>Allow once</value></data>
+  <data name="toast/pairingAttribution"><value>MeshDrop · compare fingerprint on both screens</value></data>
+  <data name="toast/allowRemember"><value>Trust &amp; Connect</value></data>
+  <data name="toast/allowOnce"><value>Allow Once</value></data>
   <data name="toast/copy"><value>Copy</value></data>
   <data name="toast/reply"><value>Reply</value></data>
   <data name="toast/clipboardPeerFormat"><value>{0} · clipboard</value></data>
   <data name="newSession/title"><value>New session</value></data>
   <data name="newSession/start"><value>Start session</value></data>
   <data name="newSession/emptyTitle"><value>No MeshDrop devices nearby</value></data>
-  <data name="newSession/emptyHint"><value>Ask them to open MeshDrop on the same LAN</value></data>
+  <data name="newSession/emptyHint"><value>Open MeshDrop on the other device on the same LAN</value></data>
   <data name="common/clickToCopy"><value>Click to copy</value></data>
+  <data name="file/open"><value>Open</value></data>
   <data name="file/open.Text"><value>Open</value></data>
-  <data name="file/reveal.Text"><value>Show in folder</value></data>
+  <data name="file/reveal"><value>Show in Explorer</value></data>
+  <data name="file/reveal.Text"><value>Show in Explorer</value></data>
   <data name="file/saveCopy.Text"><value>Save a copy…</value></data>
   <data name="settings/aboutScope.Text"><value>Share text, images, videos and files directly between Windows, Mac, iPhone and iPad. Free and open source, with no account or cloud relay.</value></data>
   <data name="settings/aboutCompatibility.Text"><value>Windows 10 (1809 or later) and Windows 11. For Windows–Apple transfers, connect both devices to the same LAN and keep MeshDrop open. Apple devices need version 1.1 or later. Windows does not currently support Bluetooth transfer or Apple peer-to-peer Wi-Fi.</value></data>
@@ -363,4 +370,13 @@
   <data name="msg/deleteConfirm"><value>Delete</value></data>
   <data name="file/close"><value>Close</value></data>
   <data name="file/previewFailed"><value>Cannot preview this image</value></data>
+  <data name="msg/expand"><value>Expand</value></data>
+  <data name="msg/collapse"><value>Collapse</value></data>
+  <data name="msg/readerView"><value>Reader View</value></data>
+  <data name="settings/vpnTag.Text"><value>VPN &amp; Direct Connect</value></data>
+  <data name="settings/vpnLocalLabel.Text"><value>Local VPN Tunnel IPs</value></data>
+  <data name="settings/vpnNone"><value>No active VPN tunnel detected</value></data>
+  <data name="settings/vpnRescan.Text"><value>Probe Now</value></data>
+  <data name="settings/vpnInput.PlaceholderText"><value>Enter Tailscale / WireGuard peer IP (e.g. 100.x.y.z)</value></data>
+  <data name="settings/vpnAdd.Text"><value>Add</value></data>
 </root>

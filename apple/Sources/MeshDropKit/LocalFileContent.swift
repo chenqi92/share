@@ -1,6 +1,16 @@
 import Foundation
 import UniformTypeIdentifiers
 
+public enum FileRenderCategory: Sendable, Equatable {
+    case image
+    case video
+    case audio
+    case pdf
+    case markdown
+    case codeOrText
+    case other
+}
+
 public enum LocalFileContent {
     public static func readableURL(_ url: URL?) -> URL? {
         guard let url = restoredURL(url), url.isFileURL,
@@ -58,8 +68,49 @@ public enum LocalFileContent {
         return destination
     }
 
+    public static func category(name: String, url: URL? = nil) -> FileRenderCategory {
+        let ext = ((url?.pathExtension.isEmpty == false ? url?.pathExtension : nil)
+                   ?? (name as NSString).pathExtension).lowercased()
+        if ["md", "markdown"].contains(ext) { return .markdown }
+        if ext == "pdf" { return .pdf }
+        if ["mp4", "mov", "m4v", "webm", "mkv", "avi"].contains(ext) { return .video }
+        if ["mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "caf"].contains(ext) { return .audio }
+        if ["png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "svg", "bmp", "tiff"].contains(ext) { return .image }
+        if ["txt", "json", "jsonl", "csv", "tsv", "log", "yaml", "yml", "toml", "xml", "ini", "conf",
+            "swift", "kt", "kts", "rs", "ts", "tsx", "js", "jsx", "py", "go", "c", "cpp", "h", "cs",
+            "html", "css", "sh", "zsh", "sql"].contains(ext) {
+            return .codeOrText
+        }
+        if let type = ext.isEmpty ? nil : UTType(filenameExtension: ext) {
+            if type.conforms(to: .image) { return .image }
+            if type.conforms(to: .movie) || type.conforms(to: .video) { return .video }
+            if type.conforms(to: .audio) { return .audio }
+            if type.conforms(to: .pdf) { return .pdf }
+            if type.conforms(to: .plainText) || type.conforms(to: .sourceCode) || type.conforms(to: .json) {
+                return .codeOrText
+            }
+        }
+        return .other
+    }
+
     public static func isVideo(name: String) -> Bool {
-        UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .movie) == true
+        category(name: name) == .video || UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .movie) == true
+    }
+
+    public static func isAudio(name: String) -> Bool {
+        category(name: name) == .audio
+    }
+
+    public static func isPDF(name: String) -> Bool {
+        category(name: name) == .pdf
+    }
+
+    public static func textSnippet(_ url: URL?, maxBytes: Int = 256_000) -> String? {
+        guard let file = readableURL(url),
+              let handle = try? FileHandle(forReadingFrom: file) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: maxBytes) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     static func markdownText(_ url: URL) -> String? {
@@ -67,7 +118,6 @@ public enum LocalFileContent {
               let file = readableURL(url),
               let handle = try? FileHandle(forReadingFrom: file) else { return nil }
         defer { try? handle.close() }
-        // Larger or non-UTF-8 files remain available through Quick Look.
         guard let data = try? handle.read(upToCount: 512_001), data.count <= 512_000 else { return nil }
         return String(data: data, encoding: .utf8)
     }

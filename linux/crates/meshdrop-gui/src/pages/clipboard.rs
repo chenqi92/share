@@ -1,8 +1,6 @@
-//! Clipboard 页：显式把一段文字推给第一台 LAN 设备 + 查看收到的剪贴板推送。
-//! handle.is_some() 时订阅 engine.clipboard_rx 实时刷新；否则空态（screenshots 模式）。
-//! 协议见 protocol/messages.md §0x11 —— 由用户点一下才发，不是后台静默同步。
+//! Clipboard 页（Glacier Liquid Glass 版）。
 
-use crate::components::{ascii_divider, chip, icon_btn};
+use crate::components::{chip, icon_btn};
 use crate::engine_bridge::AppHandle;
 use adw::prelude::*;
 use meshdrop_core::ClipboardEntry;
@@ -12,8 +10,8 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 14);
     root.set_margin_top(18);
     root.set_margin_bottom(18);
-    root.set_margin_start(20);
-    root.set_margin_end(20);
+    root.set_margin_start(24);
+    root.set_margin_end(24);
     root.set_hexpand(true);
     root.set_vexpand(true);
 
@@ -25,12 +23,11 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
     let sp = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     sp.set_hexpand(true);
     title_row.append(&sp);
-    let count_chip = chip::chip(&t!("clipboard.inbox_chip", count = 0), chip::Tone::Ink, true);
+    let count_chip = chip::chip(&t!("clipboard.inbox_chip", count = 0), chip::Tone::Ink, false);
     title_row.append(&count_chip);
     root.append(&title_row);
 
-    // ── 推送编辑器 ──
-    let composer = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let composer = gtk::Box::new(gtk::Orientation::Vertical, 10);
     composer.add_css_class("meshdrop-card");
 
     let target_lbl = gtk::Label::new(Some(&*t!("clipboard.push_to_none")));
@@ -40,7 +37,7 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
 
     let text_scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
-        .min_content_height(80)
+        .min_content_height(84)
         .build();
     let textview = gtk::TextView::new();
     textview.set_wrap_mode(gtk::WrapMode::WordChar);
@@ -50,17 +47,24 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
     let buffer = textview.buffer();
 
     let btn_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let read_btn = icon_btn::icon_btn(&t!("clipboard.read_btn"), &t!("clipboard.read_btn_tip"), icon_btn::IconBtnTone::Default);
+    let read_btn = icon_btn::icon_btn(
+        &t!("clipboard.read_btn"),
+        &t!("clipboard.read_btn_tip"),
+        icon_btn::IconBtnTone::Default,
+    );
     btn_row.append(&read_btn);
     let spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
     btn_row.append(&spacer);
-    let push_btn = icon_btn::icon_btn(&t!("clipboard.push_btn"), &t!("clipboard.push_btn_tip"), icon_btn::IconBtnTone::Accent);
+    let push_btn = icon_btn::icon_btn(
+        &t!("clipboard.push_btn"),
+        &t!("clipboard.push_btn_tip"),
+        icon_btn::IconBtnTone::Accent,
+    );
     btn_row.append(&push_btn);
     composer.append(&btn_row);
     root.append(&composer);
 
-    // 读取系统剪贴板 → 填入编辑器
     let buffer_r = buffer.clone();
     read_btn.connect_clicked(move |_| {
         if let Some(display) = gtk::gdk::Display::default() {
@@ -74,9 +78,6 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
         }
     });
 
-    let div = ascii_divider::build(&t!("clipboard.inbox_divider", count = 0));
-    root.append(&div.root);
-
     let scroll = gtk::ScrolledWindow::builder()
         .hscrollbar_policy(gtk::PolicyType::Never)
         .vexpand(true)
@@ -88,15 +89,15 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
     root.append(&scroll);
 
     if let Some(h) = handle {
-        // 推送：取当前第一台设备作为目标
         let h_push = h.clone();
         let buffer_p = buffer.clone();
         push_btn.connect_clicked(move |_| {
             let (start, end) = buffer_p.bounds();
             let content = buffer_p.text(&start, &end, false).trim().to_string();
-            if content.is_empty() { return; }
+            if content.is_empty() {
+                return;
+            }
             let Some(peer) = h_push.devices().into_iter().next() else {
-                log::warn!("clipboard: 没有可推送的目标设备");
                 return;
             };
             let kind = clip_kind(&content);
@@ -104,7 +105,6 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
             buffer_p.set_text("");
         });
 
-        // 目标设备标签随 devices 变化刷新
         let target_c = target_lbl.clone();
         let h_dev = h.clone();
         h.observe(h.engine.devices_rx(), move |_| {
@@ -114,15 +114,12 @@ pub fn build(handle: Option<&Rc<AppHandle>>) -> gtk::Widget {
             }
         });
 
-        // 收件列表随 clipboard_rx 刷新
         let list_c = list.clone();
         let empty_c = empty_card.clone();
-        let div_lbl = div.label.clone();
         let count_c = count_chip.clone();
         h.observe(h.engine.clipboard_rx(), move |entries| {
             fill_inbox(&list_c, &empty_c, entries);
-            div_lbl.set_text(&t!("clipboard.inbox_divider", count = entries.len()));
-            count_c.set_tooltip_text(Some(&*t!("clipboard.total_count", count = entries.len())));
+            count_c.set_text(&t!("clipboard.inbox_chip", count = entries.len()));
         });
     }
 
@@ -143,7 +140,7 @@ fn fill_inbox(list: &gtk::Box, empty: &gtk::Box, entries: &[ClipboardEntry]) {
 }
 
 fn inbox_card(e: &ClipboardEntry) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
     card.add_css_class("meshdrop-card");
 
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -163,8 +160,13 @@ fn inbox_card(e: &ClipboardEntry) -> gtk::Box {
     card.append(&head);
 
     let body = gtk::Label::new(Some(&e.content));
-    body.add_css_class(if e.kind == "code" { "meshdrop-mono" } else { "meshdrop-body" });
+    body.add_css_class(if e.kind == "code" {
+        "meshdrop-code-snippet"
+    } else {
+        "meshdrop-body"
+    });
     body.set_halign(gtk::Align::Start);
+    body.set_xalign(0.0);
     body.set_wrap(true);
     body.set_selectable(true);
     card.append(&body);
@@ -173,7 +175,8 @@ fn inbox_card(e: &ClipboardEntry) -> gtk::Box {
     let sp2 = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     sp2.set_hexpand(true);
     actions.append(&sp2);
-    let copy_btn = icon_btn::icon_btn(&t!("common.copy"), &t!("clipboard.copy_tip"), icon_btn::IconBtnTone::Default);
+    let copy_btn = gtk::Button::with_label(&t!("common.copy"));
+    copy_btn.add_css_class("meshdrop-bubble-action");
     let content = e.content.clone();
     copy_btn.connect_clicked(move |_| {
         if let Some(display) = gtk::gdk::Display::default() {
@@ -187,7 +190,7 @@ fn inbox_card(e: &ClipboardEntry) -> gtk::Box {
 }
 
 fn build_empty_card() -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
     card.add_css_class("meshdrop-card");
     let title = gtk::Label::new(Some(&*t!("clipboard.empty_title")));
     title.add_css_class("meshdrop-card-title");
@@ -201,10 +204,11 @@ fn build_empty_card() -> gtk::Box {
     card
 }
 
-/// 按内容粗判剪贴板 kind（与各端同口径）。
 fn clip_kind(content: &str) -> String {
     let t = content.trim();
-    if (t.starts_with("http://") || t.starts_with("https://")) && !t.chars().any(|c| c.is_whitespace()) {
+    if (t.starts_with("http://") || t.starts_with("https://"))
+        && !t.chars().any(|c| c.is_whitespace())
+    {
         return "link".to_string();
     }
     if t.contains('\n') && t.chars().any(|c| "{};=<>/".contains(c)) {

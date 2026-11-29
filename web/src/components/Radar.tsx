@@ -1,15 +1,32 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { MeshDevice } from '../lib/mockData'
+import { Avatar } from './Avatar'
 
 interface Props {
   devices: MeshDevice[]
   size?: number
   selectedId?: string
   meIp?: string
+  meName?: string
+  onSelectPeer?: (peerId: string) => void
+  onDropFiles?: (peerId: string, files: File[]) => void
 }
 
-export function Radar({ devices, size = 320, selectedId, meIp = '' }: Props) {
+export function Radar({
+  devices,
+  size = 360,
+  selectedId,
+  meIp = '',
+  meName,
+  onSelectPeer,
+  onDropFiles,
+}: Props) {
+  const { t } = useTranslation()
+  const gradId = useId()
+  const [dragPeerId, setDragPeerId] = useState<string | undefined>()
   const c = size / 2
-  const maxR = c - 14
+  const maxR = c - 28
 
   return (
     <div
@@ -18,16 +35,36 @@ export function Radar({ devices, size = 320, selectedId, meIp = '' }: Props) {
         width: size,
         height: size,
         margin: '0 auto',
+        userSelect: 'none',
       }}
     >
+      {/* Ambient frosted radar disc */}
+      <div
+        className="water-droplet"
+        style={{
+          position: 'absolute',
+          inset: 12,
+          borderRadius: '50%',
+          background:
+            'radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.14) 0%, rgba(14, 165, 233, 0.04) 58%, transparent 100%)',
+        }}
+      />
+
       <svg
         viewBox={`0 0 ${size} ${size}`}
         width={size}
         height={size}
-        style={{ position: 'absolute', inset: 0 }}
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       >
-        {/* concentric rings */}
-        {[1 / 3, 2 / 3, 1].map((r, i) => (
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="var(--flame)" stopOpacity="0.35" />
+          </linearGradient>
+        </defs>
+
+        {/* Concentric glacier rings */}
+        {[0.34, 0.67, 1].map((r, i) => (
           <circle
             key={i}
             cx={c}
@@ -35,17 +72,19 @@ export function Radar({ devices, size = 320, selectedId, meIp = '' }: Props) {
             r={maxR * r}
             fill="none"
             stroke="var(--border)"
-            strokeWidth="1"
-            strokeDasharray={i === 2 ? '0' : '2 4'}
+            strokeWidth={i === 2 ? '1.2' : '1'}
+            strokeDasharray={i === 2 ? '0' : '3 5'}
           />
         ))}
-        {/* crosshair */}
-        <line x1={c} y1={c - maxR} x2={c} y2={c + maxR} stroke="var(--border)" strokeWidth="1" />
-        <line x1={c - maxR} y1={c} x2={c + maxR} y2={c} stroke="var(--border)" strokeWidth="1" />
 
-        {/* selected dashed lead-line */}
-        {selectedId && (() => {
-          const peer = devices.find((d) => d.id === selectedId)
+        {/* Subtle axis hairlines */}
+        <line x1={c} y1={c - maxR} x2={c} y2={c + maxR} stroke="var(--border)" strokeWidth="1" opacity="0.55" />
+        <line x1={c - maxR} y1={c} x2={c + maxR} y2={c} stroke="var(--border)" strokeWidth="1" opacity="0.55" />
+
+        {/* Active connection beam */}
+        {(dragPeerId || selectedId) && (() => {
+          const targetId = dragPeerId ?? selectedId
+          const peer = devices.find((d) => d.id === targetId)
           if (!peer) return null
           const a = ((peer.angle - 90) * Math.PI) / 180
           const x = c + Math.cos(a) * maxR * peer.dist
@@ -56,171 +95,183 @@ export function Radar({ devices, size = 320, selectedId, meIp = '' }: Props) {
               y1={c}
               x2={x}
               y2={y}
-              stroke="var(--flame)"
-              strokeWidth="1.4"
-              strokeDasharray="3 4"
+              stroke={`url(#${gradId})`}
+              strokeWidth={dragPeerId ? '2.4' : '1.6'}
+              strokeDasharray={dragPeerId ? '0' : '4 5'}
             />
           )
         })()}
       </svg>
 
-      {/* sweep arm */}
+      {/* Glacier aqua sweep arm */}
       <div
+        aria-hidden="true"
         style={{
           position: 'absolute',
           inset: 0,
-          animation: 'radarSweep 4.5s linear infinite',
+          animation: 'radarSweep 6s linear infinite',
           transformOrigin: 'center',
+          pointerEvents: 'none',
         }}
       >
         <div
           style={{
             position: 'absolute',
             left: c - 1,
-            top: 14,
+            top: 28,
             width: 2,
-            height: c - 14,
-            background:
-              'linear-gradient(to bottom, rgba(221,249,75,0.85), rgba(221,249,75,0))',
-            transformOrigin: 'bottom center',
-            borderRadius: 2,
+            height: maxR,
+            background: 'linear-gradient(to bottom, var(--accent), transparent)',
+            opacity: 0.65,
+            borderRadius: 9999,
           }}
         />
       </div>
 
-      {/* compass letters */}
-      {['N', 'E', 'S', 'W'].map((l, i) => {
-        const pos = [
-          { left: c - 6, top: 0 },
-          { left: size - 14, top: c - 7 },
-          { left: c - 5, top: size - 14 },
-          { left: 2, top: c - 7 },
-        ][i]
-        return (
-          <span
-            key={l}
-            style={{
-              position: 'absolute',
-              ...pos,
-              fontFamily: '"Geist Mono", monospace',
-              fontWeight: 700,
-              fontSize: 10,
-              color: 'var(--text-faint)',
-              letterSpacing: '0.15em',
-            }}
-          >
-            {l}
-          </span>
-        )
-      })}
-
-      {/* center YOU bubble */}
+      {/* Center gateway droplet */}
       <div
+        className="water-droplet"
         style={{
           position: 'absolute',
-          left: c - 30,
-          top: c - 30,
-          width: 60,
-          height: 60,
-          background: 'var(--ink)',
-          color: 'var(--paper)',
+          left: c - 34,
+          top: c - 34,
+          width: 68,
+          height: 68,
           borderRadius: '50%',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 1,
-          boxShadow: '0 0 0 4px var(--bg)',
+          gap: 2,
+          padding: 4,
+          textAlign: 'center',
+          pointerEvents: 'none',
         }}
       >
         <span
+          className="font-display truncate"
           style={{
-            fontFamily: '"Space Grotesk", sans-serif',
+            maxWidth: 56,
             fontWeight: 700,
-            fontSize: 14,
-            letterSpacing: '-0.02em',
+            fontSize: 12,
+            letterSpacing: '-0.01em',
+            color: 'var(--accent)',
           }}
         >
-          YOU
+          {meName ? meName.split(/[\s·]+/)[0] : t('common.me')}
         </span>
-        <span
-          style={{
-            fontFamily: '"Geist Mono", monospace',
-            fontSize: 8.5,
-            opacity: 0.7,
-          }}
-        >
-          {meIp}
-        </span>
+        {meIp && meIp !== '—' && (
+          <span
+            className="truncate"
+            style={{
+              maxWidth: 58,
+              fontFamily: '"Geist Mono", monospace',
+              fontSize: 8.5,
+              color: 'var(--text-faint)',
+            }}
+          >
+            {meIp}
+          </span>
+        )}
       </div>
 
-      {/* device dots */}
+      {/* Interactive peer droplets */}
       {devices.map((d, i) => {
         const a = ((d.angle - 90) * Math.PI) / 180
         const x = c + Math.cos(a) * maxR * d.dist
         const y = c + Math.sin(a) * maxR * d.dist
         const isSel = d.id === selectedId
+        const isDrag = d.id === dragPeerId
         return (
-          <div
+          <button
             key={d.id}
+            type="button"
+            onClick={() => onSelectPeer?.(d.id)}
+            onDragEnter={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setDragPeerId(d.id)
+            }}
+            onDragOver={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              e.dataTransfer.dropEffect = 'copy'
+              if (dragPeerId !== d.id) setDragPeerId(d.id)
+            }}
+            onDragLeave={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setDragPeerId((cur) => (cur === d.id ? undefined : cur))
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setDragPeerId(undefined)
+              const files = Array.from(e.dataTransfer?.files ?? [])
+              if (files.length) onDropFiles?.(d.id, files)
+              else onSelectPeer?.(d.id)
+            }}
+            aria-label={`${d.who} (${d.name})`}
             style={{
               position: 'absolute',
-              left: x - 18,
-              top: y - 18,
-              width: 36,
-              height: 36,
+              left: x - 24,
+              top: y - 24,
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transform: isDrag ? 'scale(1.14)' : undefined,
             }}
           >
             {d.online && (
               <span
+                aria-hidden="true"
                 style={{
                   position: 'absolute',
-                  inset: -8,
+                  inset: -6,
                   borderRadius: '50%',
-                  background: isSel ? 'rgba(255,90,44,0.30)' : 'rgba(221,249,75,0.28)',
-                  animation: 'pulseHalo 2.6s ease-out infinite',
-                  animationDelay: `${i * 0.3}s`,
+                  background: isDrag || isSel ? 'var(--lime-fill)' : 'var(--emerald-fill)',
+                  border: isDrag ? '1.5px dashed var(--accent)' : 'none',
+                  animation: 'pulseHalo 2.8s ease-out infinite',
+                  animationDelay: `${i * 0.35}s`,
+                  pointerEvents: 'none',
                 }}
               />
             )}
-            <div
+            <Avatar
+              initials={d.initials}
+              color={d.color}
+              size={42}
+              ring={isDrag || isSel ? 'lime' : d.online ? 'online' : 'none'}
+            />
+            <span
+              className="droplet-pill"
               style={{
                 position: 'absolute',
-                inset: 0,
-                borderRadius: '50%',
-                background: d.color,
-                color: '#0a0a0a',
-                display: 'flex',
+                top: 48,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                padding: '2px 8px',
+                fontSize: 10.5,
+                fontWeight: 600,
+                color: isDrag ? 'var(--accent)' : 'var(--text)',
+                whiteSpace: 'nowrap',
+                pointerEvents: 'none',
+                display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: '"Space Grotesk", sans-serif',
-                fontWeight: 700,
-                fontSize: 13,
-                boxShadow: isSel
-                  ? '0 0 0 2.5px var(--flame), 0 0 0 5px var(--bg)'
-                  : '0 0 0 2.5px var(--bg)',
+                gap: 4,
               }}
             >
-              {d.initials}
-            </div>
-            <div
-              style={{
-                position: 'absolute',
-                top: 40,
-                left: -20,
-                width: 80,
-                textAlign: 'center',
-                color: 'var(--text-mute)',
-                fontFamily: '"Geist Mono", monospace',
-                fontSize: 9.5,
-                letterSpacing: '0.02em',
-                lineHeight: 1.25,
-              }}
-            >
-              <div style={{ color: 'var(--text)', fontWeight: 700 }}>{d.who}</div>
-              <div>{d.rtt} ms · {d.os.split(' ')[0]}</div>
-            </div>
-          </div>
+              <span>{isDrag ? t('dropZone.toPeer', { who: d.who }) : d.who}</span>
+              {d.isVpn && !isDrag && (
+                <span style={{ fontSize: 9, fontFamily: '"Geist Mono", monospace', color: 'var(--sky)', fontWeight: 700 }}>
+                  VPN
+                </span>
+              )}
+            </span>
+          </button>
         )
       })}
     </div>

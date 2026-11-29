@@ -29,6 +29,8 @@ public struct MockDevice: Identifiable, Hashable, Sendable {
     public let os: String
     public let rtt: Int              // ms
     public let isOnline: Bool
+    public var isVPN: Bool = false
+    public var hostIP: String = ""
 
     public var color: Color {
         Color(red: Double((colorHex >> 16) & 0xFF) / 255,

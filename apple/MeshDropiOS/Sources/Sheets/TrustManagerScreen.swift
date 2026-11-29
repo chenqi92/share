@@ -2,6 +2,7 @@ import SwiftUI
 import MeshDropKit
 
 struct TrustManagerScreen: View {
+    var showsModalDismiss: Bool = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject var engine: ShareEngine
@@ -29,13 +30,17 @@ struct TrustManagerScreen: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
+                .mdReadableColumn(maxWidth: 740)
             }
+            .mdVerticalBarTitleEdge()
         }
         .navigationTitle(MD("trust.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button(MD("common.done")) { dismiss() }
+            if showsModalDismiss {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(MD("common.done")) { dismiss() }
+                }
             }
         }
     }

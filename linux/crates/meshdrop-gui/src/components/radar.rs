@@ -1,6 +1,5 @@
-//! Radar：核心组件。GTK4 `DrawingArea` + `add_tick_callback` 60fps 重绘。
-//! sweep 旋转扫描臂（4.5s 一圈）+ pulse 设备点呼吸（2.6s）+ 3 环 + N/E/S/W 罗盘字母。
-//! 设备点用 `gtk::Fixed` 容器另起一层，可点击。
+//! Radar：核心冰川水滴雷达组件。GTK4 `DrawingArea` + `add_tick_callback` 60fps 重绘。
+//! 自适应浅/深色冰川水滴配色（环纹、扫描扇形、呼吸光晕、中心圆盘）。
 
 use super::text;
 use crate::view::ViewDevice;
@@ -19,7 +18,6 @@ pub struct Radar {
 }
 
 impl Radar {
-    /// 用最新设备列表刷新 radar：替换内部数据 + 重建 label widgets。
     pub fn set_devices(&self, devs: Vec<ViewDevice>) {
         *self.devices.borrow_mut() = devs.clone();
         while let Some(child) = self.fixed.first_child() {
@@ -38,25 +36,22 @@ impl Radar {
     }
 }
 
-/// `self_ip` 为本机真实 LAN IP（real 模式传入）；None 时（screenshots / mock）回退占位串。
 pub fn build(devices: &[ViewDevice], selected_initial: Option<usize>, self_ip: Option<String>) -> Radar {
     let area = gtk::DrawingArea::builder()
-        .content_width(420)
-        .content_height(420)
+        .content_width(400)
+        .content_height(400)
         .hexpand(true)
         .vexpand(true)
         .build();
     let start = Instant::now();
-    let devices_rc: Rc<RefCell<Vec<ViewDevice>>> =
-        Rc::new(RefCell::new(devices.to_vec()));
+    let devices_rc: Rc<RefCell<Vec<ViewDevice>>> = Rc::new(RefCell::new(devices.to_vec()));
     let selected: Rc<Cell<Option<usize>>> = Rc::new(Cell::new(selected_initial));
 
     let dev_for_draw = devices_rc.clone();
     let sel_for_draw = selected.clone();
     area.set_draw_func(move |_, cr, w, h| {
         let devs = dev_for_draw.borrow();
-        draw_radar(cr, w as f64, h as f64, start.elapsed().as_secs_f64(),
-                   &devs, sel_for_draw.get());
+        draw_radar(cr, w as f64, h as f64, start.elapsed().as_secs_f64(), &devs, sel_for_draw.get());
     });
     area.add_tick_callback(move |a, _| {
         a.queue_draw();
@@ -68,12 +63,11 @@ pub fn build(devices: &[ViewDevice], selected_initial: Option<usize>, self_ip: O
     fixed.set_halign(gtk::Align::Fill);
     fixed.set_valign(gtk::Align::Fill);
 
-    let center = center_card(self_ip.unwrap_or_else(|| "—".to_string()));
+    let center = center_card(self_ip.unwrap_or_else(|| "LAN".to_string()));
 
     for (i, d) in devices_rc.borrow().iter().enumerate() {
         let lbl_box = device_label_box(d);
-        let cls = if Some(i) == selected.get() { Some("selected") } else { None };
-        if let Some(c) = cls { lbl_box.add_css_class(c); }
+        if Some(i) == selected.get() { lbl_box.add_css_class("selected"); }
         fixed.put(&lbl_box, 0.0, 0.0);
     }
 
@@ -99,21 +93,34 @@ pub fn build(devices: &[ViewDevice], selected_initial: Option<usize>, self_ip: O
 fn center_card(self_ip: String) -> gtk::Box {
     use crate::color;
     let b = gtk::Box::new(gtk::Orientation::Vertical, 1);
-    b.set_size_request(64, 64);
+    b.set_size_request(68, 68);
     b.add_css_class("meshdrop-radar-center");
-    // 直接用 DrawingArea 绘制
-    let area = gtk::DrawingArea::builder().content_width(64).content_height(64).build();
+    let area = gtk::DrawingArea::builder().content_width(68).content_height(68).build();
     area.set_draw_func(move |_, cr, w, h| {
+        let dark = color::is_dark();
         let (w, h) = (w as f64, h as f64);
-        let (ir, ig, ib) = color::INK_RGB;
-        cr.set_source_rgb(ir, ig, ib);
-        cr.arc(w/2.0, h/2.0, w.min(h)/2.0 - 1.0, 0.0, std::f64::consts::TAU);
-        cr.fill().ok();
-        let (lr, lg, lb) = color::LIME_RGB;
-        cr.set_source_rgba(lr, lg, lb, 0.95);
-        text::draw_centered(cr, w/2.0, h/2.0 - 7.0, "YOU", "Space Grotesk", 13.0, true);
-        cr.set_source_rgba(0.95, 0.95, 0.9, 0.7);
-        text::draw_centered(cr, w/2.0, h/2.0 + 9.0, &self_ip, "Geist Mono", 8.0, false);
+        let rad = w.min(h) / 2.0 - 2.0;
+
+        let grad = gtk::cairo::LinearGradient::new(0.0, 0.0, w, h);
+        if dark {
+            grad.add_color_stop_rgba(0.0, 0.012, 0.412, 0.631, 0.94); // #0369A1
+            grad.add_color_stop_rgba(1.0, 0.008, 0.518, 0.780, 0.88); // #0284C7
+        } else {
+            grad.add_color_stop_rgba(0.0, 0.008, 0.518, 0.780, 0.96); // #0284C7
+            grad.add_color_stop_rgba(1.0, 0.055, 0.647, 0.914, 0.92); // #0EA5E9
+        }
+        cr.set_source(&grad).ok();
+        cr.arc(w / 2.0, h / 2.0, rad, 0.0, std::f64::consts::TAU);
+        cr.fill_preserve().ok();
+
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.42);
+        cr.set_line_width(1.2);
+        cr.stroke().ok();
+
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.98);
+        text::draw_centered(cr, w / 2.0, h / 2.0 - 7.0, "YOU", "Space Grotesk", 12.5, true);
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.80);
+        text::draw_centered(cr, w / 2.0, h / 2.0 + 9.0, &self_ip, "Geist Mono", 8.0, false);
     });
     b.append(&area);
     b
@@ -122,8 +129,11 @@ fn center_card(self_ip: String) -> gtk::Box {
 fn device_label_box(d: &ViewDevice) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     row.add_css_class("meshdrop-radar-label");
-    let rtt = if d.rtt_ms > 0 { format!("{} ms", d.rtt_ms) } else { "—".into() };
-    let txt = format!("{}  ·  {}  ·  {}", d.who, rtt, d.os);
+    let txt = if d.rtt_ms > 0 {
+        format!("{} · {} ms", d.who, d.rtt_ms)
+    } else {
+        format!("{} · {}", d.who, d.os)
+    };
     let lb = gtk::Label::new(Some(&txt));
     row.append(&lb);
     row
@@ -132,7 +142,7 @@ fn device_label_box(d: &ViewDevice) -> gtk::Box {
 fn layout_labels(fixed: &gtk::Fixed, w: f64, h: f64, devs: &[ViewDevice]) {
     let cx = w / 2.0;
     let cy = h / 2.0;
-    let max_r = (w.min(h) / 2.0) * 0.9;
+    let max_r = (w.min(h) / 2.0) * 0.88;
     let mut child = fixed.first_child();
     let mut idx = 0;
     while let Some(c) = child.clone() {
@@ -141,57 +151,101 @@ fn layout_labels(fixed: &gtk::Fixed, w: f64, h: f64, devs: &[ViewDevice]) {
             let r = max_r * d.dist;
             let x = cx + ang.cos() * r;
             let y = cy + ang.sin() * r;
-            // label 偏移 18px（避免覆盖设备点）
-            fixed.move_(&c, x - 60.0, y - 12.0 + 22.0);
+            fixed.move_(&c, x - 48.0, y + 12.0);
         }
         idx += 1;
         child = c.next_sibling();
     }
 }
 
-fn draw_radar(cr: &gtk::cairo::Context, w: f64, h: f64, t: f64,
-              devs: &[ViewDevice], selected: Option<usize>) {
+fn draw_radar(
+    cr: &gtk::cairo::Context,
+    w: f64,
+    h: f64,
+    t: f64,
+    devs: &[ViewDevice],
+    selected: Option<usize>,
+) {
+    let dark = crate::color::is_dark();
     let cx = w / 2.0;
     let cy = h / 2.0;
-    let max_r = (w.min(h) / 2.0) * 0.9;
+    let max_r = (w.min(h) / 2.0) * 0.88;
 
-    // 3 环
-    for k in [0.33, 0.66, 1.0] {
-        cr.set_source_rgba(0.04, 0.04, 0.04, 0.10);
+    let (ring_r, ring_g, ring_b) = if dark {
+        crate::color::DARK_ACCENT_RGB
+    } else {
+        crate::color::ACCENT_RGB
+    };
+    let (ink_r, ink_g, ink_b) = if dark {
+        crate::color::DARK_INK_RGB
+    } else {
+        crate::color::INK_RGB
+    };
+
+    // Subtle ambient glacier disc fill
+    let bg_grad = gtk::cairo::RadialGradient::new(cx, cy, 0.0, cx, cy, max_r);
+    bg_grad.add_color_stop_rgba(0.0, ring_r, ring_g, ring_b, if dark { 0.10 } else { 0.08 });
+    bg_grad.add_color_stop_rgba(1.0, ring_r, ring_g, ring_b, 0.01);
+    cr.set_source(&bg_grad).ok();
+    cr.arc(cx, cy, max_r, 0.0, std::f64::consts::TAU);
+    cr.fill().ok();
+
+    // 3 concentric glacier rings
+    for (k, alpha) in [(0.34, 0.18), (0.67, 0.15), (1.0, 0.22)] {
+        cr.set_source_rgba(ring_r, ring_g, ring_b, alpha);
         cr.set_line_width(1.0);
         cr.arc(cx, cy, max_r * k, 0.0, std::f64::consts::TAU);
         cr.stroke().ok();
     }
 
-    // 十字 + N/E/S/W
-    cr.set_source_rgba(0.04, 0.04, 0.04, 0.06);
+    // Crosshair + N/E/S/W
+    cr.set_source_rgba(ink_r, ink_g, ink_b, 0.07);
     cr.move_to(cx - max_r, cy); cr.line_to(cx + max_r, cy);
     cr.move_to(cx, cy - max_r); cr.line_to(cx, cy + max_r);
     cr.stroke().ok();
 
-    cr.set_source_rgba(0.04, 0.04, 0.04, 0.30);
-    for (label, dx, dy) in [("N", 0.0, -max_r - 8.0),
-                             ("E", max_r + 12.0, 0.0),
-                             ("S", 0.0, max_r + 8.0),
-                             ("W", -max_r - 12.0, 0.0)] {
-        text::draw_centered(cr, cx + dx, cy + dy, label, "Geist Mono", 10.0, true);
+    cr.set_source_rgba(ink_r, ink_g, ink_b, 0.34);
+    for (label, dx, dy) in [
+        ("N", 0.0, -max_r - 9.0),
+        ("E", max_r + 12.0, 0.0),
+        ("S", 0.0, max_r + 9.0),
+        ("W", -max_r - 12.0, 0.0),
+    ] {
+        text::draw_centered(cr, cx + dx, cy + dy, label, "Geist Mono", 9.5, true);
     }
 
-    // sweep arm（4.5s/圈，lime 透明渐变扇形）
+    // Sweep arm (4.5s/rev, Glacier Cyan radial glow)
     let sweep_dur = 4.5;
     let angle = (t / sweep_dur) * std::f64::consts::TAU;
-    let span = 0.55;
+    let span = 0.58;
     let grad = gtk::cairo::RadialGradient::new(cx, cy, 0.0, cx, cy, max_r);
-    let (lr, lg, lb) = crate::color::LIME_RGB;
-    grad.add_color_stop_rgba(0.0, lr, lg, lb, 0.35);
-    grad.add_color_stop_rgba(1.0, lr, lg, lb, 0.0);
+    grad.add_color_stop_rgba(0.0, ring_r, ring_g, ring_b, 0.30);
+    grad.add_color_stop_rgba(1.0, ring_r, ring_g, ring_b, 0.0);
     cr.set_source(&grad).ok();
     cr.move_to(cx, cy);
     cr.arc(cx, cy, max_r, angle - span, angle);
     cr.close_path();
     cr.fill().ok();
 
-    // 设备点 + 呼吸 halo
+    // Leading sweep line
+    cr.set_source_rgba(ring_r, ring_g, ring_b, 0.55);
+    cr.set_line_width(1.4);
+    cr.move_to(cx, cy);
+    cr.line_to(cx + angle.cos() * max_r, cy + angle.sin() * max_r);
+    cr.stroke().ok();
+
+    // Device droplets + breathing halo
+    let (em_r, em_g, em_b) = if dark {
+        crate::color::DARK_EMERALD_RGB
+    } else {
+        crate::color::EMERALD_RGB
+    };
+    let (aq_r, aq_g, aq_b) = if dark {
+        crate::color::DARK_AQUA_RGB
+    } else {
+        crate::color::AQUA_RGB
+    };
+
     for (i, d) in devs.iter().enumerate() {
         let ang = d.angle.to_radians();
         let r = max_r * d.dist;
@@ -199,40 +253,36 @@ fn draw_radar(cr: &gtk::cairo::Context, w: f64, h: f64, t: f64,
         let y = cy + ang.sin() * r;
 
         let phase = (t * std::f64::consts::TAU / 2.6 + i as f64 * 0.6).sin().abs();
-        let halo_r = 14.0 + phase * 10.0;
+        let halo_r = 13.0 + phase * 9.0;
 
         let is_selected = Some(i) == selected;
-        // 选中：flame（发送态语义色）；未选：lime（在线）。
-        let (dot_r, dot_g, dot_b) = if is_selected { crate::color::FLAME_RGB }
-                                    else { crate::color::LIME_RGB };
+        let (dot_r, dot_g, dot_b) = if is_selected {
+            (aq_r, aq_g, aq_b)
+        } else {
+            (em_r, em_g, em_b)
+        };
 
-        cr.set_source_rgba(dot_r, dot_g, dot_b, 0.25 * (1.0 - phase * 0.5));
+        cr.set_source_rgba(dot_r, dot_g, dot_b, 0.24 * (1.0 - phase * 0.5));
         cr.arc(x, y, halo_r, 0.0, std::f64::consts::TAU);
         cr.fill().ok();
 
         cr.set_source_rgb(dot_r, dot_g, dot_b);
-        cr.arc(x, y, 7.0, 0.0, std::f64::consts::TAU);
+        cr.arc(x, y, 7.5, 0.0, std::f64::consts::TAU);
         cr.fill().ok();
-        let (ir, ig, ib) = crate::color::INK_RGB;
-        cr.set_source_rgb(ir, ig, ib);
-        cr.set_line_width(1.5);
-        cr.arc(x, y, 7.0, 0.0, std::f64::consts::TAU);
+
+        cr.set_source_rgba(1.0, 1.0, 1.0, 0.85);
+        cr.set_line_width(1.6);
+        cr.arc(x, y, 7.5, 0.0, std::f64::consts::TAU);
         cr.stroke().ok();
 
-        // selected：拉一条 flame 虚线到中心
         if is_selected {
-            let (fr, fg, fb) = crate::color::FLAME_RGB;
-            cr.set_source_rgba(fr, fg, fb, 0.55);
-            cr.set_line_width(1.2);
+            cr.set_source_rgba(aq_r, aq_g, aq_b, 0.58);
+            cr.set_line_width(1.3);
             cr.set_dash(&[4.0, 4.0], 0.0);
             cr.move_to(cx, cy);
             cr.line_to(x, y);
             cr.stroke().ok();
             cr.set_dash(&[], 0.0);
         }
-
-        // who 标签（在点上方略偏左）
-        cr.set_source_rgba(0.04, 0.04, 0.04, 0.85);
-        text::draw_centered(cr, x, y - 18.0, &d.who, "Space Grotesk", 11.0, true);
     }
 }

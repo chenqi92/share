@@ -22,6 +22,7 @@ import com.welape.meshdrop.data.TransferStatus
 import com.welape.meshdrop.data.TrustRecord
 import com.welape.meshdrop.data.TrustStore
 import com.welape.meshdrop.discovery.MdnsDiscovery
+import com.welape.meshdrop.discovery.VpnDiscovery
 import com.welape.meshdrop.protocol.FileAcceptMessage
 import com.welape.meshdrop.protocol.FileCancelMessage
 import com.welape.meshdrop.protocol.FileChunkHeader
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -58,6 +60,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "ShareEngine"
+const val DEFAULT_TCP_PORT = 9580
 private const val CHUNK_SIZE = 256 * 1024
 
 /** FILE_CHUNK data 段硬上限，见 transport.md。超出即视为违规并断连。 */
@@ -89,6 +92,7 @@ class ShareEngine(private val context: Context) {
     private val resumeStore = ResumeStore.forContext(context)
     private val historyStore = HistoryStore.forContext(context)
     private val discovery = MdnsDiscovery(context, identity, displayName, model)
+    private val vpnDiscovery = VpnDiscovery(identity, displayName, model)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** 历史只在引擎首次 start 时从盘里 load 一次，避免重复 start 时把会话内已插入的条目冲掉。 */
@@ -152,6 +156,47 @@ class ShareEngine(private val context: Context) {
         settingsPrefs.edit().putBoolean("autoAcceptTrusted", value).apply()
     }
 
+    /** 活跃 VPN / 隧道接口 IPv4 地址列表（tun*, wg*, tailscale*, zt*, ppp*, utun*, 100.64.0.0/10）。 */
+    val vpnAddresses: StateFlow<List<String>> = vpnDiscovery.vpnAddresses
+
+    private val _listenPort = MutableStateFlow(0)
+    val listenPort: StateFlow<Int> = _listenPort.asStateFlow()
+
+    /** 用户手动添加的 VPN / 直连 IP 端点（持久化到 SharedPreferences "vpnPeers"）。 */
+    private val _vpnPeers = MutableStateFlow(loadPersistedVpnPeers())
+    val vpnPeers: StateFlow<List<String>> = _vpnPeers.asStateFlow()
+
+    private fun loadPersistedVpnPeers(): List<String> {
+        val fromSet = runCatching { settingsPrefs.getStringSet("vpnPeers", null) }.getOrNull()
+        if (fromSet != null) return fromSet.mapNotNull { VpnDiscovery.normalizePeerEndpoint(it) }.distinct().sorted()
+        val raw = runCatching { settingsPrefs.getString("vpnPeers", null) }.getOrNull().orEmpty()
+        return raw.split(',', '\n').mapNotNull { VpnDiscovery.normalizePeerEndpoint(it) }.distinct()
+    }
+
+    private fun persistVpnPeers(peers: List<String>) {
+        settingsPrefs.edit().putStringSet("vpnPeers", peers.toSet()).apply()
+    }
+
+    fun addVpnPeer(hostPort: String) {
+        val normalized = VpnDiscovery.normalizePeerEndpoint(hostPort) ?: return
+        val updated = (_vpnPeers.value + normalized).distinct()
+        _vpnPeers.value = updated
+        persistVpnPeers(updated)
+        vpnDiscovery.probeNow(updated)
+    }
+
+    fun removeVpnPeer(hostPort: String) {
+        val normalized = VpnDiscovery.normalizePeerEndpoint(hostPort) ?: hostPort.trim()
+        val updated = _vpnPeers.value.filterNot { it.equals(normalized, ignoreCase = true) || it.equals(hostPort.trim(), ignoreCase = true) }
+        _vpnPeers.value = updated
+        persistVpnPeers(updated)
+        vpnDiscovery.probeNow(updated)
+    }
+
+    fun refreshDiscovery() {
+        vpnDiscovery.probeNow(_vpnPeers.value)
+    }
+
     private val contexts = ConcurrentHashMap<UUID, ConnectionContext>()
 
     /**
@@ -202,13 +247,23 @@ class ShareEngine(private val context: Context) {
         loadHistoryIfNeeded()
         scope.launch {
             try {
-                val sock = ServerSocket(0)
+                val sock = try {
+                    ServerSocket(DEFAULT_TCP_PORT)
+                } catch (_: Exception) {
+                    ServerSocket(0)
+                }
                 listener = sock
                 val port = sock.localPort
+                _listenPort.value = port
                 Log.i(TAG, "listening on port $port")
 
-                discovery.start(port)
-                devicesJob = launch { discovery.devices.collect { _devices.value = it } }
+                runCatching { discovery.start(port) }.onFailure { Log.w(TAG, "mDNS start failed", it) }
+                vpnDiscovery.start(port) { _vpnPeers.value }
+                devicesJob = launch {
+                    combine(discovery.devices, vpnDiscovery.devices) { lanList, vpnList ->
+                        mergeDiscoveredDevices(lanList, vpnList)
+                    }.collect { _devices.value = it }
+                }
                 _trusted.value = trustStore.snapshot()
 
                 acceptJob = launch {
@@ -241,7 +296,9 @@ class ShareEngine(private val context: Context) {
     fun stop() {
         listener?.close()
         listener = null
+        _listenPort.value = 0
         discovery.stop()
+        vpnDiscovery.stop()
         devicesJob?.cancel()
         acceptJob?.cancel()
         throughputJob?.cancel()
@@ -390,22 +447,32 @@ class ShareEngine(private val context: Context) {
     // MARK: - 决定
 
     fun respondToPairing(requestId: UUID, decision: PairingDecision) {
-        val req = _pendingPairings.getAndUpdate { pending -> pending.filter { it.id != requestId } }
-            .firstOrNull { it.id == requestId } ?: return
+        val targetReq = _pendingPairings.value.firstOrNull { it.id == requestId } ?: return
+        val fp = targetReq.peer.fingerprint
+        _pendingPairings.update { pending -> pending.filter { it.id != requestId && it.peer.fingerprint != fp } }
 
-        val entry = contexts.entries.firstOrNull { (_, c) ->
+        val matching = contexts.values.mapNotNull { c ->
             val s = c.state
-            s is ConnectionContext.State.AwaitingPairApproval && s.request.id == requestId
-        } ?: return
-        val ctx = entry.value
+            if (s is ConnectionContext.State.AwaitingPairApproval &&
+                (s.request.id == requestId || s.request.peer.fingerprint == fp)) {
+                c to s.request.peer
+            } else null
+        }
+        if (matching.isEmpty()) return
         scope.launch {
             when (decision) {
-                PairingDecision.REJECT -> closeContext(ctx.id, null)
-                PairingDecision.ALLOW_ONCE -> sendAckAndReady(ctx, req.peer)
+                PairingDecision.REJECT -> matching.forEach { (c, _) -> closeContext(c.id, null) }
+                PairingDecision.ALLOW_ONCE -> matching.forEach { (c, p) ->
+                    c.sessionApproved = true
+                    sendAckAndReady(c, p)
+                }
                 PairingDecision.TRUST -> {
-                    trustStore.trust(req.peer.fingerprint, req.peer.name)
+                    trustStore.trust(fp, targetReq.peer.name)
                     _trusted.value = trustStore.snapshot()
-                    sendAckAndReady(ctx, req.peer, remembered = true)
+                    matching.forEach { (c, p) ->
+                        c.sessionApproved = true
+                        sendAckAndReady(c, p, remembered = true)
+                    }
                 }
             }
         }
@@ -656,9 +723,14 @@ class ShareEngine(private val context: Context) {
             _trusted.value = trustStore.snapshot()
             sendAckAndReady(ctx, peer, remembered = true)
         } else {
-            val req = PendingPairing(peer = peer)
-            ctx.state = ConnectionContext.State.AwaitingPairApproval(req)
-            _pendingPairings.update { it + req }
+            val existing = _pendingPairings.value.firstOrNull { it.peer.fingerprint == fingerprint }
+            if (existing != null) {
+                ctx.state = ConnectionContext.State.AwaitingPairApproval(existing)
+            } else {
+                val req = PendingPairing(peer = peer)
+                ctx.state = ConnectionContext.State.AwaitingPairApproval(req)
+                _pendingPairings.update { it + req }
+            }
         }
     }
 
@@ -693,13 +765,13 @@ class ShareEngine(private val context: Context) {
             Log.i(TAG, "server fp mismatch"); closeContext(ctx.id, null); return
         }
         ctx.peer = role.target
+        if (ack.pairing_remembered == true) {
+            trustStore.trust(fingerprint, role.target.name)
+            _trusted.value = trustStore.snapshot()
+        }
 
         when (val payload = role.payload) {
             ConnectionContext.Payload.Pair -> {
-                if (ack.pairing_remembered == true) {
-                    trustStore.trust(fingerprint, role.target.name)
-                    _trusted.value = trustStore.snapshot()
-                }
                 closeContext(ctx.id, null)
             }
             is ConnectionContext.Payload.Text -> {
@@ -898,7 +970,7 @@ class ShareEngine(private val context: Context) {
             id = tid, peer = peer,
             fileName = sanitizeReceivedName(first.name), fileSize = first.size, sha256 = first.sha256,
         )
-        if (_autoAcceptFromTrusted.value && trustStore.isTrusted(peer.fingerprint)) {
+        if (ctx.sessionApproved || (_autoAcceptFromTrusted.value && trustStore.isTrusted(peer.fingerprint))) {
             resolveFileOffer(ctx, pending, true)
         } else {
             ctx.pendingOfferId = pending.id
@@ -1073,7 +1145,13 @@ class ShareEngine(private val context: Context) {
             }
         }
         if (state is ConnectionContext.State.AwaitingPairApproval) {
-            _pendingPairings.update { pending -> pending.filter { it.id != state.request.id } }
+            val stillWaiting = contexts.values.any {
+                val s = it.state
+                s is ConnectionContext.State.AwaitingPairApproval && s.request.id == state.request.id
+            }
+            if (!stillWaiting) {
+                _pendingPairings.update { pending -> pending.filter { it.id != state.request.id } }
+            }
         }
         ctx.pendingOfferId?.let { pid ->
             _pendingFileOffers.update { pending -> pending.filter { it.id != pid } }
@@ -1236,7 +1314,7 @@ class ShareEngine(private val context: Context) {
      * 防止 .. / 绝对路径把接收文件写到下载目录之外（路径穿越）。
      */
     private fun sanitizeReceivedName(raw: String): String {
-        val last = raw.substringAfterLast('/').substringAfterLast('\\').trim().trim(' ')
+        val last = raw.substringAfterLast('/').substringAfterLast('\\').trim().trim('\u0000')
         val cleaned = last.filter { !it.isISOControl() }
         return if (cleaned.isEmpty() || cleaned == "." || cleaned == "..") "file-${UUID.randomUUID()}" else cleaned
     }
@@ -1258,6 +1336,29 @@ class ShareEngine(private val context: Context) {
     }
 
     companion object {
+        internal fun mergeDiscoveredDevices(lanList: List<Device>, vpnList: List<Device>): List<Device> {
+            val byKey = LinkedHashMap<String, Device>()
+            val seenIds = HashSet<String>()
+            for (d in lanList) {
+                val key = d.fingerprint.lowercase()
+                byKey[key] = d
+                seenIds.add(d.id.lowercase())
+            }
+            for (v in vpnList) {
+                val key = v.fingerprint.lowercase()
+                val existing = byKey[key]
+                if (existing != null) {
+                    if (existing.host.isNullOrBlank() && !v.host.isNullOrBlank()) {
+                        byKey[key] = existing.copy(host = v.host, port = v.port, isVpn = true)
+                    }
+                } else if (v.id.lowercase() !in seenIds) {
+                    byKey[key] = v
+                    seenIds.add(v.id.lowercase())
+                }
+            }
+            return byKey.values.sortedBy { it.name.lowercase() }
+        }
+
         /**
          * 按内容粗判剪贴板 kind（与 Apple 端 clipKind 同口径）：
          * 以 http(s):// 开头且无空白 → link；含换行且出现代码特征字符 → code；否则 text。
@@ -1313,6 +1414,7 @@ class ConnectionContext(
     }
 
     @Volatile var peer: Device? = null
+    @Volatile var sessionApproved: Boolean = false
     @Volatile var historyId: UUID? = null
     @Volatile var transferId: UUID? = null
     @Volatile var pendingOfferId: UUID? = null

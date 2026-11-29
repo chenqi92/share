@@ -10,13 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.Lime
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
 
@@ -29,6 +29,9 @@ fun MeshAvatar(
 ) {
     val ringPx = if (ringColor != null) 2 else 0
     val outer = sizeDp + ringPx * 2
+    val crystalBrush = Brush.linearGradient(
+        colors = listOf(Color.White.copy(alpha = 0.45f), color),
+    )
     Box(
         modifier = Modifier.size(outer.dp),
         contentAlignment = Alignment.Center,
@@ -45,7 +48,9 @@ fun MeshAvatar(
             Modifier
                 .size(sizeDp.dp)
                 .clip(CircleShape)
-                .background(color),
+                .background(color)
+                .background(crystalBrush)
+                .border(0.8.dp, Color.White.copy(alpha = 0.55f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -53,7 +58,7 @@ fun MeshAvatar(
                 style = TextStyle(
                     fontFamily = SpaceGrotesk,
                     fontWeight = FontWeight.W700,
-                    fontSize = (sizeDp * 0.4f).sp,
+                    fontSize = (sizeDp * 0.38f).sp,
                     color = Ink,
                 ),
             )
@@ -61,14 +66,14 @@ fun MeshAvatar(
     }
 }
 
-/** 32 大小的 avatar 右下角小绿点（在线） */
 @Composable
 fun OnlineDot(sizeDp: Int = 9) {
+    val mesh = MeshTheme.colors
     Box(
         Modifier
             .size(sizeDp.dp)
             .clip(CircleShape)
-            .background(Lime)
-            .border(1.5.dp, MeshTheme.colors.card, CircleShape),
+            .background(mesh.online)
+            .border(1.5.dp, if (mesh.isDark) Color(0xFF0E1828) else Color.White, CircleShape),
     )
 }

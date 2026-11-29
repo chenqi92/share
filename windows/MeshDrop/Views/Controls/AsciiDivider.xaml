@@ -4,16 +4,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Grid ColumnSpacing="8" VerticalAlignment="Center">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-        <Rectangle Grid.Column="0" Height="1" Fill="{ThemeResource MdLineBrush}" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1"
-                   Text="{x:Bind Label, Mode=OneWay}"
-                   Style="{StaticResource MdAsciiDividerStyle}"/>
-        <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource MdLineBrush}" VerticalAlignment="Center"/>
-    </Grid>
+    <TextBlock x:Name="HeaderText"
+               Text="{x:Bind CleanLabel, Mode=OneWay}"
+               Visibility="{x:Bind HeaderVisibility, Mode=OneWay}"
+               Style="{StaticResource MdAsciiDividerStyle}"
+               VerticalAlignment="Center"/>
 </UserControl>

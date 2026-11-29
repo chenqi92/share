@@ -1,196 +1,72 @@
+import AppKit
 import SwiftUI
 import MeshDropKit
 
+/// 冰川水滴统一设置页：无顶栏横条断层，所有分段胶囊、开关（`MeshToggle`）与操作按钮（`SettingsActionPill`）与全局设计系统 100% 统一。
 struct SettingsPage: View {
+    private enum Pane: String, CaseIterable, Identifiable {
+        case general = "通用"
+        case network = "网络与直连"
+        case receive = "接收与剪贴板"
+        case security = "安全与信任"
+        case gateway = "网页网关"
+        case about = "关于"
+
+        var id: String { rawValue }
+        var icon: String {
+            switch self {
+            case .general:  return "slider.horizontal.3"
+            case .network:  return "point.3.connected.trianglepath.dotted"
+            case .receive:  return "tray.and.arrow.down"
+            case .security: return "checkmark.shield"
+            case .gateway:  return "globe"
+            case .about:    return "info.circle"
+            }
+        }
+    }
+
     @EnvironmentObject var state: AppState
     @EnvironmentObject var gateway: GatewayService
     @ObservedObject private var engine = ShareEngine.shared
+    @State private var selectedPane: Pane = .general
     @State private var keepHistoryDays = 30
     @State private var displayNameEdit = ""
+    @State private var vpnPeerInput = ""
     @State private var confirmingReset = false
     @State private var pathSelectionError: String?
-    /// 「登录时启动」回显以系统真实登录项状态为准（onAppear 同步），开关动作走 SMAppService。
     @State private var launchAtLogin = LoginItemManager.isEnabled
 
     var body: some View {
         PageScroll {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack {
-                    Text("settings.title")
-                        .font(MeshDropFont.hero(34))
-                        .tracking(-1)
-                        .foregroundStyle(MeshDropColor.textPrimary)
-                    Spacer()
-                    Chip(text: "v \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")", tone: .outline, mono: true)
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                paneSegmentedCapsule
 
-                section(String(localized: "settings.section.visibility")) {
-                    HStack {
-                        Text("settings.displayName")
-                            .font(MeshDropFont.body(size: 12.5))
-                            .foregroundStyle(MeshDropColor.textPrimary)
-                        Spacer(minLength: 12)
-                        TextField("", text: $displayNameEdit, onCommit: {
-                            state.applyDisplayName(displayNameEdit)
-                        })
-                        .textFieldStyle(.roundedBorder)
-                        .font(MeshDropFont.body(size: 13, weight: .semibold))
-                        .frame(width: 240)
+                switch selectedPane {
+                case .general:
+                    generalPane
+                case .network:
+                    networkPane
+                case .receive:
+                    receivePane
+                case .security:
+                    securityPane
+                case .gateway:
+                    cardSection(String(localized: "settings.section.webGateway")) {
+                        PairingCodeView()
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    // 局域网可见：开=广告 mDNS 可被发现；关=停止广告（已建连接不强断）。即时生效。
-                    toggle(String(localized: "settings.visibleOnLan"), on: $engine.visibleOnLan)
-                    TransportSettingsView(engine: engine).padding(14)
-                    // 仅显示已配对设备（trusted-only）：开=只对信任库 fp 回 ACK，未知 fp 关连接。
-                    toggle(String(localized: "settings.pairedOnly"), on: $engine.trustedOnly)
-                    field(String(localized: "settings.deviceType"), trailing:
-                        Text("MAC · macOS")
-                            .font(MeshDropFont.mono(size: 12, weight: .semibold))
-                            .foregroundStyle(MeshDropColor.textSecondary)
-                    )
-                }
-
-                section(String(localized: "settings.section.security")) {
-                    field(String(localized: "settings.security.fingerprint"), trailing:
-                        Text(state.localFingerprintFull)
-                            .font(MeshDropFont.mono(size: 11))
-                            .foregroundStyle(MeshDropColor.textSecondary)
-                            .frame(width: 380, alignment: .trailing)
-                            .multilineTextAlignment(.trailing)
-                    )
-                    // 陌生设备首次配对要求确认：TOFU 是安全基线，关闭等于自动信任陌生设备（危险），
-                    // 故锁定为始终开启并加说明，而不是留作可关的假开关。
-                    lockedOnToggle(
-                        String(localized: "settings.security.confirmStranger"),
-                        note: String(localized: "settings.note.alwaysOn")
-                    )
-                    HStack(spacing: 10) {
-                        Button("settings.security.copyFingerprint") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(state.localFingerprintFull, forType: .string)
-                        }
-                        .buttonStyle(.plain)
-                        .font(MeshDropFont.body(size: 12, weight: .semibold))
-                        .foregroundStyle(MeshDropColor.limeDeep)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(MeshDropColor.divider, lineWidth: 1)
-                        )
-                        Button("settings.security.resetIdentity") {
-                            confirmingReset = true
-                        }
-                        .buttonStyle(.plain)
-                        .font(MeshDropFont.body(size: 12, weight: .semibold))
-                        .foregroundStyle(MeshDropColor.flame)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(MeshDropColor.flame.opacity(0.4), lineWidth: 1)
-                        )
-                        .confirmationDialog(
-                            "settings.security.resetIdentity.confirm.title",
-                            isPresented: $confirmingReset,
-                            titleVisibility: .visible
-                        ) {
-                            Button("settings.security.resetIdentity.confirm.button", role: .destructive) {
-                                ShareEngine.shared.resetIdentity()
-                            }
-                            Button("common.cancel", role: .cancel) {}
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                }
-
-                section(String(localized: "settings.section.webGateway")) {
-                    PairingCodeView()
-                }
-
-                section(String(localized: "settings.section.receive")) {
-                    toggle(String(localized: "settings.receive.autoAcceptTrusted"), on: $engine.autoAcceptFromTrusted)
-                    field(String(localized: "settings.receive.defaultPath"), trailing:
-                        HStack(spacing: 10) {
-                            Text(receiveDirectoryDisplayPath)
-                                .font(MeshDropFont.mono(size: 12))
-                                .foregroundStyle(MeshDropColor.textSecondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .frame(maxWidth: 300, alignment: .trailing)
-                            Button("settings.receive.changePath") {
-                                chooseReceiveDirectory()
-                            }
-                            .controlSize(.small)
-                        }
-                    )
-                }
-
-                section(String(localized: "settings.section.clipboard")) {
-                    // 跨设备剪贴板同步总开关：关=不发不收剪贴板（门控已有 push/handle 收发）。
-                    toggle(String(localized: "settings.clipboard.enableSync"), on: $engine.clipboardSyncEnabled)
-                    toggle(String(localized: "settings.clipboard.autoCopy"), on: $engine.autoCopyReceivedText)
-                    field(String(localized: "settings.clipboard.keepDuration"), trailing:
-                        Text("settings.clipboard.keepDuration.value")
-                            .font(MeshDropFont.mono(size: 12))
-                            .foregroundStyle(MeshDropColor.textSecondary)
-                    )
-                }
-
-                section(String(localized: "settings.section.behavior")) {
-                    // 登录时启动：真实注册到系统登录项（SMAppService），回显以系统状态为准。
-                    toggle(String(localized: "settings.behavior.launchAtLogin"), on: Binding(
-                        get: { launchAtLogin },
-                        set: { newValue in
-                            LoginItemManager.setEnabled(newValue)
-                            // 以系统真实状态回写，注册失败 / 需批准时不会留下错误的「已开」假象。
-                            launchAtLogin = LoginItemManager.isEnabled || newValue
-                        }
-                    ))
-                    // 显示在菜单栏：当前菜单栏项常驻（SwiftUI MenuBarExtra(isInserted:) 有启动卡死
-                    // 的 bug，显隐开关需改用手动 NSStatusItem，留待后续），先锁定为常显并标注。
-                    lockedOnToggle(
-                        String(localized: "settings.behavior.showInMenuBar"),
-                        note: String(localized: "settings.note.alwaysOn")
-                    )
-                    field(String(localized: "settings.behavior.keepHistoryDays"), trailing:
-                        Text(String(format: String(localized: "settings.behavior.keepHistoryDays.value"), keepHistoryDays))
-                            .font(MeshDropFont.mono(size: 12, weight: .semibold))
-                            .foregroundStyle(MeshDropColor.textSecondary)
-                    )
-                }
-
-                section(String(localized: "settings.section.about")) {
-                    HStack(alignment: .top, spacing: 14) {
-                        MeshDropMark(size: 56)
-                        VStack(alignment: .leading, spacing: 4) {
-                            MeshDropWordmark(size: 26)
-                            Text("about.fonts")
-                                .font(MeshDropFont.mono(size: 11))
-                                .foregroundStyle(MeshDropColor.textMuted)
-                            Text("about.tagline")
-                                .font(MeshDropFont.mono(size: 11))
-                                .foregroundStyle(MeshDropColor.textMuted)
-                            Text("about.copyright")
-                                .font(MeshDropFont.mono(size: 10))
-                                .foregroundStyle(MeshDropColor.textMuted)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 4)
+                case .about:
+                    aboutPane
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 22)
+            .padding(.horizontal, 26)
+            .padding(.top, 6)
+            .padding(.bottom, 26)
+            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(MeshDropColor.background)
         .onAppear {
             if displayNameEdit.isEmpty { displayNameEdit = state.displayName }
-            // 以系统真实登录项状态回显（用户可能在系统设置里手动改过）。
             launchAtLogin = LoginItemManager.isEnabled
         }
         .alert(
@@ -203,6 +79,427 @@ struct SettingsPage: View {
             Button("common.close", role: .cancel) { pathSelectionError = nil }
         } message: {
             Text(pathSelectionError ?? "")
+        }
+    }
+
+    private var paneSegmentedCapsule: some View {
+        HStack(spacing: 4) {
+            ForEach(Pane.allCases) { pane in
+                let active = selectedPane == pane
+                Button {
+                    withAnimation(.spring(response: 0.25, dampingFraction: 0.86)) {
+                        selectedPane = pane
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: pane.icon)
+                            .font(.system(size: 11.5, weight: .semibold))
+                        Text(pane.rawValue)
+                            .font(MeshDropFont.body(size: 12, weight: .semibold))
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .foregroundStyle(active ? Color.white : MeshDropColor.textSecondary)
+                    .background {
+                        if active {
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color(hex: 0x0284C7), Color(hex: 0x0EA5E9)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .shadow(color: Color(hex: 0x0284C7, opacity: 0.25), radius: 5, x: 0, y: 2)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(4)
+        .waterDroplet(cornerRadius: 15, elevated: false)
+    }
+
+    // MARK: - 1. 通用
+
+    private var generalPane: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            cardSection(String(localized: "settings.section.visibility")) {
+                rowItem(String(localized: "settings.displayName")) {
+                    HStack(spacing: 8) {
+                        TextField("", text: $displayNameEdit)
+                            .textFieldStyle(.plain)
+                            .font(MeshDropFont.body(size: 13, weight: .medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .frame(width: 210)
+                            .waterDroplet(cornerRadius: 10, elevated: false)
+                            .onSubmit { state.applyDisplayName(displayNameEdit) }
+
+                        if displayNameEdit.trimmingCharacters(in: .whitespacesAndNewlines) != state.displayName {
+                            SettingsActionPill(title: "保存", icon: "checkmark", style: .primary) {
+                                state.applyDisplayName(displayNameEdit)
+                            }
+                        }
+                    }
+                }
+                rowDivider
+                toggleRow(String(localized: "settings.visibleOnLan"), on: $engine.visibleOnLan)
+                rowDivider
+                toggleRow(String(localized: "settings.pairedOnly"), on: $engine.trustedOnly)
+                rowDivider
+                rowItem(String(localized: "settings.deviceType")) {
+                    Text("macOS")
+                        .font(MeshDropFont.mono(size: 12, weight: .semibold))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                }
+            }
+
+            cardSection(String(localized: "settings.section.behavior")) {
+                toggleRow(String(localized: "settings.behavior.launchAtLogin"), on: Binding(
+                    get: { launchAtLogin },
+                    set: { newValue in
+                        LoginItemManager.setEnabled(newValue)
+                        launchAtLogin = LoginItemManager.isEnabled || newValue
+                    }
+                ))
+                rowDivider
+                toggleRow("入站系统通知", on: $engine.notificationsEnabled)
+                rowDivider
+                rowItem(String(localized: "settings.behavior.keepHistoryDays")) {
+                    Text(String(format: String(localized: "settings.behavior.keepHistoryDays.value"), keepHistoryDays))
+                        .font(MeshDropFont.mono(size: 12, weight: .semibold))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                }
+            }
+        }
+    }
+
+    // MARK: - 2. 网络与跨网段直连
+
+    private var networkPane: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            cardSection("传输通道") {
+                rowItem("首选路由") {
+                    HStack(spacing: 4) {
+                        ForEach(TransferRoute.allCases) { route in
+                            let selected = engine.preferredRoute == route
+                            Button {
+                                engine.preferredRoute = route
+                            } label: {
+                                Text(route.title)
+                                    .font(MeshDropFont.body(size: 11.5, weight: .semibold))
+                                    .foregroundStyle(selected ? Color.white : MeshDropColor.textSecondary)
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 5)
+                                    .background {
+                                        if selected {
+                                            Capsule().fill(MeshDropColor.accent)
+                                        }
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(3)
+                    .waterDroplet(cornerRadius: 14, elevated: false)
+                }
+                rowDivider
+                toggleRow("启用蓝牙近场发现与传输", on: $engine.bluetoothEnabled)
+                rowDivider
+                rowItem("局域网 IPv4") {
+                    Text(state.localIPSummary)
+                        .font(MeshDropFont.mono(size: 12, weight: .semibold))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                        .textSelection(.enabled)
+                }
+            }
+
+            cardSection("跨网段 / IP 单播直连") {
+                if !RegionCompliance.isMainlandChina {
+                    rowItem("活跃虚拟网卡") {
+                        if engine.vpnAddresses.isEmpty {
+                            Text("未检测到")
+                                .font(MeshDropFont.mono(size: 11.5))
+                                .foregroundStyle(MeshDropColor.textMuted)
+                        } else {
+                            HStack(spacing: 6) {
+                                ForEach(engine.vpnAddresses, id: \.self) { ip in
+                                    Chip(text: ip, tone: .lime, mono: true)
+                                }
+                            }
+                        }
+                    }
+                    rowDivider
+                }
+
+                rowItem("直连监听端口") {
+                    Text("TCP 9580 · UDP 9581")
+                        .font(MeshDropFont.mono(size: 11.5, weight: .semibold))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                }
+                rowDivider
+
+                HStack(spacing: 8) {
+                    TextField("输入对端跨网段 IP 或内网主机名", text: $vpnPeerInput)
+                        .textFieldStyle(.plain)
+                        .font(MeshDropFont.mono(size: 12))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .waterDroplet(cornerRadius: 11, elevated: false)
+                        .onSubmit(addVPNPeer)
+
+                    SettingsActionPill(
+                        title: "添加节点",
+                        icon: "plus",
+                        style: .primary,
+                        disabled: vpnPeerInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                        action: addVPNPeer
+                    )
+
+                    SettingsActionPill(title: "立即探测", icon: "arrow.clockwise", style: .normal) {
+                        engine.probeVPNPeersNow()
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+                ForEach(engine.vpnPeers, id: \.self) { peer in
+                    rowDivider
+                    HStack(spacing: 10) {
+                        Image(systemName: "network")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(MeshDropColor.accent)
+                        Text(peer)
+                            .font(MeshDropFont.mono(size: 12, weight: .medium))
+                            .foregroundStyle(MeshDropColor.textPrimary)
+                        Spacer()
+                        SettingsActionPill(title: "移除", icon: "trash", style: .destructive) {
+                            engine.removeVPNPeer(peer)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                }
+            }
+        }
+    }
+
+    // MARK: - 3. 接收与剪贴板
+
+    private var receivePane: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            cardSection(String(localized: "settings.section.receive")) {
+                toggleRow(String(localized: "settings.receive.autoAcceptTrusted"), on: $engine.autoAcceptFromTrusted)
+                rowDivider
+                rowItem(String(localized: "settings.receive.defaultPath")) {
+                    HStack(spacing: 8) {
+                        Text(receiveDirectoryDisplayPath)
+                            .font(MeshDropFont.mono(size: 11.5))
+                            .foregroundStyle(MeshDropColor.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .frame(maxWidth: 260, alignment: .trailing)
+                        SettingsActionPill(title: String(localized: "settings.receive.changePath"), icon: "folder.badge.gearshape") {
+                            chooseReceiveDirectory()
+                        }
+                        SettingsActionPill(title: "打开", icon: "arrow.up.forward.app") {
+                            NSWorkspace.shared.open(engine.receiveDirectoryURL)
+                        }
+                    }
+                }
+            }
+
+            cardSection(String(localized: "settings.section.clipboard")) {
+                toggleRow(String(localized: "settings.clipboard.enableSync"), on: $engine.clipboardSyncEnabled)
+                rowDivider
+                toggleRow(String(localized: "settings.clipboard.autoCopy"), on: $engine.autoCopyReceivedText)
+                rowDivider
+                rowItem(String(localized: "settings.clipboard.keepDuration")) {
+                    Text("settings.clipboard.keepDuration.value")
+                        .font(MeshDropFont.mono(size: 12))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                }
+            }
+        }
+    }
+
+    // MARK: - 4. 安全与信任
+
+    private var securityPane: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            cardSection(String(localized: "settings.section.security")) {
+                rowItem(String(localized: "settings.security.fingerprint")) {
+                    Text(state.localFingerprintFull)
+                        .font(MeshDropFont.mono(size: 11))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                        .textSelection(.enabled)
+                        .multilineTextAlignment(.trailing)
+                }
+                rowDivider
+                HStack(spacing: 10) {
+                    SettingsActionPill(title: String(localized: "settings.security.copyFingerprint"), icon: "doc.on.doc") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(state.localFingerprintFull, forType: .string)
+                    }
+                    SettingsActionPill(title: String(localized: "settings.security.resetIdentity"), icon: "arrow.counterclockwise", style: .destructive) {
+                        confirmingReset = true
+                    }
+                    .confirmationDialog(
+                        "settings.security.resetIdentity.confirm.title",
+                        isPresented: $confirmingReset,
+                        titleVisibility: .visible
+                    ) {
+                        Button("settings.security.resetIdentity.confirm.button", role: .destructive) {
+                            ShareEngine.shared.resetIdentity()
+                        }
+                        Button("common.cancel", role: .cancel) {}
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+            }
+
+            cardSection("已信任设备 (\(state.engineTrusted.count))") {
+                if state.engineTrusted.isEmpty {
+                    Text("trust.empty")
+                        .font(MeshDropFont.body(size: 12.5))
+                        .foregroundStyle(MeshDropColor.textMuted)
+                        .padding(16)
+                } else {
+                    ForEach(Array(state.engineTrusted.enumerated()), id: \.element.id) { idx, trusted in
+                        if idx > 0 { rowDivider }
+                        HStack(spacing: 10) {
+                            Image(systemName: "checkmark.shield.fill")
+                                .foregroundStyle(MeshDropColor.online)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(trusted.name)
+                                    .font(MeshDropFont.body(size: 13, weight: .semibold))
+                                    .foregroundStyle(MeshDropColor.textPrimary)
+                                Text(trusted.fingerprint)
+                                    .font(MeshDropFont.mono(size: 10.5))
+                                    .foregroundStyle(MeshDropColor.textMuted)
+                            }
+                            Spacer()
+                            SettingsActionPill(title: String(localized: "trust.revoke"), icon: "shield.slash", style: .destructive) {
+                                state.revokeTrust(fingerprint: trusted.id)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 5. 关于
+
+    private var aboutPane: some View {
+        cardSection(String(localized: "settings.section.about")) {
+            HStack(spacing: 16) {
+                MeshDropMark(size: 54)
+                VStack(alignment: .leading, spacing: 4) {
+                    MeshDropWordmark(size: 24)
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2")")
+                        .font(MeshDropFont.mono(size: 11.5, weight: .semibold))
+                        .foregroundStyle(MeshDropColor.textSecondary)
+                    Text("about.tagline")
+                        .font(MeshDropFont.body(size: 12))
+                        .foregroundStyle(MeshDropColor.textMuted)
+                    Text("about.copyright")
+                        .font(MeshDropFont.mono(size: 10.5))
+                        .foregroundStyle(MeshDropColor.textMuted)
+                }
+                Spacer()
+            }
+            .padding(18)
+            rowDivider
+            aboutLinkRow(String(localized: "settings.about.website"), destination: MeshDropLinks.websiteURL)
+            rowDivider
+            aboutLinkRow(String(localized: "settings.about.support"), destination: MeshDropLinks.supportURL)
+            rowDivider
+            aboutLinkRow(String(localized: "settings.about.privacy"), destination: MeshDropLinks.privacyPolicyURL)
+        }
+    }
+
+    private func aboutLinkRow(_ label: String, destination: URL) -> some View {
+        Link(destination: destination) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(label)
+                    .font(MeshDropFont.body(size: 13, weight: .medium))
+                    .foregroundStyle(MeshDropColor.textPrimary)
+                Spacer(minLength: 12)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(MeshDropColor.textSecondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 统一卡片与控件辅助
+
+    @ViewBuilder
+    private func cardSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(MeshDropFont.body(size: 12, weight: .bold))
+                .foregroundStyle(MeshDropColor.textMuted)
+                .padding(.leading, 4)
+
+            VStack(alignment: .leading, spacing: 0) {
+                content()
+            }
+            .waterDroplet(cornerRadius: 20, elevated: false)
+        }
+    }
+
+    @ViewBuilder
+    private func rowItem<Trailing: View>(_ label: String, @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(label)
+                .font(MeshDropFont.body(size: 13, weight: .medium))
+                .foregroundStyle(MeshDropColor.textPrimary)
+            Spacer(minLength: 12)
+            trailing()
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+    }
+
+    @ViewBuilder
+    private func toggleRow(_ label: String, on: Binding<Bool>) -> some View {
+        HStack {
+            Text(label)
+                .font(MeshDropFont.body(size: 13, weight: .medium))
+                .foregroundStyle(MeshDropColor.textPrimary)
+            Spacer()
+            MeshToggle(on: on)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
+    }
+
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(MeshDropColor.divider.opacity(0.6))
+            .frame(height: 1)
+            .padding(.horizontal, 16)
+    }
+
+    private func addVPNPeer() {
+        let trimmed = vpnPeerInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if engine.addVPNPeer(trimmed) {
+            vpnPeerInput = ""
         }
     }
 
@@ -228,126 +525,85 @@ struct SettingsPage: View {
             pathSelectionError = error.localizedDescription
         }
     }
+}
 
-    @ViewBuilder
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .meshTag()
-                .foregroundStyle(MeshDropColor.textMuted)
-            VStack(alignment: .leading, spacing: 1) {
-                content()
+/// 设置页统一冰川胶囊按钮（全页面操作按钮高度、圆角、边框与色彩语义一致）。
+struct SettingsActionPill: View {
+    enum Style { case normal, primary, destructive }
+
+    let title: String
+    var icon: String? = nil
+    var style: Style = .normal
+    var disabled: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                Text(title)
+                    .font(MeshDropFont.body(size: 12, weight: .semibold))
             }
-            .padding(2)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(MeshDropColor.cardBg)
-            )
-        }
-    }
-
-    @ViewBuilder
-    private func field<T: View>(_ label: String, trailing: T) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label)
-                .font(MeshDropFont.body(size: 12.5))
-                .foregroundStyle(MeshDropColor.textPrimary)
-            Spacer(minLength: 12)
-            trailing
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-
-    @ViewBuilder
-    private func toggle(_ label: String, on: Binding<Bool>) -> some View {
-        HStack {
-            Text(label)
-                .font(MeshDropFont.body(size: 12.5))
-                .foregroundStyle(MeshDropColor.textPrimary)
-            Spacer()
-            MeshToggle(on: on)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-
-    /// 开关 + 下方小字说明（如「重启后生效」），交互正常。
-    @ViewBuilder
-    private func noteToggle(_ label: String, on: Binding<Bool>, note: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(MeshDropFont.body(size: 12.5))
-                    .foregroundStyle(MeshDropColor.textPrimary)
-                Text(note)
-                    .font(MeshDropFont.mono(size: 10))
-                    .foregroundStyle(MeshDropColor.textMuted)
+            .foregroundStyle(foregroundColor)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background {
+                switch style {
+                case .primary:
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: 0x0284C7), Color(hex: 0x0EA5E9)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                case .destructive:
+                    Capsule(style: .continuous)
+                        .fill(.clear)
+                        .dropletCapsule(tint: MeshDropColor.error)
+                case .normal:
+                    Capsule(style: .continuous)
+                        .fill(.clear)
+                        .dropletCapsule()
+                }
             }
-            Spacer()
-            MeshToggle(on: on)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.45 : 1)
     }
 
-    /// 永远开启且不可关闭的安全开关：保持开态、禁用交互、给出原因说明，
-    /// 不留「可关」的危险假象（如关闭 TOFU 会自动信任陌生设备）。
-    @ViewBuilder
-    private func lockedOnToggle(_ label: String, note: String) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(label)
-                    .font(MeshDropFont.body(size: 12.5))
-                    .foregroundStyle(MeshDropColor.textPrimary)
-                Text(note)
-                    .font(MeshDropFont.mono(size: 10))
-                    .foregroundStyle(MeshDropColor.textMuted)
-            }
-            Spacer()
-            MeshToggle(on: .constant(true))
-                .opacity(0.55)
-                .allowsHitTesting(false)
+    private var foregroundColor: Color {
+        switch style {
+        case .primary:     return .white
+        case .destructive: return MeshDropColor.error
+        case .normal:      return MeshDropColor.textPrimary
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-
-    /// 受前置条件门控的开关：`enabled=false` 时灰显锁定（仍展示当前持久化值，但不可改），
-    /// 避免「已开但当前无效」的错觉。用于「陌生设备自动接受」依赖「关闭接收前验证」。
-    @ViewBuilder
-    private func gatedToggle(_ label: String, on: Binding<Bool>, enabled: Bool) -> some View {
-        HStack {
-            Text(label)
-                .font(MeshDropFont.body(size: 12.5))
-                .foregroundStyle(enabled ? MeshDropColor.textPrimary : MeshDropColor.textMuted)
-            Spacer()
-            MeshToggle(on: on)
-                .opacity(enabled ? 1 : 0.4)
-                .allowsHitTesting(enabled)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
     }
 }
 
-/// 自定义 lime 风格 toggle。
+/// 冰川水滴统一开关组件。
 struct MeshToggle: View {
     @Binding var on: Bool
 
     var body: some View {
         ZStack(alignment: on ? .trailing : .leading) {
             Capsule()
-                .fill(on ? MeshDropColor.lime : MeshDropColor.divider)
-                .frame(width: 38, height: 22)
+                .fill(on ? MeshDropColor.accent : MeshDropColor.divider)
+                .frame(width: 40, height: 22)
             Circle()
                 .fill(.white)
                 .frame(width: 18, height: 18)
                 .padding(2)
-                .shadow(color: MeshDropColor.ink12, radius: 1)
+                .shadow(color: MeshDropColor.ink12, radius: 1.5, x: 0, y: 1)
         }
+        .contentShape(Capsule())
         .onTapGesture {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
                 on.toggle()
             }
         }

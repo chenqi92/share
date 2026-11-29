@@ -20,10 +20,21 @@ export interface WireDevice {
   kind: DeviceKind
   model?: string
   ip?: string
+  endpoint?: string
+  hostPort?: string
+  route?: 'lan' | 'vpn' | 'direct'
+  vpn?: boolean
   rttMs?: number
   online: boolean
   trusted: boolean
   busy?: boolean
+}
+
+export interface WireVpnStatus {
+  enabled?: boolean
+  interfaceName?: string
+  ip?: string
+  peers?: string[]
 }
 
 export interface WirePairing {
@@ -47,6 +58,7 @@ export interface WireOffer {
 export interface WireHistoryItem {
   id: string
   direction: 'sent' | 'received'
+  peerId?: string
   peerName: string
   kind: 'text' | 'file' | 'files'
   text?: string
@@ -95,6 +107,7 @@ export interface StateSnapshot {
       ip: string
       hostIp: string
     }
+    vpn?: WireVpnStatus
   }
 }
 
@@ -111,6 +124,7 @@ type WsEvent =
   | { v: 1; type: 'transfer_done'; payload: { id: string; ok: boolean; error?: string } }
   | { v: 1; type: 'history_added' | 'history_updated'; payload: WireHistoryItem }
   | { v: 1; type: 'clipboard_received'; payload: WireClipboardItem }
+  | { v: 1; type: 'vpn_status' | 'vpn_updated'; payload: WireVpnStatus }
 
 type CmdAck = {
   v: 1
@@ -122,7 +136,7 @@ type CmdAck = {
 
 // ---------- adapters: wire -> UI shape (lib/mockData.ts) ----------
 
-const PALETTE = ['#FFB4A1', '#B7E5C8', '#C7B8FF', '#FFD970', '#9AD0FF', '#F2B5D4', '#A8E8E8']
+const PALETTE = ['#7DD3FC', '#6EE7B7', '#A5B4FC', '#67E8F9', '#93C5FD', '#C4B5FD', '#5EEAD4']
 
 function colorFor(id: string): string {
   let h = 0
@@ -142,8 +156,15 @@ function adaptKind(k: WireDevice['kind']): DeviceKind {
   return k as DeviceKind
 }
 
+function isCgnatVpnIp(ip?: string): boolean {
+  if (!ip) return false
+  // Tailscale / WireGuard CGNAT 100.64.0.0/10
+  return /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(ip)
+}
+
 export function adaptDevice(w: WireDevice): MeshDevice {
   const id = w.id
+  const isVpn = Boolean(w.vpn || w.route === 'vpn' || w.route === 'direct' || isCgnatVpnIp(w.ip))
   return {
     id,
     name: w.model ? `${w.displayName} · ${w.model}` : w.displayName,
@@ -157,6 +178,8 @@ export function adaptDevice(w: WireDevice): MeshDevice {
     rtt: w.rttMs ?? 0,
     online: w.online,
     paired: w.trusted,
+    isVpn,
+    endpoint: w.hostPort ?? w.endpoint ?? w.ip,
   }
 }
 
@@ -185,17 +208,30 @@ export function adaptHistory(h: WireHistoryItem): HistoryEntry {
   const status: HistoryEntry['status'] = h.status === 'queued' || h.status === 'waiting' ? 'queued'
     : h.status === 'sending' || h.status === 'receiving' ? 'transferring'
     : h.ok ? 'done' : 'failed'
+  const total = first?.sizeBytes ?? 0
+  const progress = status === 'transferring' && total > 0
+    ? Math.min(100, Math.round(((h.bytesTransferred ?? 0) / total) * 100))
+    : undefined
   if (h.kind === 'text') {
-    return { id: h.id, dir, peer: h.peerName, time: timeOf(h.completedAt), kind: 'text', content: h.text ?? '', status }
+    return {
+      id: h.id, dir, peer: h.peerName, peerId: h.peerId, time: timeOf(h.completedAt),
+      kind: 'text', content: h.text ?? '', status, error: h.error,
+    }
   }
   if (h.kind === 'files' && (h.files?.length ?? 0) > 1) {
-    return { id: h.id, dir, peer: h.peerName, time: timeOf(h.completedAt), kind: 'image', count: h.files!.length, status }
+    return {
+      id: h.id, dir, peer: h.peerName, peerId: h.peerId, time: timeOf(h.completedAt),
+      kind: 'image', name: first?.name, size: formatBytes(first?.sizeBytes), sizeBytes: first?.sizeBytes,
+      ext: extOf(first?.name), mime: first?.mime, files: h.files, count: h.files!.length,
+      progress, status, error: h.error,
+    }
   }
   return {
-    id: h.id, dir, peer: h.peerName, time: timeOf(h.completedAt),
+    id: h.id, dir, peer: h.peerName, peerId: h.peerId, time: timeOf(h.completedAt),
     kind: 'file',
-    name: first?.name, size: formatBytes(first?.sizeBytes), ext: extOf(first?.name),
-    status,
+    name: first?.name, size: formatBytes(first?.sizeBytes), sizeBytes: first?.sizeBytes,
+    ext: extOf(first?.name), mime: first?.mime, files: h.files,
+    progress, status, error: h.error,
   }
 }
 
@@ -208,7 +244,9 @@ export function adaptHistoryTransfer(h: WireHistoryItem): TransferRow {
   return {
     id: h.id, name: file?.name ?? h.text ?? '', size: formatBytes(total), ext: extOf(file?.name),
     from: h.direction === 'sent' ? '我' : h.peerName,
-    to: h.direction === 'sent' ? h.peerName : '我', state,
+    to: h.direction === 'sent' ? h.peerName : '我',
+    peerId: h.peerId,
+    state,
     progress: h.ok ? 100 : total > 0 ? Math.min(100, Math.round((h.bytesTransferred ?? 0) / total * 100)) : 0,
     totalBytes: total,
     statusDetail: h.status === 'waiting' ? i18n.t('transfer.waitingApproval')
@@ -221,10 +259,13 @@ export function adaptOffer(o: WireOffer): PendingOffer {
   return {
     id: o.id,
     peer: o.peerName,
+    peerId: o.peerId,
     deviceName: o.peerName,
     fileName: f?.name ?? i18n.t('engine.textPayload'),
     fileSize: formatBytes(f?.sizeBytes),
     ext: extOf(f?.name),
+    mime: f?.mime,
+    files: o.files,
     note: o.noteText,
     receivedAt: 'just now',
   }
@@ -346,6 +387,7 @@ export interface EngineListener {
   onHistoryAdded?(h: WireHistoryItem): void
   onHistoryUpdated?(h: WireHistoryItem): void
   onClipboardReceived?(c: WireClipboardItem): void
+  onVpnStatus?(v: WireVpnStatus): void
   onConn?(s: EngineConnState): void
 }
 
@@ -590,6 +632,14 @@ export class GatewayClient {
   cancelTransfer(itemId: string): Promise<CmdAck> { return this.cmd('cancel_transfer', { itemId }) }
   /** 重发失败 / 取消的发送项；server 端解析 itemId 后调 engine.retryTransfer（源文件不可用时返回 ok:false）。 */
   retryTransfer(itemId: string): Promise<CmdAck> { return this.cmd('retry_transfer', { itemId }) }
+  addVpnPeer(hostPort: string): Promise<CmdAck> {
+    const clean = hostPort.trim()
+    return this.cmd('add_vpn_peer', { hostPort: clean, address: clean })
+  }
+  removeVpnPeer(hostPort: string): Promise<CmdAck> {
+    const clean = hostPort.trim()
+    return this.cmd('remove_vpn_peer', { hostPort: clean, address: clean })
+  }
   getState(): Promise<CmdAck> { return this.cmd('get_state', {}) }
 
   // -------- internals --------
@@ -658,6 +708,8 @@ export class GatewayClient {
         case 'history_added': l.onHistoryAdded?.(ev.payload); break
         case 'history_updated': l.onHistoryUpdated?.(ev.payload); break
         case 'clipboard_received': l.onClipboardReceived?.(ev.payload); break
+        case 'vpn_status':
+        case 'vpn_updated': l.onVpnStatus?.(ev.payload); break
       }
     }
   }

@@ -5,14 +5,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ctrl="using:MeshDrop.Views.Controls">
     <UserControl.Resources>
+        <!-- Windows 11 Fluent SettingsCard Grouped Container -->
         <Style x:Key="SettingsSection" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
-            <Setter Property="BorderBrush" Value="{ThemeResource MdLineBrush}"/>
+            <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="12"/>
         </Style>
         <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="2,0,0,0"/>
         </Style>
@@ -22,29 +23,32 @@
             <Setter Property="Background" Value="{ThemeResource MdLineBrush}"/>
         </Style>
     </UserControl.Resources>
-    <Grid Background="{ThemeResource MdPaperBrush}">
-        <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto" Padding="28,24,28,32">
-            <StackPanel Spacing="28" MaxWidth="840" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="6">
-                    <TextBlock x:Uid="settings/title" FontSize="28" FontWeight="Bold"
-                               FontFamily="{StaticResource MdDisplayFontFamily}"/>
-                    <TextBlock x:Uid="settings/subtitle" FontSize="13"
-                               Foreground="{ThemeResource MdInk60Brush}" TextWrapping="Wrap"/>
-                </StackPanel>
 
-                <StackPanel Spacing="10">
+    <Grid Background="Transparent">
+        <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
+            <StackPanel Spacing="22" MaxWidth="840" HorizontalAlignment="Stretch">
+                <TextBlock x:Uid="settings/title" FontSize="28" FontWeight="Bold"
+                           FontFamily="{StaticResource MdDisplayFontFamily}"/>
+
+                <!-- Visibility & Identity -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/visibilityTag" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}">
                         <StackPanel>
-                            <StackPanel Padding="20,18" Spacing="8">
-                                <TextBlock x:Name="DeviceNameLabel" x:Uid="settings/displayName" FontSize="14" FontWeight="SemiBold"/>
-                                <TextBox Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay}"
-                                         MaxWidth="400" HorizontalAlignment="Stretch" MinHeight="36"
-                                         CornerRadius="6" AutomationProperties.LabeledBy="{Binding ElementName=DeviceNameLabel}"/>
-                                <TextBlock x:Uid="settings/visibilityHint" FontSize="12"
-                                           Foreground="{ThemeResource MdInk60Brush}" TextWrapping="Wrap"/>
-                            </StackPanel>
+                            <Grid Padding="20,16" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE7F8;" FontSize="18" Foreground="{ThemeResource MdLimeBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" x:Name="DeviceNameLabel" x:Uid="settings/displayName" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox Grid.Column="2"
+                                         Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay}"
+                                         Width="260" MinHeight="34"
+                                         CornerRadius="8" AutomationProperties.LabeledBy="{Binding ElementName=DeviceNameLabel}"/>
+                            </Grid>
                             <Border Style="{StaticResource SettingDivider}"/>
                             <ctrl:SettingsToggleRow x:Uid="settings/visibleRow" IsOn="{x:Bind ViewModel.Visible, Mode=TwoWay}"/>
                             <Border Style="{StaticResource SettingDivider}"/>
@@ -53,7 +57,102 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="10">
+                <!-- VPN & Direct Connect (UDP 9581 / TCP 9580) -->
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="settings/vpnTag" Style="{StaticResource SectionTitle}"/>
+                    <Border Style="{StaticResource SettingsSection}">
+                        <StackPanel>
+                            <Grid Padding="20,16" ColumnSpacing="16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE774;" FontSize="18" Foreground="{ThemeResource MdLimeBrush}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock x:Uid="settings/vpnLocalLabel" FontSize="14" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{x:Bind ViewModel.VpnIpsSummary, Mode=OneWay}"
+                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                               FontSize="12"
+                                               Foreground="{ThemeResource MdInk60Brush}"
+                                               IsTextSelectionEnabled="True"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <Button Grid.Column="2"
+                                        Click="OnRescanVpnClick"
+                                        Style="{StaticResource MdOutlineButtonStyle}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Uid="settings/vpnRescan"/>
+                                </Button>
+                            </Grid>
+
+                            <Border Style="{StaticResource SettingDivider}"/>
+
+                            <StackPanel Padding="20,16" Spacing="10">
+                                <Grid ColumnSpacing="10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="VpnPeerBox"
+                                             Grid.Column="0"
+                                             x:Uid="settings/vpnInput"
+                                             Text="{x:Bind ViewModel.NewVpnPeer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             KeyDown="OnVpnPeerKeyDown"
+                                             CornerRadius="8"
+                                             MinHeight="36"/>
+                                    <Button Grid.Column="1"
+                                            Click="OnAddVpnPeerClick"
+                                            Style="{StaticResource MdAccentButtonStyle}"
+                                            MinHeight="36">
+                                        <TextBlock x:Uid="settings/vpnAdd"/>
+                                    </Button>
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.VpnPeers, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="6"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border CornerRadius="8"
+                                                    Background="{ThemeResource MdInk06Brush}"
+                                                    BorderBrush="{ThemeResource MdLineBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="12,7,10,7">
+                                                <Grid ColumnSpacing="10">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{x:Bind}"
+                                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                                               FontSize="12"
+                                                               VerticalAlignment="Center"
+                                                               IsTextSelectionEnabled="True"/>
+                                                    <Button Grid.Column="1"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnRemoveVpnPeerClick"
+                                                            Style="{StaticResource MdOutlineButtonStyle}"
+                                                            Foreground="{ThemeResource MdErrorBrush}"
+                                                            Padding="10,4,10,4">
+                                                        <TextBlock x:Uid="trust/revoke" FontSize="11"/>
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Receiving & Clipboard -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/receiveTitle" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}">
                         <StackPanel>
@@ -61,10 +160,11 @@
                             <Border Style="{StaticResource SettingDivider}"/>
                             <Grid Padding="20,16" ColumnSpacing="16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <StackPanel Spacing="6" VerticalAlignment="Center">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
                                     <TextBlock x:Uid="settings/receiveDir" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Text="{x:Bind ViewModel.ReceiveDir}" IsTextSelectionEnabled="True"
-                                               FontSize="12" Foreground="{ThemeResource MdInk60Brush}" TextWrapping="Wrap"/>
+                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                               FontSize="11" Foreground="{ThemeResource MdInk60Brush}" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <Button Grid.Column="1" x:Uid="settings/openFolder" Click="OnOpenReceiveFolder"
                                         Style="{StaticResource MdOutlineButtonStyle}" VerticalAlignment="Center" MinHeight="36"/>
@@ -75,7 +175,8 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="10">
+                <!-- System Integration -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/systemTitle" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}">
                         <StackPanel>
@@ -86,7 +187,8 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="10">
+                <!-- Web Gateway -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/webAccessTag" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}">
                         <StackPanel>
@@ -95,30 +197,28 @@
                             <StackPanel Padding="20,16" Spacing="12">
                                 <StackPanel Spacing="4">
                                     <TextBlock x:Uid="settings/webUrlLabel" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
-                                    <TextBlock Text="{x:Bind ViewModel.WebGatewayUrl, Mode=OneWay}" FontSize="14"
+                                    <TextBlock Text="{x:Bind ViewModel.WebGatewayUrl, Mode=OneWay}" FontSize="13"
+                                               FontFamily="{StaticResource MdMonoFontFamily}"
                                                IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <StackPanel Spacing="4">
                                     <TextBlock x:Uid="settings/pairingCodeLabel" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
                                     <TextBlock Text="{x:Bind ViewModel.WebGatewayPairingCode, Mode=OneWay}" FontSize="22"
+                                               Foreground="{ThemeResource MdLimeBrush}"
                                                FontWeight="SemiBold" FontFamily="{StaticResource MdMonoFontFamily}"
                                                IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <TextBlock x:Uid="settings/certHint" FontSize="12"
-                                           Foreground="{ThemeResource MdInk60Brush}" TextWrapping="Wrap"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="10">
+                <!-- Security -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/securityTag" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}">
                         <StackPanel>
-                            <StackPanel Padding="20,18" Spacing="10">
-                                <TextBlock x:Uid="settings/transportLabel" FontSize="14" FontWeight="SemiBold"/>
-                                <TextBlock x:Uid="settings/transportHint" FontSize="12" TextWrapping="Wrap"
-                                           Foreground="{ThemeResource MdInk60Brush}"/>
+                            <StackPanel Padding="20,18" Spacing="8">
                                 <TextBlock x:Uid="settings/fingerprintLabel" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
                                 <TextBlock Text="{x:Bind ViewModel.Fingerprint}" FontSize="13" TextWrapping="Wrap"
                                            FontFamily="{StaticResource MdMonoFontFamily}" IsTextSelectionEnabled="True"/>
@@ -131,27 +231,26 @@
                     </Border>
                 </StackPanel>
 
-                <StackPanel Spacing="10">
+                <!-- About -->
+                <StackPanel Spacing="8">
                     <TextBlock x:Uid="settings/aboutTag" Style="{StaticResource SectionTitle}"/>
                     <Border Style="{StaticResource SettingsSection}" Padding="20">
-                        <StackPanel Spacing="16">
+                        <StackPanel Spacing="14">
                             <StackPanel Orientation="Horizontal" Spacing="14">
-                                <Image Source="ms-appx:///Assets/AppIcon.png" Width="48" Height="48"/>
+                                <Image Source="ms-appx:///Assets/AppIcon.png" Width="44" Height="44"/>
                                 <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="MeshDrop" FontSize="22" FontWeight="SemiBold"/>
+                                    <TextBlock Text="MeshDrop" FontSize="20" FontWeight="SemiBold"/>
                                     <TextBlock Text="{x:Bind ViewModel.AppVersion}" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
                                 </StackPanel>
                             </StackPanel>
-                            <TextBlock x:Uid="settings/aboutScope" TextWrapping="Wrap" FontSize="14"/>
-                            <TextBlock x:Uid="settings/aboutCompatibility" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
-                            <StackPanel>
-                                <HyperlinkButton x:Uid="settings/appleStoreLink" NavigateUri="https://apps.apple.com/app/meshdrop/id6772689903" HorizontalAlignment="Left" Padding="0,8"/>
-                                <HyperlinkButton x:Uid="settings/releasesLink" NavigateUri="https://github.com/chenqi92/share/releases" HorizontalAlignment="Left" Padding="0,8"/>
-                                <HyperlinkButton x:Uid="settings/sourceLink" NavigateUri="https://github.com/chenqi92/share" HorizontalAlignment="Left" Padding="0,8"/>
-                                <HyperlinkButton x:Uid="settings/websiteLink" NavigateUri="https://kkape.com/tools/share" HorizontalAlignment="Left" Padding="0,8"/>
-                                <HyperlinkButton x:Uid="settings/privacyLink" NavigateUri="https://kkape.com/privacy/share/" HorizontalAlignment="Left" Padding="0,8"/>
+                            <TextBlock x:Uid="settings/aboutScope" TextWrapping="Wrap" FontSize="13"/>
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <HyperlinkButton x:Uid="settings/appleStoreLink" NavigateUri="https://apps.apple.com/app/meshdrop/id6772689903" Padding="0,4"/>
+                                <HyperlinkButton x:Uid="settings/releasesLink" NavigateUri="https://github.com/chenqi92/share/releases" Padding="0,4"/>
+                                <HyperlinkButton x:Uid="settings/sourceLink" NavigateUri="https://github.com/chenqi92/share" Padding="0,4"/>
+                                <HyperlinkButton x:Uid="settings/privacyLink" NavigateUri="https://palveni.com/tools/meshdrop/privacy" Padding="0,4"/>
                             </StackPanel>
-                            <Grid ColumnSpacing="16" RowSpacing="8">
+                            <Grid ColumnSpacing="16" RowSpacing="6">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <TextBlock x:Uid="settings/deviceLabel" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
@@ -159,7 +258,7 @@
                                 <TextBlock Grid.Row="1" x:Uid="settings/ipLabel" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
                                 <TextBlock Grid.Row="1" Grid.Column="1" Text="{x:Bind ViewModel.Ip, Mode=OneWay}" FontSize="12" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
                             </Grid>
-                            <TextBlock Text="© 2026 chenqi92 · MIT" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
+                            <TextBlock Text="© 2026 chenqi92 · MIT" FontSize="11" Foreground="{ThemeResource MdInk45Brush}"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>

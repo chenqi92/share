@@ -43,7 +43,9 @@ struct PendingShareResolverSheet: View {
                     Button(MD("pendingShare.later")) { dismiss() }
                 }
             }
+            .mdSheetSymmetricMargins()
         }
+        .presentationDragIndicator(.visible)
     }
 
     @ViewBuilder

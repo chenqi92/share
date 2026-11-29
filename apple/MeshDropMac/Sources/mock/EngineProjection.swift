@@ -34,7 +34,9 @@ extension MockDevice {
             initials: initials,
             os: osLabel,
             rtt: stableRtt(device.id),
-            online: online
+            online: online,
+            isVPN: device.isVPNPeer,
+            hostIP: device.directHost ?? ""
         )
     }
 }

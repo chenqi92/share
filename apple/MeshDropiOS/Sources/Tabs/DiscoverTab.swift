@@ -8,11 +8,15 @@ struct DiscoverTab: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var engine: ShareEngine
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.mdVerticalBarEdge) private var verticalBarEdge
     @State private var showFileImporter: Bool = false
     @State private var showPhotoPicker: Bool = false
+    @State private var showVPNSheet: Bool = false
     @State private var photoSelection: [PhotosPickerItem] = []
     @State private var quickNotice: QuickNotice?
     @State private var quickStatus: String?
+    @State private var containerSize: CGSize = CGSize(width: 390, height: 678)
+    @State private var activeDivisions: [CGRect] = []
 
     private var devices: [MockDevice] { engine.displayDevices }
     private var me: MockMe { engine.displaySelf }
@@ -20,32 +24,76 @@ struct DiscoverTab: View {
         engine.devices.first(where: { $0.id == state.selectedDeviceID }) ?? engine.devices.first
     }
 
+    private var arrangement: DuoLayoutPolicy.DiscoverArrangement {
+        DuoLayoutPolicy.discoverArrangement(containerSize: containerSize, divisions: activeDivisions)
+    }
+
+    private var radarDiameter: CGFloat {
+        DuoLayoutPolicy.discoverRadarDiameter(
+            containerSize: containerSize,
+            hasVerticalBar: verticalBarEdge != nil,
+            arrangement: arrangement
+        )
+    }
+
     var body: some View {
         ZStack {
-            (scheme == .dark ? MeshDropColor.dink : MeshDropColor.paper)
-                .ignoresSafeArea()
+            GlacierBackdrop()
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    topBar
-                    if let err = engine.lastError {
-                        errorBanner(err)
-                    }
-                    heroBlock
-                    radarBlock
-                    quickStripBlock
-                    deviceListBlock
-                    AsciiDivider("\(engine.routeLabel) · \(engine.isStarting ? MD("status.scanning") : MD("status.live"))")
-                    statusBar
-                    Spacer(minLength: 60)
+            Group {
+                switch arrangement {
+                case .stacked:
+                    stackedBody
+                case .sideBySide:
+                    sideBySideBody
+                case .tabletop(let foldY, let foldHeight):
+                    tabletopBody(foldY: foldY, foldHeight: foldHeight)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
             }
-            .refreshable { engine.refreshDiscovery() }
+        }
+        .onGeometryChange(for: DiscoverGeometrySnapshot.self) { proxy in
+            DiscoverGeometrySnapshot(
+                size: proxy.size,
+                divisions: MDReservedRegions.activeDivisions(in: proxy)
+            )
+        } action: { snapshot in
+            containerSize = snapshot.size
+            activeDivisions = snapshot.divisions
         }
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                MeshDropLockup(size: 17)
+            }
+            .mdHorizontalOnlyAxis()
+
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    showVPNSheet = true
+                } label: {
+                    MDToolbarIconLabel(MD("discovery.directConnect"), systemImage: "network.badge.shield.half.filled")
+                }
+                .popover(isPresented: $showVPNSheet) {
+                    VPNQuickConnectPopover(engine: engine)
+                        .presentationCompactAdaptation(.popover)
+                }
+
+                Button {
+                    engine.refreshDiscovery()
+                    engine.probeVPNPeersNow()
+                } label: {
+                    MDToolbarIconLabel(MD("discovery.refresh"), systemImage: "arrow.clockwise")
+                }
+                .disabled(engine.isStarting)
+
+                Button {
+                    state.showSettings = true
+                } label: {
+                    MDToolbarIconLabel(MD("me.action.settings.title"), systemImage: "gearshape")
+                }
+            }
+            .mdHighVisibilityPriority()
+        }
         .fileImporter(
             isPresented: $showFileImporter,
             allowedContentTypes: [.data],
@@ -61,7 +109,7 @@ struct DiscoverTab: View {
         .photosPicker(isPresented: $showPhotoPicker,
                       selection: $photoSelection,
                       maxSelectionCount: 0,
-                      matching: .images)
+                      matching: .any(of: [.images, .videos]))
         .onChange(of: photoSelection) { _, items in
             guard !items.isEmpty else { return }
             Task { await sendPickedPhotos(items) }
@@ -80,97 +128,160 @@ struct DiscoverTab: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - 自适应容器姿态
 
-    private var topBar: some View {
-        HStack {
-            MeshDropLockup(size: 18)
-            Spacer()
-            Button {
+    private var stackedBody: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: verticalBarEdge != nil ? 14 : 18) {
+                statusStrip
+                if let err = engine.lastError {
+                    errorBanner(err)
+                }
+                radarBlock
+                quickStripBlock
+                deviceListBlock
+                Spacer(minLength: 40)
+            }
+            .padding(.horizontal, 18)
+            .padding(.top, 6)
+        }
+        .refreshable {
+            engine.refreshDiscovery()
+            engine.probeVPNPeersNow()
+        }
+        .mdVerticalBarTitleEdge()
+    }
+
+    private var sideBySideBody: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(spacing: 10) {
+                statusStrip
+                radarBlock
+            }
+            .frame(maxWidth: containerSize.width * 0.45, maxHeight: .infinity)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let err = engine.lastError {
+                        errorBanner(err)
+                    }
+                    quickStripBlock
+                    deviceListBlock
+                    Spacer(minLength: 24)
+                }
+                .padding(.vertical, 8)
+            }
+            .refreshable {
                 engine.refreshDiscovery()
-            } label: {
-                Image(systemName: "arrow.clockwise")
+                engine.probeVPNPeersNow()
             }
-            .accessibilityLabel(MD("discovery.refresh"))
-            .disabled(engine.isStarting)
-            Chip(engine.isStarting ? MD("status.scanning") : MD("status.live"),
-                 tone: engine.isStarting ? .flame : .lime,
-                 mono: true, uppercased: true, icon: "circle.fill")
-            IconBtn("line.3.horizontal", size: 32, variant: .ghost) {
-                state.showSettings = true
+            .mdVerticalBarTitleEdge()
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func tabletopBody(foldY: CGFloat, foldHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 8) {
+                statusStrip
+                radarBlock
             }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity)
+            .frame(height: max(160, foldY), alignment: .center)
+
+            Color.clear.frame(height: max(8, foldHeight))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let err = engine.lastError {
+                        errorBanner(err)
+                    }
+                    quickStripBlock
+                    deviceListBlock
+                    Spacer(minLength: 24)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+            }
+            .refreshable {
+                engine.refreshDiscovery()
+                engine.probeVPNPeersNow()
+            }
+        }
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 8) {
+            Chip(engine.routeLabel, tone: .lime, mono: true)
+            Chip(
+                String(format: MD("live.count"), devices.filter(\.isOnline).count),
+                tone: .outline,
+                mono: true,
+                icon: "circle.fill"
+            )
+            Spacer()
         }
     }
 
     private func errorBanner(_ msg: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(MeshDropColor.flame)
-            Text(MD("discovery.error", msg))
-                .font(MeshDropFont.mono(11))
+                .foregroundStyle(MeshDropColor.error)
+            Text(msg)
+                .font(MeshDropFont.body(12))
                 .lineLimit(2)
             Spacer()
-            Button("×") { engine.clearLastError() }
-                .font(MeshDropFont.mono(14, weight: .bold))
-                .foregroundStyle(scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(MeshDropColor.flame.opacity(0.16))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(MeshDropColor.flame.opacity(0.6), lineWidth: 0.5)
-        )
-    }
-
-    private var heroBlock: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(MD("discovery.title"))
-                    .font(MeshDropFont.display(34, weight: .bold))
-                Text(MD("discovery.deviceCount", devices.filter(\.isOnline).count))
-                    .font(MeshDropFont.mono(14, weight: .semibold))
-                    .foregroundStyle(MeshDropColor.flame)
+            Button {
+                engine.clearLastError()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
             }
-            HStack(spacing: 6) {
-                Text(MD("discovery.subtitle"))
-                    .font(MeshDropFont.display(20, weight: .semibold))
-                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-                Spacer()
-            }
-            Text("\(engine.isStarting ? MD("status.scanning") : MD("status.ready")) · \(engine.routeLabel)")
-                .font(MeshDropFont.mono(11))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.45) : MeshDropColor.ink45)
-                .tracking(0.5)
-                .padding(.top, 2)
+            .buttonStyle(.plain)
         }
+        .padding(12)
+        .liquidGlass(.rect(14), tint: MeshDropColor.error)
     }
 
     private var radarBlock: some View {
         HStack {
-            Spacer()
-            Radar(devices: devices.filter(\.isOnline), mode: .sweep,
-                  selectedDevice: state.selectedDeviceDisplay(engine: engine),
-                  meIP: me.ip, diameter: 300)
-            Spacer()
+            Spacer(minLength: 0)
+            Radar(
+                devices: devices.filter(\.isOnline),
+                mode: .sweep,
+                selectedDevice: state.selectedDeviceDisplay(engine: engine),
+                meIP: me.ip,
+                diameter: radarDiameter,
+                onSelect: { d in
+                    state.openChat(with: d, inCompact: true)
+                }
+            )
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 2)
     }
 
     @ViewBuilder
     private var deviceListBlock: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AsciiDivider(MD("discovery.devices.count", devices.count))
             if devices.isEmpty {
-                emptyDeviceCard
+                VStack(spacing: 8) {
+                    Image(systemName: "wave.3.right")
+                        .font(.system(size: 24, weight: .light))
+                        .foregroundStyle(MeshDropColor.lime)
+                    Text(MD("discovery.devices.empty.title"))
+                        .font(MeshDropFont.body(14, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .liquidGlass(.rect(20))
             } else {
                 ForEach(devices) { d in
-                    DeviceCard(d, selected: state.selectedDeviceID == d.id)
+                    let unread = engine.unreadByPeer[d.id] ?? 0
+                    DeviceCard(d, selected: state.selectedDeviceID == d.id, unreadCount: unread)
                         .onTapGesture {
-                            state.selectedDeviceID = d.id
-                            state.phoneTab = .chats
+                            state.openChat(with: d, inCompact: true)
                         }
                         .contextMenu {
                             Button(MD("discovery.menu.send")) {
@@ -189,51 +300,42 @@ struct DiscoverTab: View {
         }
     }
 
-    private var emptyDeviceCard: some View {
-        VStack(spacing: 8) {
-            Text(MD("discovery.devices.empty.title"))
-                .font(MeshDropFont.body(13.5, weight: .semibold))
-            Text(MD("discovery.devices.empty.subtitle"))
-                .font(MeshDropFont.mono(10.5))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
-        .background(
-            RoundedRectangle(cornerRadius: 14)
-                .fill(scheme == .dark ? MeshDropColor.dink2 : MeshDropColor.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 14)
-                .strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 0.5)
-        )
-    }
-
     private var quickStripBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            AsciiDivider(MD("discovery.quick.sectionTitle"))
-            HStack(spacing: 10) {
-                quickItem(MD("discovery.quick.text"),      "text.alignleft",  variant: .ink, action: openQuickText)
-                quickItem(MD("discovery.quick.clipboard"), "doc.on.clipboard", variant: .ghost, action: sendClipboardNow)
-                quickItem(MD("discovery.quick.photo"),     "photo.on.rectangle", variant: .ghost, action: openPhotoPickerNow)
-                quickItem(MD("discovery.quick.file"),      "folder",         variant: .ghost, action: openFilePickerNow)
+        let compactButtons = arrangement != .stacked
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: compactButtons ? 6 : 10) {
+                quickItem(MD("discovery.quick.text"),      "text.bubble.fill",    variant: .lime,  compact: compactButtons, action: openQuickText)
+                quickItem(MD("discovery.quick.clipboard"), "doc.on.clipboard",    variant: .ghost, compact: compactButtons, action: sendClipboardNow)
+                quickItem(MD("discovery.quick.photo"),     "photo.on.rectangle",  variant: .ghost, compact: compactButtons, action: openPhotoPickerNow)
+                quickItem(MD("discovery.quick.file"),      "folder.fill",         variant: .ghost, compact: compactButtons, action: openFilePickerNow)
             }
+            .padding(compactButtons ? 10 : 12)
+            .liquidGlass(.rect(22))
+
             if let quickStatus {
                 Text(quickStatus)
-                    .font(MeshDropFont.mono(10.5, weight: .semibold))
+                    .font(MeshDropFont.mono(11, weight: .semibold))
                     .foregroundStyle(MeshDropColor.limeDeep)
-                    .transition(.opacity)
+                    .padding(.horizontal, 4)
             }
         }
     }
 
     @ViewBuilder
-    private func quickItem(_ label: String, _ symbol: String, variant: IconBtn.Variant, action: @escaping () -> Void) -> some View {
+    private func quickItem(
+        _ label: String,
+        _ symbol: String,
+        variant: IconBtn.Variant,
+        compact: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                IconBtn(symbol, size: 44, variant: variant, shape: .square, wrapInButton: false)
+            VStack(spacing: compact ? 4 : 6) {
+                IconBtn(symbol, size: compact ? 38 : 44, variant: variant, shape: .circle, wrapInButton: false)
                 Text(label)
-                    .font(MeshDropFont.body(11, weight: .medium))
+                    .font(MeshDropFont.body(compact ? 11 : 11.5, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                     .foregroundStyle(scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink)
             }
             .frame(maxWidth: .infinity)
@@ -315,21 +417,11 @@ struct DiscoverTab: View {
         quickStatus = message
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
+}
 
-    private var statusBar: some View {
-        HStack(spacing: 8) {
-            Chip(engine.routeLabel, tone: .outline, mono: true, uppercased: true)
-            Chip(engine.isStarting ? MD("discovery.status.scanning") : MD("discovery.status.visible"),
-                 tone: .lime,
-                 mono: true, uppercased: true,
-                 icon: engine.isStarting ? "circle.dotted" : "eye.fill")
-            Spacer()
-            Text(me.fingerprint.prefix(11))
-                .font(MeshDropFont.mono(10))
-                .tracking(0.5)
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.45) : MeshDropColor.ink45)
-        }
-    }
+private struct DiscoverGeometrySnapshot: Equatable {
+    let size: CGSize
+    let divisions: [CGRect]
 }
 
 private struct QuickNotice: Identifiable {

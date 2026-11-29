@@ -1384,7 +1384,7 @@ fn render_speed_chart(f: &mut Frame, area: Rect, app: &App) {
                 format!("  {}  {}  ", app.theme.small_dot(), t!("speed.subtitle")),
                 Style::default().fg(app.theme.muted()),
             ),
-            Span::styled("(↑ flame · ↓ sky · session)", Style::default().fg(app.theme.muted())),
+            Span::styled("(↑ aqua · ↓ indigo · session)", Style::default().fg(app.theme.muted())),
             Span::raw(" "),
         ]));
     f.render_widget(&block, area);

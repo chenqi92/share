@@ -6,25 +6,136 @@
     xmlns:shell="using:MeshDrop.Views.Shell"
     xmlns:pages="using:MeshDrop.Views.Pages">
 
-    <Grid x:Name="RootGrid" Background="{ThemeResource MdPaperBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource MdCanvasBrush}">
         <Grid.RowDefinitions>
+            <RowDefinition Height="38"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <InfoBar x:Name="IncomingBar" Grid.Row="0" IsOpen="False" IsClosable="False"
-                 Severity="Informational">
+        <!-- Native Windows 11 Fluent Custom TitleBar (38px) -->
+        <Grid Grid.Row="0"
+              Height="38"
+              Background="{ThemeResource MdGlassBrush}"
+              BorderBrush="{ThemeResource MdLineBrush}"
+              BorderThickness="0,0,0,1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition x:Name="RightInsetColumn" Width="148"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Drag Region -->
+            <Border x:Name="AppTitleBar"
+                    Grid.Column="0"
+                    Background="Transparent"
+                    Padding="14,0,12,0">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Image Source="ms-appx:///Assets/AppIcon-48.png"
+                           Width="16"
+                           Height="16"
+                           VerticalAlignment="Center"/>
+                    <TextBlock Text="MeshDrop"
+                               FontFamily="{StaticResource MdBodyFontFamily}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{ThemeResource MdInkBrush}"/>
+                    <Border CornerRadius="999"
+                            Background="{ThemeResource MdEmeraldFillBrush}"
+                            Padding="8,2,8,2"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Ellipse Width="6" Height="6" Fill="{ThemeResource MdLimeDeepBrush}"/>
+                            <TextBlock x:Name="TitleNetworkPillText"
+                                       Text="LAN"
+                                       FontFamily="{StaticResource MdMonoFontFamily}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{ThemeResource MdEmeraldTextBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Quick + VPN / IP Toolbar Action (outside drag region so clicks land directly) -->
+            <Button x:Name="TitleVpnButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Margin="0,0,6,0"
+                    Padding="10,3,10,3"
+                    CornerRadius="6"
+                    Background="{ThemeResource MdCardBrush}"
+                    BorderBrush="{ThemeResource MdCardRimBrush}"
+                    BorderThickness="1">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE774;" FontSize="11" Foreground="{ThemeResource MdLimeBrush}"/>
+                    <TextBlock Text="+ VPN / IP"
+                               FontFamily="{StaticResource MdBodyFontFamily}"
+                               FontSize="11"
+                               FontWeight="SemiBold"/>
+                </StackPanel>
+                <Button.Flyout>
+                    <Flyout x:Name="TitleVpnFlyout" Placement="BottomEdgeAlignedRight">
+                        <StackPanel Spacing="10" Width="290">
+                            <TextBlock x:Uid="settings/vpnTag"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TitleLocalVpnText"
+                                       FontFamily="{StaticResource MdMonoFontFamily}"
+                                       FontSize="11"
+                                       Foreground="{ThemeResource MdInk60Brush}"
+                                       IsTextSelectionEnabled="True"
+                                       TextWrapping="Wrap"/>
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="TitleVpnPeerBox"
+                                         Grid.Column="0"
+                                         x:Uid="settings/vpnInput"
+                                         KeyDown="OnTitleVpnKeyDown"
+                                         CornerRadius="8"
+                                         FontSize="12"/>
+                                <Button Grid.Column="1"
+                                        Click="OnTitleVpnAddClick"
+                                        Style="{StaticResource MdAccentButtonStyle}"
+                                        Padding="14,6,14,6">
+                                    <TextBlock x:Uid="settings/vpnAdd"/>
+                                </Button>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Click="OnTitleVpnRescanClick"
+                                        Style="{StaticResource MdOutlineButtonStyle}"
+                                        Padding="12,5,12,5">
+                                    <TextBlock x:Uid="settings/vpnRescan" FontSize="11"/>
+                                </Button>
+                                <Button Click="OnTitleVpnSettingsClick"
+                                        Style="{StaticResource MdOutlineButtonStyle}"
+                                        Padding="12,5,12,5">
+                                    <TextBlock x:Uid="shell/nav/settings" FontSize="11"/>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+        </Grid>
+
+        <InfoBar x:Name="IncomingBar" Grid.Row="1" IsOpen="False" IsClosable="False"
+                 Severity="Informational" Margin="16,10,16,0" CornerRadius="12">
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="RejectButton" Click="OnIncomingDecision"/>
-                <Button x:Name="AllowOnceButton" Click="OnIncomingDecision"/>
+                <Button x:Name="RejectButton" Click="OnIncomingDecision" Style="{StaticResource MdOutlineButtonStyle}"/>
+                <Button x:Name="AllowOnceButton" Click="OnIncomingDecision" Style="{StaticResource MdOutlineButtonStyle}"/>
                 <Button x:Name="AcceptButton" Click="OnIncomingDecision" Style="{StaticResource MdAccentButtonStyle}"/>
             </StackPanel>
         </InfoBar>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280"/>
+                <ColumnDefinition Width="256"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
@@ -32,15 +143,15 @@
 
             <Grid x:Name="MainHost" Grid.Column="1">
                 <pages:DiscoveryPage x:Name="DiscoveryPg"/>
-                <pages:ChatPage x:Name="ChatPg"        Visibility="Collapsed"/>
+                <pages:ChatPage x:Name="ChatPg" Visibility="Collapsed"/>
                 <pages:TransfersPage x:Name="TransfersPg" Visibility="Collapsed"/>
-                <pages:HistoryPage x:Name="HistoryPg"  Visibility="Collapsed"/>
+                <pages:HistoryPage x:Name="HistoryPg" Visibility="Collapsed"/>
                 <pages:ClipboardPage x:Name="ClipboardPg" Visibility="Collapsed"/>
-                <pages:TrustPage x:Name="TrustPg"      Visibility="Collapsed"/>
+                <pages:TrustPage x:Name="TrustPg" Visibility="Collapsed"/>
                 <pages:SettingsPage x:Name="SettingsPg" Visibility="Collapsed"/>
             </Grid>
         </Grid>
 
-        <shell:ShellStatusBar Grid.Row="2"/>
+        <shell:ShellStatusBar Grid.Row="3"/>
     </Grid>
 </Window>

@@ -28,23 +28,17 @@ struct MeshDropMark: View {
     }
 }
 
-/// `meshdrop` 小写 + 紧贴的 lime 实心圆点。Space Grotesk 600, letterSpacing -2.5%。
+/// `meshdrop` 小写字标。Space Grotesk 600, letterSpacing -2.5%。
 struct MeshDropWordmark: View {
     var size: CGFloat = 22
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let textColor = scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink
-        HStack(spacing: size * 0.10) {
-            Text("meshdrop")
-                .font(MeshDropFont.display(size: size, weight: .semibold))
-                .tracking(-size * 0.025)
-                .foregroundStyle(textColor)
-            Circle()
-                .fill(MeshDropColor.lime)
-                .frame(width: size * 0.32, height: size * 0.32)
-                .offset(y: size * 0.30)
-        }
+        Text("meshdrop")
+            .font(MeshDropFont.display(size: size, weight: .semibold))
+            .tracking(-size * 0.025)
+            .foregroundStyle(textColor)
     }
 }
 

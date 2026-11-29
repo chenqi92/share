@@ -9,6 +9,7 @@ use crate::identity::Identity;
 use crate::protocol::*;
 use crate::resume::{ResumeRecord, ResumeStore};
 use crate::trust::TrustStore;
+use crate::vpn_discovery::{self, VpnDiscoveryHandle, DEFAULT_TCP_PORT};
 use anyhow::{Context, Result};
 use log::{debug, info, warn};
 use sha2::{Digest, Sha256};
@@ -98,6 +99,8 @@ pub struct ShareEngine {
     save_dir: Arc<Mutex<Option<PathBuf>>>,
     /// 局域网可见（mDNS 广告）状态。与主任务共享，set 时通过 UserCmd 驱动 discovery。
     visible_on_lan: Arc<AtomicBool>,
+    /// VPN / 直连 IP 单播发现句柄。
+    vpn_discovery: VpnDiscoveryHandle,
 }
 
 /// 引擎附加式开关集合。全部默认安全值：
@@ -156,18 +159,21 @@ pub struct TransferMetrics {
 }
 
 impl ShareEngine {
-    /// 启动引擎：建 TCP listener + mDNS + 后台主任务。
+    /// 启动引擎：建 TCP listener（优先 9580，占用时回退随机端口）+ mDNS + VPN 单播发现 + 后台主任务。
     pub async fn start(
         identity: Arc<Identity>,
         display_name: String,
         model: Option<String>,
     ) -> Result<Self> {
-        let listener = TcpListener::bind("0.0.0.0:0").await.context("bind")?;
+        let listener = match TcpListener::bind(("0.0.0.0", DEFAULT_TCP_PORT)).await {
+            Ok(l) => l,
+            Err(_) => TcpListener::bind("0.0.0.0:0").await.context("bind")?,
+        };
         let port = listener.local_addr()?.port();
         info!("ShareEngine listening on port {}", port);
 
         let mut discovery = discovery::start(identity.clone(), display_name.clone(), model.clone(), port)?;
-        let devices_rx = discovery.devices_rx.clone();
+        let mdns_devices_rx = discovery.devices_rx.clone();
 
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<UserCmd>();
         let (internal_tx, internal_rx) = mpsc::unbounded_channel::<InternalCmd>();
@@ -191,6 +197,37 @@ impl ShareEngine {
             discovery.set_advertising(false);
         }
         let visible_on_lan = Arc::new(AtomicBool::new(engine_cfg.visible_on_lan));
+
+        let vpn_discovery = vpn_discovery::start(
+            identity.clone(),
+            display_name.clone(),
+            model.clone(),
+            port,
+            visible_on_lan.clone(),
+        )
+        .await;
+
+        let initial_merged = vpn_discovery::merge_lan_and_vpn(
+            &mdns_devices_rx.borrow(),
+            &vpn_discovery.devices_rx.borrow(),
+        );
+        let (merged_devices_tx, devices_rx) = watch::channel(initial_merged);
+        {
+            let mut lan_rx = mdns_devices_rx;
+            let mut vpn_rx = vpn_discovery.devices_rx.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        res = lan_rx.changed() => { if res.is_err() { break; } }
+                        res = vpn_rx.changed() => { if res.is_err() { break; } }
+                    }
+                    let merged = vpn_discovery::merge_lan_and_vpn(&lan_rx.borrow(), &vpn_rx.borrow());
+                    if merged_devices_tx.send(merged).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
 
         // 入站 accept 转发器
         let internal_tx_accept = internal_tx.clone();
@@ -252,7 +289,34 @@ impl ShareEngine {
             flags,
             save_dir,
             visible_on_lan,
+            vpn_discovery,
         })
+    }
+
+    // ── VPN / 直连 IP 单播发现 API ─────────────────────────────────────────
+
+    pub fn add_vpn_peer(&self, addr: impl AsRef<str>) -> bool {
+        self.vpn_discovery.add_peer(addr.as_ref())
+    }
+
+    pub fn remove_vpn_peer(&self, addr: &str) -> bool {
+        self.vpn_discovery.remove_peer(addr)
+    }
+
+    pub fn refresh_vpn_discovery(&self) {
+        self.vpn_discovery.refresh();
+    }
+
+    pub fn vpn_addresses(&self) -> Vec<String> {
+        vpn_discovery::active_vpn_ipv4_strings()
+    }
+
+    pub fn vpn_peers(&self) -> Vec<String> {
+        self.vpn_discovery.saved_peers()
+    }
+
+    pub fn vpn_peers_rx(&self) -> watch::Receiver<Vec<String>> {
+        self.vpn_discovery.saved_peers_rx.clone()
     }
 
     /// 查询某指纹是否已信任（供 CLI / TUI 决定是否自动接受 offer 用）。
@@ -494,6 +558,7 @@ struct ConnCtx {
     role: Role,
     state: ConnState,
     peer: Option<Device>,
+    session_approved: bool,
     history_id: Option<Uuid>,
     transfer_id: Option<Uuid>,
     pending_offer_id: Option<Uuid>,
@@ -866,22 +931,39 @@ async fn respond_pairing(state: &mut State, req_id: Uuid, decision: PairingDecis
         Some(i) => state.pending_pairings.remove(i),
         None => return,
     };
+    let fp = req.peer.fingerprint.clone();
+    state.pending_pairings.retain(|p| p.peer.fingerprint != fp);
     let _ = state.pp_tx.send(state.pending_pairings.clone());
 
-    let ctx_id = state.contexts.iter().find_map(|(id, c)| {
+    let matching: Vec<(Uuid, Device)> = state.contexts.iter().filter_map(|(id, c)| {
         if let ConnState::AwaitingPairApproval(pid) = &c.state {
-            if *pid == req_id { return Some(*id); }
+            let same_fp = c.peer.as_ref().map(|p| p.fingerprint == fp).unwrap_or(false);
+            if *pid == req_id || same_fp {
+                return Some((*id, c.peer.clone().unwrap_or_else(|| req.peer.clone())));
+            }
         }
         None
-    });
-    let Some(ctx_id) = ctx_id else { return };
+    }).collect();
+    if matching.is_empty() { return; }
 
     match decision {
-        PairingDecision::Reject => close_ctx(state, ctx_id, None).await,
-        PairingDecision::AllowOnce => send_ack_and_ready(state, ctx_id, req.peer).await,
+        PairingDecision::Reject => {
+            for (ctx_id, _) in matching {
+                close_ctx(state, ctx_id, None).await;
+            }
+        }
+        PairingDecision::AllowOnce => {
+            for (ctx_id, peer) in matching {
+                if let Some(c) = state.contexts.get_mut(&ctx_id) { c.session_approved = true; }
+                send_ack_and_ready(state, ctx_id, peer).await;
+            }
+        }
         PairingDecision::Trust => {
-            state.trust_store.trust(&req.peer.fingerprint, &req.peer.name);
-            send_ack_and_ready(state, ctx_id, req.peer).await;
+            state.trust_store.trust(&fp, &req.peer.name);
+            for (ctx_id, peer) in matching {
+                if let Some(c) = state.contexts.get_mut(&ctx_id) { c.session_approved = true; }
+                send_ack_and_ready(state, ctx_id, peer).await;
+            }
         }
     }
 }
@@ -1064,7 +1146,7 @@ async fn server_recv_hello(state: &mut State, ctx_id: Uuid, body: Vec<u8>) {
     let os = DeviceOS::parse(&hello.os).unwrap_or(DeviceOS::Linux);
     let peer = Device {
         id: hello.id, name: hello.name, os, model: hello.model,
-        fingerprint: hello.fp, port: 0, protocol_version: 1, host: None,
+        fingerprint: hello.fp, port: 0, protocol_version: 1, host: None, via_vpn: false,
     };
     if let Some(ctx) = state.contexts.get_mut(&ctx_id) { ctx.peer = Some(peer.clone()); }
 
@@ -1077,12 +1159,19 @@ async fn server_recv_hello(state: &mut State, ctx_id: Uuid, body: Vec<u8>) {
         debug!("trusted-only: 拒绝未知设备 {} 的 HELLO", peer.fingerprint);
         close_ctx(state, ctx_id, None).await;
     } else {
-        let req = PendingPairing { id: Uuid::new_v4(), peer: peer.clone() };
-        if let Some(ctx) = state.contexts.get_mut(&ctx_id) {
-            ctx.state = ConnState::AwaitingPairApproval(req.id);
+        if let Some(existing) = state.pending_pairings.iter().find(|p| p.peer.fingerprint == peer.fingerprint) {
+            let eid = existing.id;
+            if let Some(ctx) = state.contexts.get_mut(&ctx_id) {
+                ctx.state = ConnState::AwaitingPairApproval(eid);
+            }
+        } else {
+            let req = PendingPairing { id: Uuid::new_v4(), peer: peer.clone() };
+            if let Some(ctx) = state.contexts.get_mut(&ctx_id) {
+                ctx.state = ConnState::AwaitingPairApproval(req.id);
+            }
+            state.pending_pairings.push(req);
+            let _ = state.pp_tx.send(state.pending_pairings.clone());
         }
-        state.pending_pairings.push(req);
-        let _ = state.pp_tx.send(state.pending_pairings.clone());
     }
 }
 
@@ -1124,11 +1213,11 @@ async fn client_recv_ack(state: &mut State, ctx_id: Uuid, body: Vec<u8>) {
     }
 
     if let Some(ctx) = state.contexts.get_mut(&ctx_id) { ctx.peer = Some(target.clone()); }
+    let remembered = ack.pairing_remembered == Some(true)
+        && state.trust_store.trust(&ack.fp, &target.name);
 
     match payload_sum {
         PayloadSummary::Pair => {
-            let remembered = ack.pairing_remembered == Some(true)
-                && state.trust_store.trust(&ack.fp, &target.name);
             if let Some(ctx) = state.contexts.get_mut(&ctx_id) {
                 if let Role::Client { payload: ClientPayload::Pair { reply }, .. } = &mut ctx.role {
                     if let Some(reply) = reply.take() { let _ = reply.send(remembered); }
@@ -1377,11 +1466,12 @@ async fn handle_received_offer(state: &mut State, ctx_id: Uuid, body: Vec<u8>) {
     }
 
     let trusted = state.trust_store.is_trusted(&peer.fingerprint);
+    let session_approved = state.contexts.get(&ctx_id).map(|c| c.session_approved).unwrap_or(false);
 
     let verify = state.flags.verify_before_receive.load(Ordering::Relaxed);
     let auto_trusted = state.auto_accept.load(Ordering::Relaxed);
     let auto_stranger = state.flags.auto_accept_stranger.load(Ordering::Relaxed);
-    let may_auto = !verify && if trusted { auto_trusted } else { auto_stranger };
+    let may_auto = session_approved || (!verify && if trusted { auto_trusted } else { auto_stranger });
     if may_auto && trusted {
         if let Some(record) = valid_resume_record(state, &peer, &meta).await {
             if start_auto_resume_receive(state, ctx_id, &peer, tid, &meta, record).await {
@@ -1594,8 +1684,11 @@ async fn close_ctx(state: &mut State, ctx_id: Uuid, reason: Option<String>) {
     let Some(mut ctx) = state.contexts.remove(&ctx_id) else { return };
     let ctx_state = ctx.state.clone();
     if let ConnState::AwaitingPairApproval(pid) = &ctx_state {
-        state.pending_pairings.retain(|p| p.id != *pid);
-        let _ = state.pp_tx.send(state.pending_pairings.clone());
+        let still_waiting = state.contexts.values().any(|c| matches!(&c.state, ConnState::AwaitingPairApproval(other) if other == pid));
+        if !still_waiting {
+            state.pending_pairings.retain(|p| p.id != *pid);
+            let _ = state.pp_tx.send(state.pending_pairings.clone());
+        }
     }
     if let Some(oid) = ctx.pending_offer_id {
         state.pending_offers.retain(|o| o.id != oid);
@@ -1948,7 +2041,7 @@ impl ConnCtx {
             id, connection, authenticated_fp: None,
             role: Role::Server,
             state: ConnState::AwaitingHello,
-            peer: None, history_id: None, transfer_id: None, pending_offer_id: None,
+            peer: None, session_approved: false, history_id: None, transfer_id: None, pending_offer_id: None,
             source_path: None, save_path: None, expected_sha256: None,
             file_size: 0, sent_bytes: 0, received_bytes: 0, last_persisted_bytes: 0,
             file_input: None, file_output: None,
@@ -1960,7 +2053,7 @@ impl ConnCtx {
         let now = Instant::now();
         Self {
             id, connection, authenticated_fp: None, role, state,
-            peer: None, history_id: None, transfer_id: None, pending_offer_id: None,
+            peer: None, session_approved: false, history_id: None, transfer_id: None, pending_offer_id: None,
             source_path: None, save_path: None, expected_sha256: None,
             file_size: 0, sent_bytes: 0, received_bytes: 0, last_persisted_bytes: 0,
             file_input: None, file_output: None,

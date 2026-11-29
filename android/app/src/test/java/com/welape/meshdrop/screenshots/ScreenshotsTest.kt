@@ -56,7 +56,7 @@ class ScreenshotsTest {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(if (dark) androidx.compose.ui.graphics.Color(0xFF0E0C09) else androidx.compose.ui.graphics.Color(0xFFF5F2EC)),
+                        .background(com.welape.meshdrop.ui.theme.MeshTheme.colors.canvas),
                 ) { content() }
             }
         }

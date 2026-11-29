@@ -49,7 +49,8 @@ pub struct Device {
     pub fingerprint: String,   // 32 hex
     pub port: u16,
     pub protocol_version: u8,
-    pub host: Option<String>,  // mDNS 解析得到的 IP / hostname
+    pub host: Option<String>,  // mDNS 或 VPN 单播解析得到的 IP / hostname
+    pub via_vpn: bool,         // true = 通过 VPN / 直连 IP 单播发现
 }
 
 impl Device {

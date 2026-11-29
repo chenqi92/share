@@ -32,9 +32,9 @@ public struct Avatar: View {
                 .foregroundStyle(MeshDropColor.ink)
                 .tracking(-0.5)
             if online {
-                Circle().fill(MeshDropColor.lime)
+                Circle().fill(MeshDropColor.online)
                     .frame(width: size * 0.28, height: size * 0.28)
-                    .overlay(Circle().stroke(MeshDropColor.ink.opacity(0.1), lineWidth: 0.5))
+                    .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
                     .offset(x: size * 0.38, y: size * 0.38)
             }
         }

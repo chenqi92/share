@@ -1,7 +1,4 @@
-//! 把 meshdrop_core 类型映射到 UI 渲染需要的"展示型"结构。
-//! mock.rs 的 MockDevice 用 `&'static str` 字段，无法承载动态数据；
-//! 此模块定义 String 版本的 ViewDevice / ViewHistory / ViewTrust，
-//! 并提供从 `core::Device` / `HistoryItem` / `TrustRecord` 的转换。
+//! 把 meshdrop_core 类型映射到 UI 渲染需要的展示型结构。
 
 use crate::mock;
 use meshdrop_core::history::{format_bytes, HistoryItem, HistoryKind, TransferDirection, TransferStatus};
@@ -9,14 +6,14 @@ use meshdrop_core::trust::TrustRecord;
 use meshdrop_core::Device;
 use meshdrop_core::DeviceOS;
 use meshdrop_core::TransferMetrics;
+use std::path::PathBuf;
 
-/// Radar / 列表行需要的全部展示字段（String 版）。
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub struct ViewDevice {
     pub id: String,
     pub name: String,
-    pub who: String,        // 简化的显示名（用于 radar 标签）
+    pub who: String,
     pub kind: mock::DeviceKind,
     pub dist: f64,
     pub angle: f64,
@@ -27,23 +24,31 @@ pub struct ViewDevice {
     pub rtt_ms: u32,
     pub ip: String,
     pub fp_short: String,
-    /// 设备当前是否在线（在线点用 lime_deep，离线用灰）。
     pub online: bool,
+    pub via_vpn: bool,
 }
 
 impl ViewDevice {
     pub fn from_mock(m: &mock::MockDevice) -> Self {
         Self {
-            id: m.id.to_string(), name: m.name.to_string(), who: m.who.to_string(),
-            kind: m.kind, dist: m.dist, angle: m.angle,
-            color: m.color.to_string(), initials: m.initials.to_string(),
-            os: m.os.to_string(), model: m.model.to_string(),
-            rtt_ms: m.rtt_ms, ip: m.ip.to_string(), fp_short: m.fp_short.to_string(),
+            id: m.id.to_string(),
+            name: m.name.to_string(),
+            who: m.who.to_string(),
+            kind: m.kind,
+            dist: m.dist,
+            angle: m.angle,
+            color: m.color.to_string(),
+            initials: m.initials.to_string(),
+            os: m.os.to_string(),
+            model: m.model.to_string(),
+            rtt_ms: m.rtt_ms,
+            ip: m.ip.to_string(),
+            fp_short: m.fp_short.to_string(),
             online: m.online,
+            via_vpn: false,
         }
     }
 
-    /// 从真实 LAN 设备生成展示数据。`index` 用来分散 angle/dist 与 color。
     pub fn from_device(d: &Device, index: usize) -> Self {
         let kind = match d.os {
             DeviceOS::Macos => mock::DeviceKind::Mac,
@@ -62,7 +67,9 @@ impl ViewDevice {
             id: d.id.clone(),
             name: d.name.clone(),
             who: d.name.clone(),
-            kind, angle, dist,
+            kind,
+            angle,
+            dist,
             color: color.to_string(),
             initials,
             os: kind.os_label().to_string(),
@@ -70,8 +77,8 @@ impl ViewDevice {
             rtt_ms: 0,
             ip: host,
             fp_short,
-            // 出现在 mDNS 发现列表里的真实设备即视为当前在线。
             online: true,
+            via_vpn: d.via_vpn,
         }
     }
 }
@@ -79,7 +86,13 @@ impl ViewDevice {
 #[derive(Clone, Debug)]
 pub enum ViewHistoryKind {
     Text(String),
-    File { name: String, size: String, ext: String, progress: Option<u32> },
+    File {
+        name: String,
+        size: String,
+        ext: String,
+        progress: Option<u32>,
+        local_path: Option<PathBuf>,
+    },
 }
 
 #[allow(dead_code)]
@@ -100,22 +113,36 @@ impl ViewHistoryRow {
             TransferDirection::Outgoing => mock::Dir::Out,
         };
         let (kind_view, status) = match &h.kind {
-            HistoryKind::Text(t) => (
-                ViewHistoryKind::Text(t.clone()),
-                history_status(&h.status),
-            ),
-            HistoryKind::File { name, size, .. } => {
-                let ext = name.rsplit_once('.').map(|(_, e)| e).unwrap_or("file").to_string();
+            HistoryKind::Text(t) => (ViewHistoryKind::Text(t.clone()), history_status(&h.status)),
+            HistoryKind::File { name, size, path } => {
+                let ext = name
+                    .rsplit_once('.')
+                    .map(|(_, e)| e)
+                    .unwrap_or("file")
+                    .to_string();
                 let progress = match &h.status {
                     TransferStatus::Transferring { done, total } if *total > 0 => {
                         Some(((*done as f64 / *total as f64) * 100.0) as u32)
                     }
                     _ => None,
                 };
+                let available_path = match h.direction {
+                    TransferDirection::Outgoing => path.clone(),
+                    TransferDirection::Incoming => {
+                        if matches!(h.status, TransferStatus::Completed) {
+                            path.clone()
+                        } else {
+                            None
+                        }
+                    }
+                };
                 (
                     ViewHistoryKind::File {
-                        name: name.clone(), size: format_bytes(*size),
-                        ext, progress,
+                        name: name.clone(),
+                        size: format_bytes(*size),
+                        ext,
+                        progress,
+                        local_path: available_path,
                     },
                     history_status(&h.status),
                 )
@@ -145,9 +172,7 @@ fn history_status(s: &TransferStatus) -> mock::HistoryStatus {
 pub struct ViewTrustEntry {
     pub who: String,
     pub device_name: String,
-    /// 展示用：前 4 组、4 字符分隔大写（take(16)）。
     pub fingerprint: String,
-    /// 撤销用：完整 32 位小写 hex（trust store 的 key），不可截断。
     pub fingerprint_full: String,
     pub paired_at: String,
     pub last_seen: String,
@@ -160,8 +185,6 @@ impl ViewTrustEntry {
             device_name: r.name.clone(),
             fingerprint: short_fingerprint(&r.fingerprint),
             fingerprint_full: r.fingerprint.clone(),
-            // TrustRecord 目前只持有 last_seen_ms（配对时刻 == 最近在线，二者同源），
-            // 真正的 paired_at 字段待 core 扩展；此处显示真实日期而非占位 D-{epoch}。
             paired_at: format_date(r.last_seen_ms / 1000),
             last_seen: format_relative(r.last_seen_ms / 1000),
         }
@@ -180,9 +203,7 @@ pub struct ViewTransferRow {
     pub state: mock::TransferState,
     pub speed: Option<String>,
     pub eta: Option<String>,
-    /// 已完成接收项的本地落盘路径 —— TransferRow 据此渲染 Open / Reveal 按钮。
-    pub saved_path: Option<std::path::PathBuf>,
-    /// 失败原因（校验失败 / 连接中断 / 对方拒收 …），仅 state == Failed 时有值。
+    pub saved_path: Option<PathBuf>,
     pub fail_reason: Option<String>,
 }
 
@@ -194,12 +215,22 @@ impl ViewTransferRow {
     ) -> Option<Self> {
         let (name, size_str, ext, saved_path) = match &h.kind {
             HistoryKind::File { name, size, path } => {
-                let ext = name.rsplit_once('.').map(|(_, e)| e).unwrap_or("file").to_string();
-                let saved = match h.direction {
-                    TransferDirection::Incoming => path.clone(),
-                    TransferDirection::Outgoing => None,
+                let ext = name
+                    .rsplit_once('.')
+                    .map(|(_, e)| e)
+                    .unwrap_or("file")
+                    .to_string();
+                let available = match h.direction {
+                    TransferDirection::Incoming => {
+                        if matches!(h.status, TransferStatus::Completed) {
+                            path.clone()
+                        } else {
+                            None
+                        }
+                    }
+                    TransferDirection::Outgoing => path.clone(),
                 };
-                (name.clone(), format_bytes(*size), ext, saved)
+                (name.clone(), format_bytes(*size), ext, available)
             }
             HistoryKind::Text(t) => (
                 t!("transfers.text_note", preview = truncate(t, 24)).to_string(),
@@ -224,7 +255,13 @@ impl ViewTransferRow {
         };
         let active = matches!(state, mock::TransferState::Sending | mock::TransferState::Receiving);
         let speed = if active {
-            metrics.and_then(|m| if m.bytes_per_sec > 1.0 { Some(format_speed(m.bytes_per_sec)) } else { None })
+            metrics.and_then(|m| {
+                if m.bytes_per_sec > 1.0 {
+                    Some(format_speed(m.bytes_per_sec))
+                } else {
+                    None
+                }
+            })
         } else {
             None
         };
@@ -239,34 +276,51 @@ impl ViewTransferRow {
             _ => None,
         };
         Some(Self {
-            id: h.id, name, size: size_str, ext, from, to, progress, state,
-            speed, eta,
-            saved_path: if matches!(state, mock::TransferState::Done) { saved_path } else { None },
+            id: h.id,
+            name,
+            size: size_str,
+            ext,
+            from,
+            to,
+            progress,
+            state,
+            speed,
+            eta,
+            saved_path,
             fail_reason,
         })
     }
 }
 
 fn format_speed(bps: f64) -> String {
-    if bps < 1024.0 { format!("{:.0} B/s", bps) }
-    else if bps < 1024.0 * 1024.0 { format!("{:.1} KB/s", bps / 1024.0) }
-    else { format!("{:.1} MB/s", bps / 1024.0 / 1024.0) }
+    if bps < 1024.0 {
+        format!("{:.0} B/s", bps)
+    } else if bps < 1024.0 * 1024.0 {
+        format!("{:.1} KB/s", bps / 1024.0)
+    } else {
+        format!("{:.1} MB/s", bps / 1024.0 / 1024.0)
+    }
 }
 
 fn format_eta(secs: f64) -> String {
-    if !secs.is_finite() || secs < 0.0 { return "—".into() }
-    if secs < 1.0 { return "<1s".into() }
-    if secs >= 3600.0 { return ">1h".into() }
+    if !secs.is_finite() || secs < 0.0 {
+        return "—".into();
+    }
+    if secs < 1.0 {
+        return "<1s".into();
+    }
+    if secs >= 3600.0 {
+        return ">1h".into();
+    }
     let s = secs as u32;
     format!("{:02}:{:02}", s / 60, s % 60)
 }
 
-// ─── 工具 ──────────────────────────────────────────────────────────
-
 pub fn short_fingerprint(fp: &str) -> String {
     let upper = fp.to_uppercase();
     let chars: Vec<char> = upper.chars().take(16).collect();
-    chars.chunks(4)
+    chars
+        .chunks(4)
         .map(|c| c.iter().collect::<String>())
         .collect::<Vec<_>>()
         .join(" · ")
@@ -274,20 +328,26 @@ pub fn short_fingerprint(fp: &str) -> String {
 
 pub fn initials_of(name: &str) -> String {
     let trimmed = name.trim();
-    if trimmed.is_empty() { return "·".to_string(); }
+    if trimmed.is_empty() {
+        return "·".to_string();
+    }
     let first = trimmed.chars().next().unwrap();
     if first.is_ascii_alphabetic() {
-        // 取前两个字母大写
-        trimmed.chars().filter(|c| c.is_ascii_alphabetic()).take(2)
-            .collect::<String>().to_uppercase()
+        trimmed
+            .chars()
+            .filter(|c| c.is_ascii_alphabetic())
+            .take(2)
+            .collect::<String>()
+            .to_uppercase()
     } else {
         first.to_string()
     }
 }
 
+// Cool Glacier Liquid Glass harmonious avatar palette
 const PALETTE: &[&str] = &[
-    "#FFB4A1", "#B7E5C8", "#C7B8FF", "#FFD970", "#9AD0FF",
-    "#F8B5D6", "#DDF94B", "#FFA66B", "#9DEEC9", "#E0B0FF",
+    "#7DD3FC", "#6EE7B7", "#A5B4FC", "#67E8F9", "#93C5FD",
+    "#5EEAD4", "#C4B5FD", "#BAE6FD", "#86EFAC", "#38BDF8",
 ];
 
 pub fn palette_color(idx: usize) -> &'static str {
@@ -295,46 +355,52 @@ pub fn palette_color(idx: usize) -> &'static str {
 }
 
 fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max { s.to_string() }
-    else { s.chars().take(max).collect::<String>() + "…" }
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        s.chars().take(max).collect::<String>() + "…"
+    }
 }
 
 fn format_time(unix_ms: i64) -> String {
     let secs = (unix_ms / 1000) % 86400;
-    let h = ((secs / 3600) + 8) % 24;        // 默认 UTC+8（CLAUDE.md 指定 Asia/Shanghai）
+    let h = ((secs / 3600) + 8) % 24;
     let m = (secs / 60) % 60;
     format!("{:02}:{:02}", h, m)
 }
 
 fn format_date(unix_secs: i64) -> String {
-    // 不引入 chrono：用 Howard Hinnant 的 civil-from-days 算法把 epoch 天数转 YYYY-MM-DD。
     let days = unix_secs.div_euclid(86400);
     let (y, m, d) = civil_from_days(days);
     format!("{:04}-{:02}-{:02}", y, m, d)
 }
 
-/// days = 自 1970-01-01 起的天数（可负）。返回 (year, month, day)。
-/// 取自 Howard Hinnant 的 `civil_from_days`（公有领域算法）。
 fn civil_from_days(days: i64) -> (i64, u32, u32) {
     let z = days + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097; // [0, 146096]
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
     let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
-    let mp = (5 * doy + 2) / 153; // [0, 11]
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32; // [1, 31]
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32; // [1, 12]
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 fn format_relative(unix_secs: i64) -> String {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64).unwrap_or(0);
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let diff = (now - unix_secs).max(0);
-    if diff < 60 { t!("time.just_now").to_string() }
-    else if diff < 3600 { t!("time.minutes_ago", n = diff / 60).to_string() }
-    else if diff < 86400 { t!("time.hours_ago", n = diff / 3600).to_string() }
-    else { t!("time.days_ago", n = diff / 86400).to_string() }
+    if diff < 60 {
+        t!("time.just_now").to_string()
+    } else if diff < 3600 {
+        t!("time.minutes_ago", n = diff / 60).to_string()
+    } else if diff < 86400 {
+        t!("time.hours_ago", n = diff / 3600).to_string()
+    } else {
+        t!("time.days_ago", n = diff / 86400).to_string()
+    }
 }

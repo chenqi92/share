@@ -25,6 +25,8 @@ struct MockDevice: Identifiable, Hashable {
     let os: String            // "macOS"
     let rtt: Int              // ms
     let online: Bool
+    var isVPN: Bool = false
+    var hostIP: String = ""
 
 #if DEBUG
     static let all: [MockDevice] = [

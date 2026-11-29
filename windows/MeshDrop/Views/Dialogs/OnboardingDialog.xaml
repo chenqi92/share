@@ -6,91 +6,60 @@
     xmlns:ctrl="using:MeshDrop.Views.Controls"
     Title=""
     DefaultButton="Primary"
-    Background="{ThemeResource MdCardBrush}"
-    Width="600">
+    CornerRadius="24"
+    Background="{ThemeResource MdCardStrongBrush}"
+    BorderBrush="{ThemeResource MdCardRimBrush}"
+    Width="580">
 
-    <Grid MinWidth="540" RowSpacing="20">
+    <Grid MinWidth="520" RowSpacing="18">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Left">
-            <ctrl:MeshDropLogo Size="34"/>
+            <ctrl:MeshDropLogo Size="32"/>
             <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
                 <TextBlock Text="meshdrop"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="SemiBold"
-                           FontSize="26"
+                           FontSize="24"
                            CharacterSpacing="-25"
                            Foreground="{ThemeResource MdInkBrush}"/>
-                <Ellipse Width="8" Height="8" Fill="{ThemeResource MdLimeBrush}"
+                <Ellipse Width="7" Height="7" Fill="{ThemeResource MdLimeBrush}"
                          VerticalAlignment="Bottom" Margin="2,0,0,5"/>
             </StackPanel>
         </StackPanel>
 
-        <StackPanel Grid.Row="1" Spacing="6">
-            <TextBlock x:Uid="onboarding/headline1"
-                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                       FontWeight="Bold"
-                       FontSize="24"/>
-            <TextBlock x:Uid="onboarding/headline2"
-                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                       FontWeight="Bold"
-                       FontSize="24"
-                       Foreground="{ThemeResource MdLimeDeepBrush}"/>
-            <TextBlock x:Uid="onboarding/tagline"
-                       FontFamily="{StaticResource MdMonoFontFamily}"
-                       FontSize="11"
-                       Opacity="0.6"/>
-        </StackPanel>
-
-        <Grid Grid.Row="2" ColumnSpacing="14">
+        <Grid Grid.Row="1" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" CornerRadius="10" Background="{ThemeResource MdPaper2Brush}" Padding="12,10,12,10">
-                <StackPanel Spacing="6">
-                    <TextBlock x:Uid="onboarding/step1Tag" Style="{StaticResource MdMonoTagStyle}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                    <TextBlock x:Uid="onboarding/step1Title"
-                               FontWeight="SemiBold" FontSize="13"/>
-                    <TextBlock x:Uid="onboarding/step1Hint"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10" Opacity="0.6"/>
+            <Border Grid.Column="0" CornerRadius="16" Background="{ThemeResource MdCardBrush}" BorderBrush="{ThemeResource MdCardRimBrush}" BorderThickness="1" Padding="12">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Uid="onboarding/step1Title" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock x:Uid="onboarding/step1Hint" FontSize="11" Opacity="0.62" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="1" CornerRadius="10" Background="{ThemeResource MdPaper2Brush}" Padding="12,10,12,10">
-                <StackPanel Spacing="6">
-                    <TextBlock x:Uid="onboarding/step2Tag" Style="{StaticResource MdMonoTagStyle}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                    <TextBlock x:Uid="onboarding/step2Title"
-                               FontWeight="SemiBold" FontSize="13"/>
-                    <TextBlock x:Uid="onboarding/step2Hint"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10" Opacity="0.6"/>
+            <Border Grid.Column="1" CornerRadius="16" Background="{ThemeResource MdCardBrush}" BorderBrush="{ThemeResource MdCardRimBrush}" BorderThickness="1" Padding="12">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Uid="onboarding/step2Title" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock x:Uid="onboarding/step2Hint" FontSize="11" Opacity="0.62" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="2" CornerRadius="10" Background="{ThemeResource MdPaper2Brush}" Padding="12,10,12,10">
-                <StackPanel Spacing="6">
-                    <TextBlock x:Uid="onboarding/step3Tag" Style="{StaticResource MdMonoTagStyle}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                    <TextBlock x:Uid="onboarding/step3Title"
-                               FontWeight="SemiBold" FontSize="13"/>
-                    <TextBlock x:Uid="onboarding/step3Hint"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10" Opacity="0.6"/>
+            <Border Grid.Column="2" CornerRadius="16" Background="{ThemeResource MdCardBrush}" BorderBrush="{ThemeResource MdCardRimBrush}" BorderThickness="1" Padding="12">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Uid="onboarding/step3Title" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock x:Uid="onboarding/step3Hint" FontSize="11" Opacity="0.62" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="3" CornerRadius="10" Background="{ThemeResource MdPaper2Brush}" Padding="12,10,12,10">
-                <StackPanel Spacing="6">
-                    <TextBlock x:Uid="onboarding/step4Tag" Style="{StaticResource MdMonoTagStyle}" Foreground="{ThemeResource MdLimeDeepBrush}"/>
-                    <TextBlock x:Uid="onboarding/step4Title"
-                               FontWeight="SemiBold" FontSize="13"/>
-                    <TextBlock x:Uid="onboarding/step4Hint"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="10" Opacity="0.6"/>
+            <Border Grid.Column="3" CornerRadius="16" Background="{ThemeResource MdCardBrush}" BorderBrush="{ThemeResource MdCardRimBrush}" BorderThickness="1" Padding="12">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Uid="onboarding/step4Title" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock x:Uid="onboarding/step4Hint" FontSize="11" Opacity="0.62" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
         </Grid>

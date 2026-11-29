@@ -9,120 +9,92 @@ struct PairingSheet: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                (scheme == .dark ? MeshDropColor.dink : MeshDropColor.paper).ignoresSafeArea()
+                GlacierBackdrop()
 
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        if let pending = engine.pendingPairings.first {
-                            header(pending)
-                            AsciiDivider(MD("pairing.fingerprintSection"))
-                            fingerprint(pending.peer.humanFingerprint)
-                            AsciiDivider(MD("pairing.stepsSection"))
-                            steps
-                            actions(pending)
-                        } else {
-                            empty
+                if let pending = engine.pendingPairings.first {
+                    let mock = pending.peer.displayMock
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            HStack(spacing: 12) {
+                                Avatar(initials: mock.initials, color: mock.color, size: 46, ring: .lime, online: true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pending.peer.name)
+                                        .font(MeshDropFont.body(17, weight: .semibold))
+                                        .lineLimit(1)
+                                    Text(pending.peer.model ?? mock.os)
+                                        .font(MeshDropFont.mono(11))
+                                        .foregroundStyle(scheme == .dark ? Color.white.opacity(0.6) : MeshDropColor.ink60)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: "link.badge.plus")
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(MeshDropColor.lime)
+                            }
+
+                            Text(pending.peer.humanFingerprint)
+                                .font(MeshDropFont.mono(12.5, weight: .medium))
+                                .textSelection(.enabled)
+                                .padding(14)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .liquidGlass(.rect(16))
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 14)
+                        .padding(.bottom, 12)
                     }
-                    .padding(20)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .safeAreaInset(edge: .bottom) {
+                        HStack(spacing: 12) {
+                            Button {
+                                engine.respondToPairing(pending.id, decision: .reject)
+                                dismiss()
+                            } label: {
+                                Text(MD("common.reject"))
+                                    .font(MeshDropFont.body(15, weight: .semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                                    .liquidGlass(.capsule)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                engine.respondToPairing(pending.id, decision: pending.canRemember ? .trust : .allowOnce)
+                                dismiss()
+                            } label: {
+                                Text(MD(pending.canRemember ? "pairing.primary.trust" : "pairing.once"))
+                                    .font(MeshDropFont.body(15, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                                    .background(
+                                        Capsule().fill(
+                                            LinearGradient(
+                                                colors: [MeshDropColor.limeDeep, MeshDropColor.lime],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 8)
+                        .padding(.bottom, 16)
+                        .background(.ultraThinMaterial)
+                    }
+                    .mdFittingSheetDetents(preferredMinHeight: 310)
+                } else {
+                    Text(MD("pairing.empty.title"))
+                        .font(MeshDropFont.body(15, weight: .semibold))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .presentationDetents([.medium])
                 }
             }
             .navigationTitle(MD("pairing.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(MD("common.done")) { dismiss() }
-                }
-            }
+            .mdSheetSymmetricMargins()
         }
-    }
-
-    private func header(_ req: PairingRequest) -> some View {
-        let mock = req.peer.displayMock
-        return HStack(spacing: 12) {
-            Avatar(initials: mock.initials, color: mock.color, size: 44, ring: .lime, online: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(MD("pairing.wantsToPair", req.peer.name))
-                    .font(MeshDropFont.body(15, weight: .semibold))
-                Text(req.peer.model ?? req.peer.name)
-                    .font(MeshDropFont.mono(10.5))
-                    .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-            }
-            Spacer()
-            Chip(MD("status.live"), tone: .lime, mono: true, uppercased: true, icon: "circle.fill")
-        }
-    }
-
-    private func fingerprint(_ fp: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(fp)
-                .font(MeshDropFont.mono(13, weight: .medium))
-                .lineLimit(nil)
-                .multilineTextAlignment(.leading)
-                .foregroundStyle(scheme == .dark ? MeshDropColor.dpaper : MeshDropColor.ink)
-            Text(MD("pairing.fingerprint.hint"))
-                .font(MeshDropFont.mono(11))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-        }
-    }
-
-    private var steps: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            stepRow(1, MD("pairing.step1"))
-            stepRow(2, MD("pairing.step2"))
-            stepRow(3, MD("pairing.step3"))
-        }
-    }
-
-    private func stepRow(_ n: Int, _ text: String) -> some View {
-        HStack(spacing: 12) {
-            Text("\(n)")
-                .font(MeshDropFont.mono(13, weight: .bold))
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(MeshDropColor.lime))
-                .foregroundStyle(MeshDropColor.ink)
-            Text(text)
-                .font(MeshDropFont.body(14))
-        }
-    }
-
-    private var empty: some View {
-        VStack(spacing: 8) {
-            Text(MD("pairing.empty.title"))
-                .font(MeshDropFont.body(14, weight: .semibold))
-            Text(MD("pairing.empty.subtitle"))
-                .font(MeshDropFont.mono(11))
-                .foregroundStyle(scheme == .dark ? Color.white.opacity(0.55) : MeshDropColor.ink60)
-        }
-        .frame(maxWidth: .infinity, minHeight: 200)
-    }
-
-    private func actions(_ request: PairingRequest) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                engine.respondToPairing(request.id, decision: .reject)
-                dismiss()
-            } label: {
-                Text(MD("common.reject"))
-                    .font(MeshDropFont.body(15, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .overlay(Capsule().strokeBorder(scheme == .dark ? MeshDropColor.dline : MeshDropColor.line, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            Button {
-                engine.respondToPairing(request.id, decision: request.canRemember ? .trust : .allowOnce)
-                dismiss()
-            } label: {
-                Text(MD(request.canRemember ? "pairing.primary.trust" : "pairing.once"))
-                    .font(MeshDropFont.body(15, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Capsule().fill(MeshDropColor.lime))
-                    .foregroundStyle(MeshDropColor.ink)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.top, 10)
     }
 }

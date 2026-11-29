@@ -37,7 +37,8 @@ public sealed record MockDevice(
     string Fingerprint = "ZX8K · L72M · 9FQ3 · 7HD2 · M1P6 · QA8N · KZ9R · X3WF",
     string Ip = "192.168.1.31",
     string Bw = "940 Mbps",
-    bool E2EVerified = true)
+    bool E2EVerified = true,
+    bool ViaVpn = false)
 {
     public string Id { get; set; } = Id;
     public string Name { get; set; } = Name;
@@ -53,6 +54,7 @@ public sealed record MockDevice(
     public string Ip { get; set; } = Ip;
     public string Bw { get; set; } = Bw;
     public bool E2EVerified { get; set; } = E2EVerified;
+    public bool ViaVpn { get; set; } = ViaVpn;
 }
 
 public sealed record MockHistory(

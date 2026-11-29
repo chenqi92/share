@@ -7,21 +7,18 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset as layoutOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset as layoutOffset
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,49 +33,44 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.welape.meshdrop.mock.MockDevice
-import com.welape.meshdrop.ui.theme.Flame
 import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.Ink
-import com.welape.meshdrop.ui.theme.Lime
-import com.welape.meshdrop.ui.theme.LimeDeep
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
+import com.welape.meshdrop.ui.theme.waterDroplet
 import kotlin.math.cos
 import kotlin.math.sin
 
 enum class RadarVariant { SWEEP, PULSE }
 
-/**
- * Discovery 雷达。中心 60×60 黑圆 + YOU label + 同心圆 3 环 + 设备点。
- * 默认 SWEEP 变体 4.5s/圈，含十字 + N/E/S/W。selected 时点改 flame + 拉一条 flame 虚线到中心。
- */
 @Composable
 fun Radar(
     devices: List<MockDevice>,
     selectedId: String? = null,
     variant: RadarVariant = RadarVariant.SWEEP,
-    sizeDp: Dp = 300.dp,
+    sizeDp: Dp = 280.dp,
     myIp: String = "192.168.1.42",
     onSelect: (String) -> Unit = {},
 ) {
     val mesh = MeshTheme.colors
-    val ringColor = mesh.outline
-    val limeArm = Lime.copy(alpha = 0.55f)
+    val ringColor = mesh.accent.copy(alpha = if (mesh.isDark) 0.20f else 0.16f)
+    val sweepColor = mesh.accent
 
     val transition = rememberInfiniteTransition(label = "radar")
     val sweepAngle by transition.animateFloat(
-        initialValue = 0f, targetValue = 360f,
+        initialValue = 0f,
+        targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4500, easing = LinearEasing),
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "sweep",
     )
     val pulsePhase by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
+            animation = tween(durationMillis = 2600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "pulse",
@@ -90,111 +82,97 @@ fun Radar(
             val cx = size.width / 2f
             val cy = size.height / 2f
 
-            // 3 环
-            listOf(0.33f, 0.66f, 1.0f).forEach { f ->
-                drawCircle(color = ringColor, radius = r * f, center = Offset(cx, cy), style = Stroke(width = 1f))
-            }
-            // 罗盘 / 十字
-            drawLine(color = ringColor, start = Offset(cx, cy - r), end = Offset(cx, cy + r), strokeWidth = 1f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 6f)))
-            drawLine(color = ringColor, start = Offset(cx - r, cy), end = Offset(cx + r, cy), strokeWidth = 1f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 6f)))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(sweepColor.copy(alpha = 0.10f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = r,
+                ),
+                radius = r,
+                center = Offset(cx, cy),
+            )
 
-            // 旋转扫描臂 — 始终绘制（"正在扫描"指示，不再受 variant / 设备数 gate）
+            listOf(0.34f, 0.67f, 1.0f).forEach { f ->
+                drawCircle(color = ringColor, radius = r * f, center = Offset(cx, cy), style = Stroke(width = 1.2f))
+            }
+
             rotate(degrees = sweepAngle, pivot = Offset(cx, cy)) {
                 drawLine(
                     brush = Brush.horizontalGradient(
-                        0.0f to Lime.copy(alpha = 0f),
-                        0.6f to limeArm,
-                        1.0f to Lime,
-                        startX = cx, endX = cx + r,
+                        0.0f to sweepColor.copy(alpha = 0f),
+                        0.6f to sweepColor.copy(alpha = 0.45f),
+                        1.0f to sweepColor,
+                        startX = cx,
+                        endX = cx + r,
                     ),
                     start = Offset(cx, cy),
                     end = Offset(cx + r, cy),
-                    strokeWidth = 1.4f,
+                    strokeWidth = 1.6f,
                 )
-                // 渐淡扇区
-                rotate(degrees = -30f, pivot = Offset(cx, cy)) {
-                    drawArcSlice(cx, cy, r, sweepDeg = 30f, color = Lime)
+                rotate(degrees = -32f, pivot = Offset(cx, cy)) {
+                    drawArcSlice(cx, cy, r, sweepDeg = 32f, color = sweepColor)
                 }
             }
 
-            // 设备点
             devices.forEach { d ->
                 val rad = Math.toRadians((d.angleDeg - 90).toDouble()).toFloat()
                 val px = cx + cos(rad) * r * d.dist
                 val py = cy + sin(rad) * r * d.dist
-                val isSel = d.id == selectedId
-                val pointColor = if (isSel) Flame else Lime
+                val isSel = d.id == selectedId || d.fingerprint == selectedId
+                val pointColor = if (isSel) mesh.accent else mesh.online
 
                 if (variant == RadarVariant.PULSE) {
-                    val pulseR = (24f + pulsePhase * 28f) * (1f + d.dist * 0.2f)
+                    val pulseR = (20f + pulsePhase * 26f) * (1f + d.dist * 0.15f)
                     drawCircle(
-                        color = pointColor.copy(alpha = 0.30f * (1 - pulsePhase)),
+                        color = pointColor.copy(alpha = 0.26f * (1 - pulsePhase)),
                         radius = pulseR,
                         center = Offset(px, py),
                     )
                 } else {
-                    drawCircle(color = pointColor.copy(alpha = 0.20f), radius = 22f, center = Offset(px, py))
+                    drawCircle(color = pointColor.copy(alpha = 0.18f), radius = 20f, center = Offset(px, py))
                 }
-                // selected: 中心拉虚线
                 if (isSel) {
                     drawLine(
-                        color = Flame,
+                        color = mesh.accent.copy(alpha = 0.65f),
                         start = Offset(cx, cy),
                         end = Offset(px, py),
                         strokeWidth = 1.5f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f)),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)),
                     )
                 }
-                // 实心点
-                drawCircle(color = pointColor, radius = 7f, center = Offset(px, py))
+                drawCircle(color = Color.White, radius = 8.5f, center = Offset(px, py))
+                drawCircle(color = pointColor, radius = 6.5f, center = Offset(px, py))
             }
         }
 
-        // 罗盘字母（用 Composable Text 摆位置）
-        val compassStyle = TextStyle(
-            fontFamily = GeistMono, fontWeight = FontWeight.W700,
-            fontSize = 9.sp, letterSpacing = 1.4.sp, color = mesh.textTertiary,
-        )
-        Box(Modifier.fillMaxSize()) {
-            Text("N", modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp), style = compassStyle)
-            Text("S", modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp), style = compassStyle)
-            Text("W", modifier = Modifier.align(Alignment.CenterStart).padding(start = 2.dp), style = compassStyle)
-            Text("E", modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp), style = compassStyle)
-        }
-
-        // 中心 60×60 黑圆 + YOU
+        // Frosted Glacier center orb
         Box(
             Modifier
                 .size(64.dp)
-                .clip(CircleShape)
-                .background(if (mesh.isDark) mesh.cardElevated else Ink),
+                .waterDroplet(corner = 999.dp, elevated = true),
             contentAlignment = Alignment.Center,
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    "YOU",
-                    style = TextStyle(
-                        fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700,
-                        fontSize = 13.sp, color = Lime, letterSpacing = 1.6.sp,
-                    ),
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                MeshDropMark(size = 22.dp)
                 Text(
                     myIp.takeLastWhile { it != '.' }.let { "·$it" },
                     style = TextStyle(
-                        fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                        fontSize = 9.sp, color = mesh.textTertiary,
+                        fontFamily = GeistMono,
+                        fontWeight = FontWeight.W600,
+                        fontSize = 9.sp,
+                        color = mesh.textTertiary,
                     ),
                 )
             }
         }
 
-        // 设备 label overlay（device name + RTT）
         devices.forEach { d ->
-            DeviceLabel(device = d, radarSizeDp = sizeDp, isSelected = d.id == selectedId, onClick = { onSelect(d.id) })
+            DeviceLabel(
+                device = d,
+                radarSizeDp = sizeDp,
+                isSelected = d.id == selectedId || d.fingerprint == selectedId,
+                onClick = { onSelect(d.fingerprint.ifBlank { d.id }) },
+            )
         }
     }
 }
@@ -217,33 +195,41 @@ private fun DeviceLabel(
     Column(
         modifier = Modifier
             .placeAt(px, py)
-            .padding(top = 20.dp)
+            .padding(top = 22.dp)
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = device.who,
             style = TextStyle(
-                fontFamily = Geist, fontWeight = FontWeight.W600,
-                fontSize = 11.sp, color = if (isSelected) mesh.flame else mesh.textPrimary,
+                fontFamily = Geist,
+                fontWeight = FontWeight.W600,
+                fontSize = 11.5.sp,
+                color = if (isSelected) mesh.accent else mesh.textPrimary,
             ),
         )
         Text(
-            text = "${device.os}·${device.rttMs}ms",
+            text = device.os,
             style = TextStyle(
-                fontFamily = GeistMono, fontWeight = FontWeight.W500,
-                fontSize = 9.sp, color = mesh.textTertiary,
+                fontFamily = GeistMono,
+                fontWeight = FontWeight.W500,
+                fontSize = 9.sp,
+                color = mesh.textTertiary,
             ),
         )
     }
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawArcSlice(
-    cx: Float, cy: Float, r: Float, sweepDeg: Float, color: Color,
+    cx: Float,
+    cy: Float,
+    r: Float,
+    sweepDeg: Float,
+    color: Color,
 ) {
     val brush = Brush.sweepGradient(
         0f to color.copy(alpha = 0f),
-        (sweepDeg / 360f) to color.copy(alpha = 0.18f),
+        (sweepDeg / 360f) to color.copy(alpha = 0.16f),
         ((sweepDeg + 0.001f) / 360f) to color.copy(alpha = 0f),
         1f to color.copy(alpha = 0f),
     )

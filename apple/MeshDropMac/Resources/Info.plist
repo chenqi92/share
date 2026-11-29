@@ -39,5 +39,7 @@
 	<string>© 2026 MeshDrop</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于发现同一局域网内的 MeshDrop 设备</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于录制并发送语音消息</string>
 </dict>
 </plist>

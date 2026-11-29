@@ -80,6 +80,7 @@ fun NearbyScreen(
     quickSendTarget?.let { target ->
         QuickSendSheet(
             peerName = target.name,
+            isVpn = target.isVpn,
             onPick = { msg ->
                 quickSendTarget = null
                 scope.launch { proxy.sendText(target.id, msg) }
@@ -215,24 +216,31 @@ private fun RadarBackdrop() {
         val cx = w / 2f
         val cy = h / 2f
         val maxR = (minOf(w, h) / 2f) - 4f
+        drawCircle(
+            brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                colors = listOf(MDColor.lime.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent),
+                center = Offset(cx, cy),
+                radius = maxR,
+            ),
+            radius = maxR,
+            center = Offset(cx, cy),
+        )
         for (i in 1..3) {
             drawCircle(
-                color = MDColor.lime.copy(alpha = 0.07f),
+                color = MDColor.lime.copy(alpha = 0.14f),
                 radius = maxR * (i / 3f),
                 center = Offset(cx, cy),
-                style = Stroke(width = 0.8f),
+                style = Stroke(width = 1.0f),
             )
         }
         val angleRad = Math.toRadians(-65.0)
         val ex = cx + (maxR * cos(angleRad)).toFloat()
         val ey = cy + (maxR * sin(angleRad)).toFloat()
         drawLine(
-            color = MDColor.lime.copy(alpha = 0.22f),
+            color = MDColor.lime.copy(alpha = 0.30f),
             start = Offset(cx, cy),
             end = Offset(ex, ey),
-            strokeWidth = 6f,
+            strokeWidth = 3f,
         )
-        drawLine(MDColor.dline, Offset(cx, 6f), Offset(cx, h - 6f), strokeWidth = 0.6f)
-        drawLine(MDColor.dline, Offset(6f, cy), Offset(w - 6f, cy), strokeWidth = 0.6f)
     }
 }

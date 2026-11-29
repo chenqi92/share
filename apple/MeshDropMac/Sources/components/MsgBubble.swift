@@ -3,10 +3,9 @@ import AppKit
 import MeshDropKit
 
 enum BubbleSide { case incoming, outgoing }
-enum BubbleKind { case text, file, image }
+enum BubbleKind { case text, document, file, image }
 
-/// side=in/out，圆角 16，**非尖角方向圆角 6**。
-/// outgoing light = ink 黑底 paper 字 / outgoing dark = **lime** 底 ink 字。
+/// 冰川水滴聊天气泡：带顶部折射高光边缘与一键复制快捷胶囊。
 struct MsgBubble<Content: View>: View {
     let side: BubbleSide
     var kind: BubbleKind = .text
@@ -21,40 +20,86 @@ struct MsgBubble<Content: View>: View {
     @ViewBuilder var content: Content
 
     @Environment(\.colorScheme) private var scheme
+    @State private var isHovered = false
+    @State private var copied = false
 
     var body: some View {
-        let radius: CGFloat = 16
-        let inset: CGFloat = 6
-        VStack(alignment: side == .outgoing ? .trailing : .leading, spacing: 4) {
+        let shape = BubbleShape(side: side, radius: 20, inset: 6)
+        VStack(alignment: side == .outgoing ? .trailing : .leading, spacing: 5) {
             content
                 .padding(padding)
-                .background(bg)
+                .background(bubbleFill(in: shape))
                 .foregroundStyle(fg)
-                .clipShape(BubbleShape(side: side, radius: radius, inset: inset))
+                .clipShape(shape)
+                .overlay(
+                    shape.stroke(
+                        LinearGradient(
+                            colors: side == .outgoing
+                                ? [Color.white.opacity(0.45), Color.white.opacity(0.10)]
+                                : (scheme == .dark
+                                    ? [Color.white.opacity(0.24), Color.white.opacity(0.05)]
+                                    : [Color.white.opacity(0.95), Color(hex: 0x0EA5E9, opacity: 0.16)]),
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 1
+                    )
+                )
+                .shadow(
+                    color: side == .outgoing
+                        ? Color(hex: 0x0284C7, opacity: scheme == .dark ? 0.28 : 0.20)
+                        : Color.black.opacity(scheme == .dark ? 0.25 : 0.06),
+                    radius: 12,
+                    x: 0,
+                    y: 5
+                )
                 .messageActions(text: copyText, fileURL: fileURL, completed: fileCompleted,
                                 historyID: historyID, retry: canRetry ? onRetry : nil)
                 .frame(maxWidth: 640, alignment: side == .outgoing ? .trailing : .leading)
 
-            if !time.isEmpty {
-                HStack(spacing: 4) {
-                    if side == .outgoing { Spacer() }
+            HStack(spacing: 6) {
+                if side == .outgoing { Spacer() }
+                if let copyText, isHovered || copied {
+                    Button {
+                        SystemClipboard.copy(copyText)
+                        copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(1.5))
+                            copied = false
+                        }
+                    } label: {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(copied ? MeshDropColor.online : MeshDropColor.textMuted)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if !time.isEmpty {
                     Text(time)
                         .font(MeshDropFont.mono(size: 10))
                         .foregroundStyle(MeshDropColor.textMuted)
-                    if delivered && side == .outgoing {
-                        Text("msg.delivered")
-                            .font(MeshDropFont.mono(size: 10))
-                            .foregroundStyle(MeshDropColor.limeDeep)
-                    }
-                    if side == .incoming { Spacer() }
                 }
+                if delivered && side == .outgoing {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(MeshDropColor.online)
+                }
+                if side == .incoming { Spacer() }
             }
+
             if let status {
                 HStack(spacing: 6) {
                     switch status {
                     case .failed(let reason):
-                        Image(systemName: "exclamationmark.circle")
+                        Image(systemName: "exclamationmark.circle.fill")
                         Text(reason).lineLimit(2).textSelection(.enabled)
+                        if let onRetry {
+                            Button(action: onRetry) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 10.5, weight: .bold))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     case .pending:
                         Text("chat.sending")
                     case .waitingApproval:
@@ -69,6 +114,7 @@ struct MsgBubble<Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: side == .outgoing ? .trailing : .leading)
+        .onHover { isHovered = $0 }
     }
 
     private var canRetry: Bool {
@@ -80,22 +126,41 @@ struct MsgBubble<Content: View>: View {
 
     private var padding: EdgeInsets {
         switch kind {
-        case .text:  return EdgeInsets(top: 8,  leading: 12, bottom: 8,  trailing: 12)
-        case .file:  return EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)
-        case .image: return EdgeInsets(top: 4,  leading: 4,  bottom: 4,  trailing: 4)
+        case .text:     return EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
+        case .document: return EdgeInsets(top: 6,  leading: 6,  bottom: 6,  trailing: 6)
+        case .file:     return EdgeInsets(top: 8,  leading: 8,  bottom: 8,  trailing: 8)
+        case .image:    return EdgeInsets(top: 6,  leading: 6,  bottom: 6,  trailing: 6)
         }
     }
 
-    private var bg: Color {
+    @ViewBuilder
+    private func bubbleFill(in shape: BubbleShape) -> some View {
         switch side {
-        case .outgoing: return MeshDropColor.outgoingBubble
-        case .incoming: return MeshDropColor.incomingBubble
+        case .outgoing:
+            LinearGradient(
+                colors: scheme == .dark
+                    ? [Color(hex: 0x0284C7, opacity: 0.86), Color(hex: 0x0EA5E9, opacity: 0.72)]
+                    : [Color(hex: 0x0284C7), Color(hex: 0x0EA5E9)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .incoming:
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                LinearGradient(
+                    colors: scheme == .dark
+                        ? [Color(hex: 0x16253E, opacity: 0.72), Color(hex: 0x0E1829, opacity: 0.56)]
+                        : [Color.white.opacity(0.88), Color(hex: 0xF0F7FF, opacity: 0.72)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
         }
     }
 
     private var fg: Color {
         switch side {
-        case .outgoing: return MeshDropColor.outgoingText
+        case .outgoing: return .white
         case .incoming: return MeshDropColor.textPrimary
         }
     }
@@ -108,16 +173,14 @@ private extension TransferStatus {
     }
 }
 
-/// 自定义气泡形状：非尖角方向圆角 16，尖角方向圆角 6。
 struct BubbleShape: Shape {
     let side: BubbleSide
-    var radius: CGFloat = 16
+    var radius: CGFloat = 20
     var inset: CGFloat = 6
 
     func path(in rect: CGRect) -> Path {
         let r = radius
         let i = inset
-        // tl, tr, br, bl
         let tl: CGFloat = (side == .incoming) ? i : r
         let tr: CGFloat = (side == .outgoing) ? i : r
         let br: CGFloat = r
