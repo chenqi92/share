@@ -1,4 +1,4 @@
-# Apple (macOS / iOS / iPadOS / tvOS / visionOS / watchOS)
+# Apple (macOS / iOS / iPadOS / watchOS)
 
 `MeshDropKit` 是一个 Swift Package，实现协议规范定义的设备身份、mDNS 发现、帧
 编解码、传输引擎、信任库、Web Gateway。所有 Apple 端 app 都以它为唯一依赖。
@@ -10,8 +10,6 @@ apple/
 ├── Tests/MeshDropKitTests/        # XCTest 单元测试（66 个）
 ├── MeshDropMac/                   # SwiftUI macOS app
 ├── MeshDropiOS/                   # SwiftUI iOS + iPadOS Universal app
-├── MeshDropTV/                    # SwiftUI tvOS app（只接收）
-├── MeshDropVision/                # SwiftUI visionOS app（spatial）
 └── MeshDropWatch/                 # SwiftUI watchOS app（通过 WatchConnectivity 桥到 iPhone）
 ```
 
@@ -31,8 +29,6 @@ swift test                         # 66 测试，覆盖 Frame / WebSocketFrame /
 ```bash
 cd apple/MeshDropMac && xcodegen generate && open MeshDropMac.xcodeproj
 cd apple/MeshDropiOS && xcodegen generate && open MeshDropiOS.xcodeproj
-cd apple/MeshDropTV && xcodegen generate && open MeshDropTV.xcodeproj
-cd apple/MeshDropVision && xcodegen generate && open MeshDropVision.xcodeproj
 cd apple/MeshDropWatch && xcodegen generate && open MeshDropWatch.xcodeproj
 ```
 
@@ -47,7 +43,7 @@ cd apple/MeshDropWatch && xcodegen generate && open MeshDropWatch.xcodeproj
 - ✅ Connection 状态机（HELLO/HELLO_ACK/TEXT/FILE_OFFER/ACCEPT/REJECT/CHUNK/COMPLETE/CANCEL）
 - ✅ TOFU 配对（指纹首次确认 + 长期信任）
 - ✅ FILE_ACCEPT.resume_offset 断点续传（ResumeStore）
-- ✅ 重置身份（ShareEngine.resetIdentity，Settings UI 入口在 macOS/iOS/tvOS/visionOS 都有）
+- ✅ 重置身份（ShareEngine.resetIdentity，Settings UI 入口在 macOS/iOS 都有）
 
 Web Gateway（仅 macOS 启用，companion-bridges.md §4.3）：
 - ✅ TLS 1.3 + 自签 P-256 证书 (CN=meshdrop.local)，缓存 Keychain

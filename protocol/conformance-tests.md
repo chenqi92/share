@@ -34,8 +34,6 @@ commit message / issue 可直接引用。新增用例统一追加在末尾，**�
 | ---------- | --------------------------------------- |
 | macos      | `apple/MeshDropMac/screenshots/conformance/` |
 | ios        | `apple/MeshDropiOS/screenshots/conformance/` |
-| tvos       | `apple/MeshDropTV/screenshots/conformance/`  |
-| visionos   | `apple/MeshDropVision/screenshots/conformance/` |
 | android    | `android/screenshots/conformance/`     |
 | windows    | `windows/screenshots/conformance/`     |
 | linux-gui  | `linux/screenshots/gui/conformance/`   |

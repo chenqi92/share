@@ -1,7 +1,7 @@
 import Foundation
 #if os(macOS)
 import AppKit
-#elseif os(iOS) || os(visionOS)
+#elseif os(iOS)
 import UIKit
 #endif
 
@@ -10,7 +10,7 @@ public enum SystemClipboard {
     public static func copy(_ text: String) {
         #if os(macOS)
         write(text, to: .general)
-        #elseif os(iOS) || os(visionOS)
+        #elseif os(iOS)
         UIPasteboard.general.string = text
         #endif
     }

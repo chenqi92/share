@@ -117,7 +117,6 @@ public final class IncomingNotifier: NSObject {
     #endif
 
     static func removeNotification(for item: HistoryItem) async {
-        #if !os(tvOS)
         let center = UNUserNotificationCenter.current()
         let body: String
         switch item.kind {
@@ -132,15 +131,10 @@ public final class IncomingNotifier: NSObject {
         }.map { $0.request.identifier }
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
         center.removePendingNotificationRequests(withIdentifiers: [item.id.uuidString])
-        #endif
     }
 
     private func post(title: String, body: String, identifier: String = UUID().uuidString, category: String = "") {
         guard engine.notificationsEnabled else { return }
-        #if os(tvOS)
-        // tvOS 的 UNMutableNotificationContent 不支持 title/body/sound；接收端只在 app 内提示，不发系统通知。
-        _ = (title, body)
-        #else
         let content = UNMutableNotificationContent()
         content.categoryIdentifier = category
         content.title = title
@@ -148,7 +142,6 @@ public final class IncomingNotifier: NSObject {
         content.sound = .default
         let req = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
-        #endif
     }
 }
 

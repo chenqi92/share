@@ -51,10 +51,6 @@ jobs:
         include:
           - app: MeshDropiOS
             destination: iOS
-          - app: MeshDropTV
-            destination: tvOS
-          - app: MeshDropVision
-            destination: visionOS
     steps:
       - uses: actions/checkout@v7
         with:

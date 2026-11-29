@@ -25,8 +25,7 @@ Electron, Flutter, or React Native — for the best performance and platform fee
     <td align="center"><img src="screenshots/macos-pairing-dark.png" width="420"><br><sub>macOS · TOFU pairing</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
-    <td align="center"><img src="screenshots/tvos-nearby-dark.png" width="420"><br><sub>tvOS (receive-only)</sub></td>
+    <td align="center" colspan="2"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
   </tr>
 </table>
 
@@ -69,8 +68,6 @@ Electron, Flutter, or React Native — for the best performance and platform fee
 | macOS | SwiftUI + Network.framework | Builds / MeshDropKit tests pass |
 | iOS 17+ / iPadOS | SwiftUI + Network.framework | ✅ Shipped on the App Store (1.1) |
 | iOS 26 | + Liquid Glass (`.glassEffect()`) | UI wired |
-| tvOS | SwiftUI focus engine (receive-only) | Shares the Apple core |
-| visionOS | SwiftUI spatial + glass | Engine adapter wired (preview mock retained) |
 | watchOS | SwiftUI + WatchConnectivity bridge to iPhone | Companion bridge |
 | Android | Jetpack Compose + `NsdManager` | Build + unit/screenshot tests |
 | Wear OS | Compose for Wear + Wearable Data Layer bridge to Android | Builds |
@@ -131,7 +128,7 @@ git push origin v1.1.2
 The workflow builds every distribution channel and requires all 16 assets before publication:
 Windows x64 / ARM64 portable ZIPs and Store MSIX packages; signed Android / Wear OS APKs and AABs;
 a signed, notarized macOS universal ZIP; Linux x64 / ARM64 desktop DEBs, desktop archives and terminal archives; and the Web bundle.
-Apple device builds cover iOS (including Watch), tvOS and visionOS. iOS/macOS are available on the App Store; native tvOS/visionOS Store versions have not yet been submitted.
+Apple device builds cover iOS (including Watch) and macOS, both available on the App Store.
 Generated `CHANGELOG.md`, `SHA256SUMS.txt` and `release-manifest.json` accompany the downloads.
 Tags ending in `-rc.N`, `-beta.N`, or `-alpha.N` produce prereleases.
 
@@ -166,7 +163,7 @@ A convenience script runs whatever the current machine can build/test:
 share/
 ├── protocol/   # Protocol spec (language-agnostic) — the source of truth for all clients
 ├── prompts/    # Development prompt templates and generated/backend/ snapshots
-├── apple/      # Swift Package MeshDropKit + macOS / iOS / iPadOS / tvOS / visionOS / watchOS
+├── apple/      # Swift Package MeshDropKit + macOS / iOS / iPadOS / watchOS
 ├── android/    # Gradle project (Kotlin + Compose)
 ├── wearos/     # Wear OS (Kotlin)
 ├── windows/    # .NET 8 + WinUI 3 solution

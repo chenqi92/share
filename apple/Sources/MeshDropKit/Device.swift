@@ -20,9 +20,9 @@ public enum DeviceOS: String, Codable, Sendable, CaseIterable {
     public static var current: DeviceOS {
         #if os(macOS)
         return .macos
-        #elseif os(iOS) || os(tvOS) || os(visionOS) || os(watchOS)
+        #elseif os(iOS) || os(watchOS)
         // 协议 v1 的 os 枚举只有 ios/android/macos/windows/linux；
-        // tvOS/visionOS/watchOS 暂时统一以 .ios 广告（model 字段携带真实机型）。
+        // watchOS 统一以 .ios 广告（model 字段携带真实机型）。
         return .ios
         #else
         return .linux

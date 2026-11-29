@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 清透冰川水滴（Glacier Liquid Glass）跨平台光学表面与流体底景系统。
-/// 适用于 iOS / iPadOS / macOS / tvOS / visionOS：
+/// 适用于 iOS / iPadOS / macOS：
 /// - 26.0+ 优先叠加原生 `.glassEffect` 折射层；
 /// - 14.0+ / 17.0+ 采用多层半透明毛玻璃 + 顶部高光折射边（Specular Rim）+ 内部微光体积渐变 + 底部漫射水滴投影。
 public struct GlacierBackdrop: View {
@@ -118,8 +118,8 @@ public struct WaterDropletModifier<S: InsettableShape>: ViewModifier {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
-        #if compiler(>=6.2) && !os(visionOS)
-        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
             content
                 .background(caustic, in: shape)
                 .glassEffect(.regular, in: shape)
@@ -160,8 +160,8 @@ public extension View {
 
     @ViewBuilder
     func liquidGlassContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        #if compiler(>=6.2) && !os(visionOS)
-        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
             GlassEffectContainer { content() }
         } else {
             ZStack { content() }

@@ -46,7 +46,7 @@
 
 ## 原生设备间加密
 
-macOS、iOS、iPadOS、tvOS、visionOS、Android、Windows 及 Linux GUI/TUI 的原生连接使用同一套 TLS 1.3 双向设备认证。Apple 的 Wi-Fi 点对点与蓝牙 L2CAP 路径也在传输业务帧前验证设备身份。Android 和 Windows 使用随应用提供的 Bouncy Castle，Linux 使用 rustls。
+macOS、iOS、iPadOS、Android、Windows 及 Linux GUI/TUI 的原生连接使用同一套 TLS 1.3 双向设备认证。Apple 的 Wi-Fi 点对点与蓝牙 L2CAP 路径也在传输业务帧前验证设备身份。Android 和 Windows 使用随应用提供的 Bouncy Castle，Linux 使用 rustls。
 
 ### 证书
 

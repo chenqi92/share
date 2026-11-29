@@ -14,7 +14,6 @@
 | Linux x64、ARM64 | 各一个桌面 DEB、桌面 tar.gz、终端 tar.gz | 核心与终端测试、实际链接库、虚拟显示器下的桌面启动、终端命令启动 |
 | Web | 静态站点 ZIP | TypeScript / Vite 构建和 Gateway 客户端测试 |
 | iOS / iPadOS / Watch | App Store 入口 | 真机目标 Release 构建，Watch 随 iOS 编译 |
-| tvOS、visionOS | 源码；原生商店版本尚未提交 | 真机目标 Release 构建 |
 
 共 16 个下载包，以及 `CHANGELOG.md`、`SHA256SUMS.txt`、`release-manifest.json`；GitHub 同时提供标签的源码归档。
 任何必需平台缺失或验证失败都会阻止新的 Release 发布。
@@ -54,7 +53,7 @@ Windows ARM64 在固定的官方 libsodium `1.0.19` 源码提交上构建缺失�
 `python3 scripts/check-release-version.py vMAJOR.MINOR.PATCH`，在 CI 通过的 `main` 提交上打标签并推送。
 `-alpha.N`、`-beta.N`、`-rc.N` 标签产生预发布。
 
-目前 Android / Wear OS / Linux / Web 仍是 `0.1.0` 实验组件，tvOS / visionOS 保留各自应用版本。
+目前 Android / Wear OS / Linux / Web 仍是 `0.1.0` 实验组件。
 GitHub 标签表示整仓快照，不会只通过打包更改各端内嵌版本或假设它们已经协议互通。
 当前源码中的 Apple、Windows、Android、Linux 原生传输共用 TLS 1.3 双向设备认证。旧版明文客户端需升级后才能互通。
 各端版本与互通能力升级应在打标签之前落实到源码中。

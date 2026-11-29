@@ -24,8 +24,7 @@
     <td align="center"><img src="screenshots/macos-pairing-dark.png" width="420"><br><sub>macOS · TOFU 配对</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
-    <td align="center"><img src="screenshots/tvos-nearby-dark.png" width="420"><br><sub>tvOS（仅接收）</sub></td>
+    <td align="center" colspan="2"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
   </tr>
 </table>
 
@@ -65,8 +64,6 @@
 | macOS | SwiftUI + Network.framework | 可构建 / MeshDropKit 测试通过 |
 | iOS 17+ / iPadOS | SwiftUI + Network.framework | ✅ 已上架 App Store（1.1） |
 | iOS 26 | + Liquid Glass (`.glassEffect()`) | UI 已接入 |
-| tvOS | SwiftUI focus engine（只接收） | 与 Apple core 共用实现 |
-| visionOS | SwiftUI spatial + glass | 已接 engine adapter（保留 preview mock） |
 | watchOS | SwiftUI + WatchConnectivity 桥到 iPhone | companion bridge |
 | Android | Jetpack Compose + `NsdManager` | build + 单元/截图测试 |
 | Wear OS | Compose for Wear + Wearable Data Layer 桥到 Android | 可构建 |
@@ -121,7 +118,7 @@ git push origin v1.1.2
 
 工作流覆盖完整发布渠道，全部 16 个产物齐备才发布：Windows x64 / ARM64 便携 ZIP 与商店 MSIX；
 Android / Wear OS 签名 APK 和 AAB；macOS 签名、公证的通用 ZIP；Linux x64 / ARM64 桌面 DEB、桌面压缩包、终端压缩包；Web 静态站点包。
-Apple 设备构建覆盖 iOS（包含 Watch）、tvOS、visionOS；iOS/macOS 已上架 App Store，原生 tvOS/visionOS 商店版本尚未提交。
+Apple 设备构建覆盖 iOS（包含 Watch）与 macOS，均已上架 App Store。
 下载同时附带自动生成的 `CHANGELOG.md`、`SHA256SUMS.txt` 和记录源码/打包提交的 `release-manifest.json`。
 `-rc.N`、`-beta.N` 和 `-alpha.N` 标签发布为预发布版本。
 
@@ -155,7 +152,7 @@ Apple 设备构建覆盖 iOS（包含 Watch）、tvOS、visionOS；iOS/macOS 已
 share/
 ├── protocol/   # 协议规范（语言无关）—— 所有端实现的真相
 ├── prompts/    # 开发提示词模板与 generated/backend/ 完整快照
-├── apple/      # Swift Package MeshDropKit + macOS / iOS / iPadOS / tvOS / visionOS / watchOS
+├── apple/      # Swift Package MeshDropKit + macOS / iOS / iPadOS / watchOS
 ├── android/    # Gradle 项目（Kotlin + Compose）
 ├── wearos/     # Wear OS（Kotlin）
 ├── windows/    # .NET 8 + WinUI 3 解决方案
