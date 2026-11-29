@@ -16,20 +16,21 @@
 
 <table>
   <tr>
-    <td align="center"><img src="screenshots/macos-discovery-dark.png" width="420"><br><sub>macOS · 设备发现</sub></td>
-    <td align="center"><img src="screenshots/macos-dragdrop-dark.png" width="420"><br><sub>macOS · 拖拽发送</sub></td>
+    <td align="center"><img src="screenshots/macos-discovery-dark-zh.png" width="420"><br><sub>macOS · 设备发现</sub></td>
+    <td align="center"><img src="screenshots/macos-dragdrop-light-zh.png" width="420"><br><sub>macOS · 拖拽发送</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="screenshots/linux-gui-chat-dark.png" width="420"><br><sub>Linux (GTK4) · 对话</sub></td>
-    <td align="center"><img src="screenshots/macos-pairing-dark.png" width="420"><br><sub>macOS · TOFU 配对</sub></td>
+    <td align="center"><img src="screenshots/linux-gui-chat-dark-zh.png" width="420"><br><sub>Linux (GTK4) · 对话</sub></td>
+    <td align="center"><img src="screenshots/macos-pairing-dark-zh.png" width="420"><br><sub>macOS · TOFU 配对</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
+    <td align="center"><img src="screenshots/ios-rich-chat-dark-zh.png" width="205"><br><sub>iOS · 富文本与媒体</sub></td>
+    <td align="center"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android · 设备发现</sub></td>
   </tr>
 </table>
 
 > 还有可穿戴端：Apple Watch 与 Wear OS 作为手机 App 的 companion
-> （`screenshots/applewatch-nearby-dark.png`、`screenshots/wearos-nearby-dark.png`）。
+> （`screenshots/applewatch-nearby-dark-zh.png`）。
 
 ## 功能
 

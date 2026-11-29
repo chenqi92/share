@@ -18,19 +18,20 @@ Electron, Flutter, or React Native — for the best performance and platform fee
 <table>
   <tr>
     <td align="center"><img src="screenshots/macos-discovery-dark.png" width="420"><br><sub>macOS · discovery</sub></td>
-    <td align="center"><img src="screenshots/macos-dragdrop-dark.png" width="420"><br><sub>macOS · drag &amp; drop to send</sub></td>
+    <td align="center"><img src="screenshots/macos-dragdrop-light.png" width="420"><br><sub>macOS · drag &amp; drop to send</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="screenshots/linux-gui-chat-dark.png" width="420"><br><sub>Linux (GTK4) · chat</sub></td>
     <td align="center"><img src="screenshots/macos-pairing-dark.png" width="420"><br><sub>macOS · TOFU pairing</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="2"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android</sub></td>
+    <td align="center"><img src="screenshots/ios-rich-chat-dark.png" width="205"><br><sub>iOS · rich chat &amp; media</sub></td>
+    <td align="center"><img src="screenshots/android-phone-discovery-dark.png" width="200"><br><sub>Android · discovery</sub></td>
   </tr>
 </table>
 
 > Wearables too: Apple Watch & Wear OS act as companions to the phone app
-> (`screenshots/applewatch-nearby-dark.png`, `screenshots/wearos-nearby-dark.png`).
+> (`screenshots/applewatch-nearby-dark.png`).
 
 ## Features
 
