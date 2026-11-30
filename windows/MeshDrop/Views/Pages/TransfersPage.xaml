@@ -10,10 +10,11 @@
     <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Padding="24,18,24,10">
+        <Grid Grid.Row="0" Padding="24,16,24,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -21,102 +22,114 @@
             <TextBlock Grid.Column="0" x:Uid="transfers/title"
                        FontFamily="{StaticResource MdDisplayFontFamily}"
                        FontWeight="Bold"
-                       FontSize="28"
-                       CharacterSpacing="-25"
+                       FontSize="22"
+                       CharacterSpacing="-15"
                        VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <ctrl:ChipControl x:Name="FilterAll" Tone="Ink"/>
-                <ctrl:ChipControl x:Name="FilterActive" Tone="Outline"/>
-                <ctrl:ChipControl x:Name="FilterDone" Tone="Outline"/>
+                <ctrl:ChipControl x:Name="FilterAll" Tone="Ink" Tapped="OnFilterAllTapped"/>
+                <ctrl:ChipControl x:Name="FilterActive" Tone="Outline" Tapped="OnFilterActiveTapped"/>
+                <ctrl:ChipControl x:Name="FilterDone" Tone="Outline" Tapped="OnFilterDoneTapped"/>
             </StackPanel>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" Padding="24,6,24,20" VerticalScrollMode="Enabled">
-            <StackPanel Spacing="14">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.PendingOffers, Mode=OneWay}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="models:PendingFileOffer">
-                            <Border Background="{ThemeResource MdCardBrush}"
-                                    BorderBrush="{ThemeResource MdLimeBrush}"
-                                    BorderThickness="1.2"
-                                    CornerRadius="20"
-                                    Padding="18"
-                                    Margin="0,0,0,10">
-                                <Grid ColumnSpacing="14">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind Peer.Name}" FontSize="12" Opacity="0.7"/>
-                                        <TextBlock Text="{x:Bind FileName}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
-                                        <TextBlock Text="{x:Bind FormattedSize}" FontFamily="{StaticResource MdMonoFontFamily}" FontSize="11" Opacity="0.65"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                        <Button Tag="{x:Bind Id}" Click="OnRejectFile" Style="{StaticResource MdOutlineButtonStyle}">
-                                            <TextBlock x:Uid="common/reject"/>
-                                        </Button>
-                                        <Button Tag="{x:Bind Id}" Click="OnAcceptFile" Style="{StaticResource MdAccentButtonStyle}">
-                                            <TextBlock x:Uid="receive/accept"/>
-                                        </Button>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+        <!-- 顶部固定速率仪表盘与待审请求（独立于滚动区，彻底避免卡片顶部被滚动视口裁切） -->
+        <StackPanel Grid.Row="1" Padding="24,2,24,8" Spacing="12">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.PendingOffers, Mode=OneWay}"
+                          Visibility="{x:Bind ViewModel.PendingOffersVisibility, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:PendingFileOffer">
+                        <Border Background="{ThemeResource MdCardBrush}"
+                                BorderBrush="{ThemeResource MdLimeBrush}"
+                                BorderThickness="1.2"
+                                CornerRadius="18"
+                                Padding="18,14,18,14"
+                                Margin="0,0,0,8">
+                            <Grid ColumnSpacing="14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind Peer.Name}" FontSize="12" Foreground="{ThemeResource MdInk60Brush}"/>
+                                    <TextBlock Text="{x:Bind FileName}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{x:Bind FormattedSize}" FontFamily="{StaticResource MdMonoFontFamily}" FontSize="11" Foreground="{ThemeResource MdInk60Brush}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Tag="{x:Bind Id}" Click="OnRejectFile" Style="{StaticResource MdOutlineButtonStyle}">
+                                        <TextBlock x:Uid="common/reject"/>
+                                    </Button>
+                                    <Button Tag="{x:Bind Id}" Click="OnAcceptFile" Style="{StaticResource MdAccentButtonStyle}">
+                                        <TextBlock x:Uid="receive/accept"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <ctrl:DashTile Grid.Column="0"
-                                   x:Name="SessionTile"
-                                   Value="{x:Bind ViewModel.SessionValue, Mode=OneWay}"
-                                   Hint="{x:Bind ViewModel.SessionHint, Mode=OneWay}"
-                                   AccentBrush="{ThemeResource MdLimeDeepBrush}"
-                                   Bars="{x:Bind ViewModel.SessionBars, Mode=OneWay}"/>
-                    <ctrl:DashTile Grid.Column="1"
-                                   x:Name="UpTile"
-                                   Value="{x:Bind ViewModel.UpValue, Mode=OneWay}"
-                                   Hint="{x:Bind ViewModel.UpHint, Mode=OneWay}"
-                                   AccentBrush="{ThemeResource MdFlameBrush}"
-                                   Bars="{x:Bind ViewModel.UploadBars, Mode=OneWay}"/>
-                    <ctrl:DashTile Grid.Column="2"
-                                   x:Name="DownTile"
-                                   Value="{x:Bind ViewModel.DownValue, Mode=OneWay}"
-                                   Hint="{x:Bind ViewModel.DownHint, Mode=OneWay}"
-                                   AccentBrush="{ThemeResource MdSkyBrush}"
-                                   Bars="{x:Bind ViewModel.DownloadBars, Mode=OneWay}"/>
-                </Grid>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <ctrl:DashTile Grid.Column="0"
+                               x:Name="SessionTile"
+                               Value="{x:Bind ViewModel.SessionValue, Mode=OneWay}"
+                               Hint="{x:Bind ViewModel.SessionHint, Mode=OneWay}"
+                               AccentBrush="{ThemeResource MdLimeDeepBrush}"
+                               Bars="{x:Bind ViewModel.SessionBars, Mode=OneWay}"/>
+                <ctrl:DashTile Grid.Column="1"
+                               x:Name="UpTile"
+                               Value="{x:Bind ViewModel.UpValue, Mode=OneWay}"
+                               Hint="{x:Bind ViewModel.UpHint, Mode=OneWay}"
+                               AccentBrush="{ThemeResource MdFlameBrush}"
+                               Bars="{x:Bind ViewModel.UploadBars, Mode=OneWay}"/>
+                <ctrl:DashTile Grid.Column="2"
+                               x:Name="DownTile"
+                               Value="{x:Bind ViewModel.DownValue, Mode=OneWay}"
+                               Hint="{x:Bind ViewModel.DownHint, Mode=OneWay}"
+                               AccentBrush="{ThemeResource MdSkyBrush}"
+                               Bars="{x:Bind ViewModel.DownloadBars, Mode=OneWay}"/>
+            </Grid>
 
-                <ctrl:AsciiDivider x:Name="TasksDivider" Margin="2,4,0,0"/>
+            <ctrl:AsciiDivider x:Name="TasksDivider" Margin="2,4,0,0"/>
+        </StackPanel>
 
-                <ItemsControl ItemsSource="{x:Bind ViewModel.All, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="10"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="mock:MockTransfer">
-                            <ctrl:TransferRowControl Name="{x:Bind Name}"
-                                                     Size="{x:Bind Size}"
-                                                     Ext="{x:Bind Ext}"
-                                                     FromTo="{x:Bind FromToText}"
-                                                     State="{x:Bind State}"
-                                                     Progress="{x:Bind Progress}"
-                                                     Speed="{x:Bind Speed}"
-                                                     Eta="{x:Bind Eta}"
-                                                     LocalPath="{x:Bind LocalPath}"
-                                                     Tag="{x:Bind}"
-                                                     CancelRequested="OnRowCancelRequested"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+        <!-- 传输任务虚拟化列表 -->
+        <ListView Grid.Row="2"
+                  ItemsSource="{x:Bind FilteredItems, Mode=OneWay}"
+                  SelectionMode="None"
+                  IsItemClickEnabled="False"
+                  Padding="24,2,24,20"
+                  ItemContainerStyle="{StaticResource MdVirtualListItemStyle}"
+                  ScrollViewer.HorizontalScrollMode="Disabled"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection/>
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="mock:MockTransfer">
+                    <ctrl:TransferRowControl Name="{x:Bind Name}"
+                                             Size="{x:Bind Size}"
+                                             Ext="{x:Bind Ext}"
+                                             FromTo="{x:Bind FromToText}"
+                                             State="{x:Bind State}"
+                                             Progress="{x:Bind Progress}"
+                                             Speed="{x:Bind Speed}"
+                                             Eta="{x:Bind Eta}"
+                                             LocalPath="{x:Bind LocalPath}"
+                                             Tag="{x:Bind}"
+                                             CancelRequested="OnRowCancelRequested"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
     </Grid>
 </UserControl>

@@ -8,13 +8,19 @@
         <ResourceDictionary Source="MeshDropFonts.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
-    <!-- Glacier Liquid Glass Geometry & Spacing -->
+    <!--
+      Glacier Liquid Glass Geometry & Spacing
+      注意：WinUI 3 中 CornerRadius 对水平与垂直轴独立钳制 (rx=min(R,W/2), ry=min(R,H/2))，
+      严禁在非正方形元素上设置 CornerRadius="999"，否则宽矩形会退化为扁椭圆。
+      胶囊形必须使用精确等于 Height/2 的半径（如 Height=22 -> 11，Height=30 -> 15），
+      通用水滴按钮统一采用等曲率连续圆角 11。
+    -->
     <CornerRadius x:Key="MdRadiusSmall">10</CornerRadius>
-    <CornerRadius x:Key="MdRadiusCard">20</CornerRadius>
-    <CornerRadius x:Key="MdRadiusBubble">20</CornerRadius>
-    <CornerRadius x:Key="MdRadiusChip">999</CornerRadius>
+    <CornerRadius x:Key="MdRadiusCard">18</CornerRadius>
+    <CornerRadius x:Key="MdRadiusBubble">18</CornerRadius>
+    <CornerRadius x:Key="MdRadiusChip">11</CornerRadius>
 
-    <Thickness x:Key="MdPagePadding">24,20,24,20</Thickness>
+    <Thickness x:Key="MdPagePadding">24,18,24,20</Thickness>
     <Thickness x:Key="MdCardPadding">16,14,16,14</Thickness>
 
     <x:Double x:Key="MdChipHeight">22</x:Double>
@@ -25,73 +31,76 @@
         <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
         <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="CornerRadius" Value="18"/>
         <Setter Property="Padding" Value="16,14,16,14"/>
     </Style>
 
-    <!-- Clean Section Label Style (replaces noisy ASCII divider) -->
+    <!-- Clean Section Label Style -->
     <Style x:Key="MdAsciiDividerStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Opacity" Value="0.62"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInk60Brush}"/>
     </Style>
 
     <!-- Mono Tag Style -->
     <Style x:Key="MdMonoTagStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="CharacterSpacing" Value="60"/>
-        <Setter Property="Opacity" Value="0.72"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="CharacterSpacing" Value="30"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInk60Brush}"/>
     </Style>
 
-    <!-- Diagnostic Card Labels -->
+    <!-- Diagnostic Info Slot Labels (Adaptive Light/Dark) -->
     <Style x:Key="MdTerminalLabelStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
-        <Setter Property="FontSize" Value="10"/>
-        <Setter Property="Foreground" Value="#99E2EEFC"/>
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdTerminalLabelBrush}"/>
     </Style>
 
     <Style x:Key="MdTerminalValueStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource MdMonoFontFamily}"/>
         <Setter Property="FontSize" Value="11"/>
-        <Setter Property="Foreground" Value="#FF38BDF8"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdTerminalValueBrush}"/>
     </Style>
 
-    <!-- Sidebar Nav Button -->
+    <!--
+      叠加态无变色按钮体系：
+      WinUI 3 默认 Button 模板内置 ContentPresenter.BackgroundTransition（无法渲染动态切换的 LinearGradientBrush，
+      会导致背景退化为透明/白底）并在 PointerOver/Pressed 时强行用 ButtonBackgroundPointerOver（浅色白底）覆盖背景，
+      造成白字白底不可见。以下全部按钮样式统一采用三层叠加模板（BaseLayer + StateOverlay + ContentPresenter），
+      VisualState 仅调整 StateOverlay，严禁触碰 BaseLayer.Background 与 TemplateBinding。
+    -->
+
+    <!-- Sidebar Nav Button (Peer Rows & Self Card) -->
     <Style x:Key="MdNavButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInkBrush}"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="Padding" Value="14,9,12,9"/>
-        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
-        <Setter Property="CornerRadius" Value="14"/>
-    </Style>
-
-    <!-- Primary Glacier Droplet Pill Button -->
-    <Style x:Key="MdAccentButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{ThemeResource MdPrimaryBgBrush}"/>
-        <Setter Property="Foreground" Value="{ThemeResource MdPrimaryFgBrush}"/>
-        <Setter Property="BorderBrush" Value="#47FFFFFF"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="18,8,18,8"/>
-        <Setter Property="CornerRadius" Value="999"/>
-        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="HorizontalContentAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Padding" Value="12,8,10,8"/>
+        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
                         <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Content="{TemplateBinding Content}"
@@ -99,22 +108,25 @@
                                           Foreground="{TemplateBinding Foreground}"/>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdPrimaryHoverBrush}"/>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdHoverOverlayBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdPrimaryHoverBrush}"/>
-                                        <Setter Target="Root.Opacity" Value="0.88"/>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdPressedOverlayBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdInk12Brush}"/>
-                                        <Setter Target="CP.Foreground" Value="{ThemeResource MdInk45Brush}"/>
+                                        <Setter Target="Outer.Opacity" Value="0.45"/>
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -125,14 +137,329 @@
         </Setter>
     </Style>
 
-    <!-- Secondary Translucent Droplet Pill Button -->
-    <Style x:Key="MdOutlineButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{ThemeResource MdGlassBrush}"/>
+    <!-- Sidebar Mode Segment Button (附近 | 会话) -->
+    <Style x:Key="MdSegmentButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInk60Brush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Padding" Value="6,0,6,0"/>
+        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdHoverOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdPressedOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.45"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Sidebar Bottom Utility Icon Button (剪贴板/传输/历史/已配对/设置) -->
+    <Style x:Key="MdToolIconButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
         <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="16,8,16,8"/>
-        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInk80Brush}"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdHoverOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdPressedOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.45"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Custom-Colored Pill / Circle Button (Bubble File Actions, Radar Device Dot, Markdown Pills) -->
+    <Style x:Key="MdOverlayPillButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdHoverOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdPressedOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.45"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Ghost Transparent Button (Peer Switcher, Emoji Grid, Inline Copy / Cancel Icons) -->
+    <Style x:Key="MdGhostButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInkBrush}"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="6,4,6,4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdHoverOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdPressedOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.40"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Primary Glacier Droplet Button (True uniform CornerRadius=11, overlay-only states) -->
+    <Style x:Key="MdAccentButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource MdPrimaryBgBrush}"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdPrimaryFgBrush}"/>
+        <Setter Property="BorderBrush" Value="#42FFFFFF"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="16,7,16,7"/>
+        <Setter Property="CornerRadius" Value="11"/>
         <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdAccentHoverOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdAccentPressedOverlayBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.42"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Secondary Translucent Droplet Button (True uniform CornerRadius=11, overlay-only states) -->
+    <Style x:Key="MdOutlineButtonStyle" TargetType="Button">
+        <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
+        <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="Padding" Value="14,7,14,7"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="FontFamily" Value="{StaticResource MdBodyFontFamily}"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Foreground" Value="{ThemeResource MdInkBrush}"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -140,13 +467,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Root"
-                          Background="{TemplateBinding Background}"
-                          BorderBrush="{TemplateBinding BorderBrush}"
-                          BorderThickness="{TemplateBinding BorderThickness}"
-                          CornerRadius="{TemplateBinding CornerRadius}"
-                          Padding="{TemplateBinding Padding}">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
                         <ContentPresenter x:Name="CP"
+                                          Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                           Content="{TemplateBinding Content}"
@@ -154,22 +488,28 @@
                                           Foreground="{TemplateBinding Foreground}"/>
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="StateOverlay.BorderBrush" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
                                 <VisualState x:Name="PointerOver">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeFaintBrush}"/>
-                                        <Setter Target="Root.BorderBrush" Value="{ThemeResource MdLimeBrush}"/>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdLimeFaintBrush}"/>
+                                        <Setter Target="StateOverlay.BorderBrush" Value="{ThemeResource MdLimeBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <VisualState.Setters>
-                                        <Setter Target="Root.Background" Value="{ThemeResource MdLimeFillBrush}"/>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdLimeFillBrush}"/>
+                                        <Setter Target="StateOverlay.BorderBrush" Value="{ThemeResource MdLimeBrush}"/>
                                     </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
                                     <VisualState.Setters>
-                                        <Setter Target="CP.Foreground" Value="{ThemeResource MdInk30Brush}"/>
-                                        <Setter Target="Root.BorderBrush" Value="{ThemeResource MdInk12Brush}"/>
+                                        <Setter Target="Outer.Opacity" Value="0.45"/>
                                     </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
@@ -178,6 +518,102 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Toolbar Capsule Button (Fixed Height=30, CornerRadius=15 -> True Stadium Capsule) -->
+    <Style x:Key="MdToolbarPillButtonStyle" TargetType="Button" BasedOn="{StaticResource MdOutlineButtonStyle}">
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="Padding" Value="11,0,11,0"/>
+        <Setter Property="CornerRadius" Value="15"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- Subtle Icon Tool Button (for Chat Composer & Compact Actions) -->
+    <Style x:Key="MdSubtleIconButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="32"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="Foreground" Value="{ThemeResource MdInk60Brush}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Outer" Background="Transparent" CornerRadius="{TemplateBinding CornerRadius}">
+                        <Border x:Name="BaseLayer"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}"/>
+                        <Border x:Name="StateOverlay"
+                                Background="Transparent"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                IsHitTestVisible="False"/>
+                        <ContentPresenter x:Name="CP"
+                                          HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}"/>
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="Transparent"/>
+                                        <Setter Target="Outer.Opacity" Value="1"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdLimeFaintBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="StateOverlay.Background" Value="{ThemeResource MdLimeFillBrush}"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Outer.Opacity" Value="0.40"/>
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Zero-Chrome Virtualized ListViewItem Styles (Preserves ItemsStackPanel UI Virtualization & Container Recycling) -->
+    <Style x:Key="MdVirtualListItemStyle" TargetType="ListViewItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0,0,0,10"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      Margin="{TemplateBinding Padding}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="MdSidebarListItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource MdVirtualListItemStyle}">
+        <Setter Property="Margin" Value="0,0,0,4"/>
     </Style>
 
 </ResourceDictionary>

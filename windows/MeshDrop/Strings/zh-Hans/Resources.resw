@@ -100,7 +100,7 @@
   <data name="discovery/title.Text"><value>附近</value></data>
   <data name="discovery/subtitle.Text"><value>雷达发现</value></data>
   <data name="discovery/sendFile.Text"><value>发送文件…</value></data>
-  <data name="discovery/newSession.Text"><value>+ 新会话</value></data>
+  <data name="discovery/newSession.Text"><value>新会话</value></data>
   <data name="discovery/chipLive"><value>实时</value></data>
   <data name="discovery/chipPlaintext"><value>LAN · TLS 1.3</value></data>
   <data name="discovery/chipLanOnly"><value>仅局域网</value></data>
@@ -113,10 +113,10 @@
   <data name="discovery/pairWaiting"><value>等待对方确认</value></data>
   <data name="discovery/pairSaved"><value>已信任此设备</value></data>
   <data name="discovery/pairFailed"><value>未完成双向配对</value></data>
-  <data name="discovery/actionSend.Text"><value>→ 发送文件</value></data>
-  <data name="discovery/actionChat.Text"><value>◌ 开始聊天</value></data>
-  <data name="discovery/actionClipboard.Text"><value>⌶ 同步剪贴板</value></data>
-  <data name="discovery/dropTitle.Text"><value>拖文件到这里</value></data>
+  <data name="discovery/actionSend.Text"><value>发送文件</value></data>
+  <data name="discovery/actionChat.Text"><value>发消息</value></data>
+  <data name="discovery/actionClipboard.Text"><value>同步剪贴板</value></data>
+  <data name="discovery/dropTitle.Text"><value>拖文件到这里即刻发送</value></data>
   <data name="discovery/tipLabel.Text"><value>提示</value></data>
   <data name="discovery/tipText.Text"><value>WIN+S 唤出托盘 · Ctrl+, 打开设置</value></data>
   <data name="discovery/peerCountFormat"><value>附近 · {0} 台</value></data>

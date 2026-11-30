@@ -213,6 +213,39 @@ public sealed class TransportSecurityTests
         client.Close(); server.Close();
     }
 
+    // 证书库里的网关证书私钥只有 AllowExport（不可明文导出），握手前必须能取出 PKCS#8，
+    // 否则浏览器访问 Web Gateway 会收到 TLS internal_error 而白屏。
+    [Fact]
+    public async Task GatewayAcceptsStoreKeyWithoutPlaintextExport()
+    {
+        using var key = RSA.Create(2048);
+        var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var ephemeral = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddDays(1));
+        using var certificate = new X509Certificate2(ephemeral.Export(X509ContentType.Pfx), (string?)null,
+            X509KeyStorageFlags.UserKeySet | X509KeyStorageFlags.Exportable);
+        using (var stored = certificate.GetRSAPrivateKey()!)
+            Assert.NotEmpty(GatewayTls.ExportPkcs8(stored));
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new TcpClient();
+        var connecting = client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port);
+        using var server = await listener.AcceptTcpClientAsync();
+        await connecting;
+        using var tls = new GatewayTls(server.GetStream());
+        var accept = Task.Run(() => tls.Authenticate(certificate));
+        using var ssl = new SslStream(client.GetStream(), false,
+            (_, peer, _, _) => peer?.GetRawCertData().SequenceEqual(certificate.RawData) == true);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await ssl.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+        {
+            TargetHost = "localhost", EnabledSslProtocols = SslProtocols.Tls13,
+        }, timeout.Token);
+        await accept.WaitAsync(timeout.Token);
+        Assert.Equal(SslProtocols.Tls13, ssl.SslProtocol);
+        client.Close(); server.Close();
+    }
+
     // Independent OS TLS implementation verifies our wire format and both roles.
     // Runs on Windows 11 (or a TLS-1.3-capable Linux host); production does not use SChannel.
     [Theory]

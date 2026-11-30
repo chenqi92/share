@@ -17,30 +17,62 @@ namespace MeshDrop.Views.Pages;
 public sealed partial class ChatPage : UserControl
 {
     public ChatViewModel ViewModel { get; }
+    public event EventHandler<(string PeerId, string Fingerprint)>? PeerSwitched;
 
     public ChatPage()
     {
         ViewModel = new ChatViewModel();
         InitializeComponent();
         PlaintextChip.Text = I18n.T("chat.chipPlaintext");
+        ToolTipService.SetToolTip(AttachFileBtn, I18n.T("chat.addFile"));
         ToolTipService.SetToolTip(PasteBtn, I18n.T("chat.pasteTip"));
         ToolTipService.SetToolTip(EmojiBtn, I18n.T("chat.emojiTip"));
         PopulateEmojiGrid();
 
-        ViewModel.Messages.CollectionChanged += (_, _) => QueueScrollToLatest();
-        ViewModel.PropertyChanged += (_, e) =>
+        ViewModel.ConversationReloaded += (_, _) =>
         {
-            if (e.PropertyName == nameof(ChatViewModel.PeerId))
-            {
-                _followLatest = true;
-                QueueScrollToLatest();
-            }
+            _followLatest = true;
+            QueueScrollToLatest();
         };
-        Loaded += (_, _) => QueueScrollToLatest();
+        ViewModel.NewMessageAppended += (_, _) =>
+        {
+            if (_followLatest) QueueScrollToLatest();
+        };
+        Loaded += OnPageLoaded;
     }
 
+    private ScrollViewer? _messagesScroller;
     private bool _followLatest = true;
     private bool _scrollQueued;
+    private bool _loadingOlder;
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        EnsureScrollerHooked();
+        QueueScrollToLatest();
+    }
+
+    private ScrollViewer? EnsureScrollerHooked()
+    {
+        if (_messagesScroller is not null) return _messagesScroller;
+        _messagesScroller = FindDescendantScrollViewer(MessagesList);
+        if (_messagesScroller is not null)
+            _messagesScroller.ViewChanged += OnMessagesViewChanged;
+        return _messagesScroller;
+    }
+
+    private static ScrollViewer? FindDescendantScrollViewer(DependencyObject root)
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer sv) return sv;
+            var nested = FindDescendantScrollViewer(child);
+            if (nested is not null) return nested;
+        }
+        return null;
+    }
 
     private void PopulateEmojiGrid()
     {
@@ -60,11 +92,10 @@ public sealed partial class ChatPage : UserControl
             var em = emojis[i];
             var btn = new Button
             {
+                Style = (Style)Application.Current.Resources["MdGhostButtonStyle"],
                 Content = em,
                 FontSize = 18,
                 Padding = new Thickness(7, 5, 7, 5),
-                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(8),
             };
             btn.Click += (_, _) =>
@@ -82,10 +113,77 @@ public sealed partial class ChatPage : UserControl
         }
     }
 
-    private void OnMessagesViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+    private void OnPeerSwitcherClick(object sender, RoutedEventArgs e)
     {
-        if (!_scrollQueued)
-            _followLatest = MessagesScroll.ScrollableHeight - MessagesScroll.VerticalOffset < 40;
+        var peers = ViewModel.GetAvailablePeers();
+        var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        if (peers.Count == 0)
+        {
+            flyout.Items.Add(new MenuFlyoutItem { Text = I18n.T("newSession.emptyTitle"), IsEnabled = false });
+        }
+        else
+        {
+            var curKey = ShellViewModel.KeyFor(ViewModel.PeerId, ViewModel.PeerFingerprint);
+            foreach (var p in peers)
+            {
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = $"{p.Name}  ({p.StatusLabel})",
+                    IsChecked = string.Equals(ShellViewModel.KeyFor(p.Id, p.Fingerprint), curKey, StringComparison.OrdinalIgnoreCase),
+                };
+                var chosen = p;
+                item.Click += (_, _) =>
+                {
+                    ViewModel.SelectPeer(chosen.Id, chosen.Fingerprint);
+                    PeerSwitched?.Invoke(this, (chosen.Id, chosen.Fingerprint));
+                };
+                flyout.Items.Add(item);
+            }
+        }
+        flyout.ShowAt(PeerSwitcherBtn);
+    }
+
+    private void OnMessagesViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (sender is not ScrollViewer sv) return;
+        if (!_scrollQueued && !_loadingOlder)
+            _followLatest = sv.ScrollableHeight - sv.VerticalOffset < 48;
+
+        // 向上滚动接近顶部时自动无感懒加载更早一页历史消息，并锚定当前视口位置
+        if (!_loadingOlder && !_scrollQueued && sv.ScrollableHeight > 0 && sv.VerticalOffset < 56 && ViewModel.HasOlderMessages)
+        {
+            PrependOlderPreservingViewport(sv);
+        }
+    }
+
+    private void OnLoadOlderClick(object sender, RoutedEventArgs e)
+    {
+        var sv = EnsureScrollerHooked();
+        if (sv is not null)
+            PrependOlderPreservingViewport(sv);
+        else
+            ViewModel.LoadOlderMessages();
+    }
+
+    private void PrependOlderPreservingViewport(ScrollViewer sv)
+    {
+        if (_loadingOlder || !ViewModel.HasOlderMessages) return;
+        _loadingOlder = true;
+        try
+        {
+            var distFromBottom = sv.ScrollableHeight - sv.VerticalOffset;
+            var added = ViewModel.LoadOlderMessages();
+            if (added > 0)
+            {
+                MessagesList.UpdateLayout();
+                var targetOffset = Math.Max(0, sv.ScrollableHeight - distFromBottom);
+                sv.ChangeView(null, targetOffset, null, disableAnimation: true);
+            }
+        }
+        finally
+        {
+            _loadingOlder = false;
+        }
     }
 
     private void QueueScrollToLatest()
@@ -94,9 +192,24 @@ public sealed partial class ChatPage : UserControl
         _scrollQueued = true;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
-            MessagesScroll.UpdateLayout();
-            MessagesScroll.ChangeView(null, MessagesScroll.ScrollableHeight, null, true);
-            _scrollQueued = false;
+            try
+            {
+                if (ViewModel.Messages.Count > 0)
+                {
+                    MessagesList.ScrollIntoView(ViewModel.Messages[^1], ScrollIntoViewAlignment.Default);
+                    var sv = EnsureScrollerHooked();
+                    if (sv is not null)
+                    {
+                        MessagesList.UpdateLayout();
+                        sv.ChangeView(null, sv.ScrollableHeight, null, disableAnimation: true);
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                _scrollQueued = false;
+            }
         });
     }
 

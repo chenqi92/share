@@ -10,11 +10,13 @@ using MeshDrop.Views.Controls;
 using MeshDrop.Views.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
 using Windows.System;
 using WinRT.Interop;
 
@@ -34,8 +36,9 @@ public sealed partial class MainWindow : Window
         SetInitialSize();
 
         Sidebar.SectionChanged += OnSectionChanged;
-        Sidebar.PeerChosen += OnPeerChosen;
+        Sidebar.PeerItemChosen += OnPeerItemChosen;
         DiscoveryPg.StartSessionRequested += OnPeerChosen;
+        ChatPg.PeerSwitched += (_, pair) => Sidebar.SetSelectedPeer(pair.PeerId, pair.Fingerprint);
         _tray.OpenMainRequested += (_, _) => Activate();
         _tray.OpenSettingsRequested += (_, _) =>
         {
@@ -46,17 +49,29 @@ public sealed partial class MainWindow : Window
         Activated += OnActivated;
         Closed += OnClosed;
         RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
+        TitleNetworkButton.Loaded += (_, _) => UpdateTitleBarPassthrough();
+        TitleNetworkButton.SizeChanged += (_, _) => UpdateTitleBarPassthrough();
+        AppTitleBar.SizeChanged += (_, _) => UpdateTitleBarPassthrough();
 
         ShareEngine.Shared.PendingPairings.CollectionChanged += OnPendingChanged;
         ShareEngine.Shared.PendingFileOffers.CollectionChanged += OnPendingChanged;
-        ShareEngine.Shared.Devices.CollectionChanged += (_, _) => RefreshTitleNetworkBadge();
-        ShareEngine.Shared.VpnPeers.CollectionChanged += (_, _) => RefreshTitleNetworkBadge();
-        ShareEngine.Shared.PropertyChanged += (_, _) => RefreshTitleNetworkBadge();
+        ShareEngine.Shared.Devices.CollectionChanged += (_, _) => RefreshTitleNetworkBadge(rescanVpnAdapters: false);
+        ShareEngine.Shared.VpnPeers.CollectionChanged += (_, _) => RefreshTitleNetworkBadge(rescanVpnAdapters: true);
+        ShareEngine.Shared.PropertyChanged += (_, e) =>
+        {
+            // 严禁在 ThroughputUp/ThroughputDown 每秒 2 次采样通知中枚举系统网卡！
+            if (e.PropertyName is nameof(ShareEngine.LocalIp)
+                or nameof(ShareEngine.IsRunning)
+                or nameof(ShareEngine.VpnAddresses))
+            {
+                RefreshTitleNetworkBadge(rescanVpnAdapters: true);
+            }
+        };
 
         AllowOnceButton.Content = I18n.T("toast.allowOnce");
         RejectButton.Content = I18n.T("toast.reject");
         RefreshIncoming();
-        RefreshTitleNetworkBadge();
+        RefreshTitleNetworkBadge(rescanVpnAdapters: true);
     }
 
     private void TryApplyGlacierBackdrop()
@@ -115,16 +130,62 @@ public sealed partial class MainWindow : Window
         catch { }
     }
 
-    private void RefreshTitleNetworkBadge()
+    private void UpdateTitleBarPassthrough()
+    {
+        try
+        {
+            if (TitleNetworkButton.XamlRoot is not { } xamlRoot) return;
+            var hwnd = WindowNative.GetWindowHandle(this);
+            var id = Win32Interop.GetWindowIdFromWindow(hwnd);
+            var nonClient = InputNonClientPointerSource.GetForWindowId(id);
+            if (nonClient is null) return;
+            var scale = xamlRoot.RasterizationScale;
+            var pt = TitleNetworkButton.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));
+            var rect = new RectInt32(
+                (int)Math.Floor(pt.X * scale),
+                (int)Math.Floor(pt.Y * scale),
+                (int)Math.Ceiling(TitleNetworkButton.ActualWidth * scale),
+                (int)Math.Ceiling(TitleNetworkButton.ActualHeight * scale));
+            nonClient.SetRegionRects(NonClientRegionKind.Passthrough, new[] { rect });
+        }
+        catch { }
+    }
+
+    private string[] _cachedVpnIps = Array.Empty<string>();
+    private bool _vpnScanRunning;
+
+    private void RefreshTitleNetworkBadge(bool rescanVpnAdapters = false)
+    {
+        if (rescanVpnAdapters && !_vpnScanRunning)
+        {
+            _vpnScanRunning = true;
+            _ = System.Threading.Tasks.Task.Run(() =>
+            {
+                string[] ips;
+                try { ips = ShareEngine.Shared.VpnAddresses.ToArray(); }
+                catch { ips = Array.Empty<string>(); }
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    _vpnScanRunning = false;
+                    _cachedVpnIps = ips;
+                    ApplyTitleNetworkBadge();
+                });
+            });
+        }
+        ApplyTitleNetworkBadge();
+    }
+
+    private void ApplyTitleNetworkBadge()
     {
         var engine = ShareEngine.Shared;
-        var vpnIps = engine.VpnAddresses;
-        var hasVpn = vpnIps.Count > 0 || engine.Devices.Any(d => d.ViaVpn);
-        var ip = engine.LocalIp;
-        TitleNetworkPillText.Text = hasVpn
-            ? $"VPN + LAN · {engine.Devices.Count}"
-            : $"LAN · {(string.IsNullOrEmpty(ip) ? "—" : ip)}";
-        TitleLocalVpnText.Text = vpnIps.Count > 0
+        var vpnIps = _cachedVpnIps;
+        var hasVpn = vpnIps.Length > 0 || engine.Devices.Any(d => d.ViaVpn);
+        var ip = string.IsNullOrEmpty(engine.LocalIp) ? "—" : engine.LocalIp;
+        var pillText = hasVpn ? $"VPN + LAN · {ip}" : $"LAN · {ip}";
+        if (!string.Equals(TitleNetworkPillText.Text, pillText, StringComparison.Ordinal))
+            TitleNetworkPillText.Text = pillText;
+        TitleLanText.Text = $"LAN IP: {ip}";
+        TitleLocalVpnText.Text = vpnIps.Length > 0
             ? $"VPN IP: {string.Join(", ", vpnIps)}"
             : I18n.T("settings.vpnNone");
     }
@@ -144,13 +205,13 @@ public sealed partial class MainWindow : Window
         if (raw.Length == 0) return;
         ShareEngine.Shared.AddVpnPeer(raw);
         TitleVpnPeerBox.Text = "";
-        RefreshTitleNetworkBadge();
+        RefreshTitleNetworkBadge(rescanVpnAdapters: true);
     }
 
     private void OnTitleVpnRescanClick(object sender, RoutedEventArgs e)
     {
-        ShareEngine.Shared.RefreshVpnDiscovery();
-        RefreshTitleNetworkBadge();
+        ShareEngine.Shared.RefreshDiscovery();
+        RefreshTitleNetworkBadge(rescanVpnAdapters: true);
     }
 
     private void OnTitleVpnSettingsClick(object sender, RoutedEventArgs e)
@@ -219,12 +280,26 @@ public sealed partial class MainWindow : Window
             ShareEngine.Shared.RespondToFileOffer(offer.Id, ReferenceEquals(sender, AcceptButton));
     }
 
-    private void OnSectionChanged(object? sender, ShellSection section) => ShowSection(section);
+    private void OnSectionChanged(object? sender, ShellSection section)
+    {
+        if (section == ShellSection.Chat && ChatPg.ViewModel.HasConversation)
+            Sidebar.SetSelectedPeer(ChatPg.ViewModel.PeerId, ChatPg.ViewModel.PeerFingerprint);
+        ShowSection(section);
+    }
+
+    private void OnPeerItemChosen(object? sender, SidebarPeerItem item)
+    {
+        ShowSection(ShellSection.Chat);
+        ChatPg.ViewModel.SelectPeer(item.Id, item.Fingerprint);
+    }
 
     private void OnPeerChosen(object? sender, string peerId)
     {
         if (!string.IsNullOrEmpty(peerId))
-            ChatPg.ViewModel.PeerId = peerId;
+        {
+            ChatPg.ViewModel.SelectPeer(peerId);
+            Sidebar.SetSelectedPeer(ChatPg.ViewModel.PeerId, ChatPg.ViewModel.PeerFingerprint);
+        }
         Sidebar.SetActiveSection(ShellSection.Chat);
         ShowSection(ShellSection.Chat);
     }

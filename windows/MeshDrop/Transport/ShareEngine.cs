@@ -216,6 +216,13 @@ public sealed partial class ShareEngine : ObservableObject
         OnPropertyChanged(nameof(VpnAddresses));
     }
 
+    public void RefreshDiscovery()
+    {
+        _discovery.RefreshNow();
+        _vpnDiscovery.RefreshNow();
+        OnPropertyChanged(nameof(VpnAddresses));
+    }
+
     // 跨端同名方法别名（兼容 snake_case 调用）
     public bool add_vpn_peer(string addr) => AddVpnPeer(addr);
     public bool remove_vpn_peer(string addr) => RemoveVpnPeer(addr);

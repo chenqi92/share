@@ -8,56 +8,58 @@
     mc:Ignorable="d">
 
     <Grid x:Name="Root" Width="{x:Bind Diameter, Mode=OneWay}" Height="{x:Bind Diameter, Mode=OneWay}">
-        <Canvas x:Name="GridLayer"/>
+        <!-- 柔和径向冰川光晕（由中心向外渐隐至完全透明，对齐 macOS Radar.swift RadialGradient） -->
+        <Ellipse x:Name="GlowDisc"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsHitTestVisible="False"/>
 
+        <Canvas x:Name="GridLayer" IsHitTestVisible="False"/>
+
+        <!-- 三层渐变同心环（0.34 / 0.67 / 1.0，去除杂乱十字线） -->
         <Ellipse x:Name="Ring1"
-                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 Opacity="0.22"
-                 Margin="0"/>
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsHitTestVisible="False"/>
         <Ellipse x:Name="Ring2"
-                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 Opacity="0.17"/>
+                 StrokeDashArray="5,5"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsHitTestVisible="False"/>
         <Ellipse x:Name="Ring3"
-                 Stroke="{ThemeResource MdLimeBrush}"
                  StrokeThickness="1"
-                 Opacity="0.14"/>
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsHitTestVisible="False"/>
 
-        <Canvas x:Name="CompassLayer"/>
-
-        <Canvas x:Name="SweepLayer">
+        <!-- 55° 扇形扫描锥层 -->
+        <Canvas x:Name="SweepLayer" IsHitTestVisible="False">
             <Canvas.RenderTransform>
                 <RotateTransform x:Name="SweepRotate" Angle="0"/>
             </Canvas.RenderTransform>
         </Canvas>
 
+        <!-- 在线设备节点层 -->
         <Canvas x:Name="DotsLayer"/>
 
-        <!-- Glacier Cyan Center Droplet -->
-        <Border x:Name="CenterDisc"
-                Width="66" Height="66"
-                CornerRadius="999"
-                Background="{ThemeResource MdPrimaryBgBrush}"
-                BorderBrush="#66FFFFFF"
-                BorderThickness="1.2"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="-1">
-                <TextBlock Text="YOU"
-                           FontFamily="{StaticResource MdDisplayFontFamily}"
-                           FontWeight="Bold"
-                           FontSize="12"
-                           Foreground="#FFFFFFFF"
-                           HorizontalAlignment="Center"
-                           CharacterSpacing="80"/>
-                <TextBlock x:Name="CenterIp"
-                           Text="—"
-                           FontFamily="{StaticResource MdMonoFontFamily}"
-                           FontSize="8"
-                           Foreground="#CCFFFFFF"
-                           HorizontalAlignment="Center"/>
-            </StackPanel>
-        </Border>
+        <!-- 中心本机冰川圆核（对齐 macOS 58px 渐变圆 + 半透明白描边 + 电脑图标） -->
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="78" Height="78" IsHitTestVisible="False">
+            <Ellipse Fill="{ThemeResource MdLimeFaintBrush}" Width="78" Height="78"/>
+            <Ellipse x:Name="CenterDisc"
+                     Width="58" Height="58"
+                     Fill="{ThemeResource MdPrimaryBgBrush}"
+                     Stroke="#88FFFFFF"
+                     StrokeThickness="1.4"
+                     HorizontalAlignment="Center"
+                     VerticalAlignment="Center"/>
+            <FontIcon Glyph="&#xE7F8;"
+                      FontSize="20"
+                      Foreground="#FFFFFFFF"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"/>
+            <TextBlock x:Name="CenterIp" Visibility="Collapsed"/>
+        </Grid>
     </Grid>
 </UserControl>

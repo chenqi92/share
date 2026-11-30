@@ -275,7 +275,49 @@ internal sealed class ProjectedCollection<TSource, TView> : ObservableCollection
 
     private void OnSrcChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // 投影做最简：变更时全量重建。Devices/History 量都不大。
+        // 无过滤/排序的一一映射集合直接走 O(1) 增量同步，避免传输进度高频 Replace 时全量 Clear 重建 UI！
+        if (_filter is null && _order is null)
+        {
+            switch (e.Action)
+            {
+                case NotifyCollectionChangedAction.Add when e.NewItems is not null && e.NewStartingIndex >= 0:
+                {
+                    var idx = e.NewStartingIndex;
+                    foreach (TSource item in e.NewItems)
+                    {
+                        if (idx <= Count) Insert(idx, _map(item));
+                        else Add(_map(item));
+                        idx++;
+                    }
+                    return;
+                }
+                case NotifyCollectionChangedAction.Replace when e.NewItems is not null && e.NewStartingIndex >= 0:
+                {
+                    var idx = e.NewStartingIndex;
+                    foreach (TSource item in e.NewItems)
+                    {
+                        if (idx >= 0 && idx < Count) this[idx] = _map(item);
+                        idx++;
+                    }
+                    return;
+                }
+                case NotifyCollectionChangedAction.Remove when e.OldItems is not null && e.OldStartingIndex >= 0:
+                {
+                    for (var i = 0; i < e.OldItems.Count; i++)
+                    {
+                        if (e.OldStartingIndex >= 0 && e.OldStartingIndex < Count)
+                            RemoveAt(e.OldStartingIndex);
+                    }
+                    return;
+                }
+                case NotifyCollectionChangedAction.Move when e.OldStartingIndex >= 0 && e.NewStartingIndex >= 0
+                    && e.OldStartingIndex < Count && e.NewStartingIndex < Count:
+                {
+                    Move(e.OldStartingIndex, e.NewStartingIndex);
+                    return;
+                }
+            }
+        }
         Rebuild();
     }
 

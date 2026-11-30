@@ -70,6 +70,11 @@ public sealed class MdnsDiscovery : IDisposable
         catch (OperationCanceledException) { }
     }
 
+    public void RefreshNow()
+    {
+        if (_mdns is { } mdns) Refresh(mdns, announce: true);
+    }
+
     private void Refresh(MulticastService mdns, bool announce)
     {
         lock (_gate)

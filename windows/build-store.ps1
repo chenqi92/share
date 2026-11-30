@@ -7,6 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'generate-app-icon.ps1')
 & (Join-Path $PSScriptRoot 'generate-store-assets.ps1')
+& (Join-Path $PSScriptRoot 'build-web-client.ps1')
 $rid = 'win-' + $Architecture.ToLowerInvariant()
 $project = Join-Path $PSScriptRoot 'MeshDrop\MeshDrop.csproj'
 & dotnet build $project -c Release --nologo -v:minimal `

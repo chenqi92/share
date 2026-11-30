@@ -13,87 +13,91 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Grid.Row="0" Padding="24,18,24,10">
+        <Grid Grid.Row="0" Padding="24,16,24,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock x:Uid="discovery/title"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="Bold"
-                           FontSize="28"
-                           CharacterSpacing="-25"
+                           FontSize="22"
+                           CharacterSpacing="-15"
                            Foreground="{ThemeResource MdInkBrush}"/>
                 <ctrl:ChipControl x:Name="LiveChip" Tone="Lime" VerticalAlignment="Center"/>
                 <TextBlock Text="{x:Bind ViewModel.PeerCountText, Mode=OneWay}"
                            FontFamily="{StaticResource MdMonoFontFamily}"
                            FontSize="11"
                            VerticalAlignment="Center"
-                           Opacity="0.62"/>
+                           Foreground="{ThemeResource MdInk60Brush}"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="RefreshDiscoveryBtn" Click="OnRefreshDiscovery_Click" Style="{StaticResource MdOutlineButtonStyle}" Padding="10,7,10,7">
+                    <FontIcon Glyph="&#xE72C;" FontSize="12.5"/>
+                </Button>
                 <Button x:Name="SendFileBtn" Click="OnSendFile_Click" Style="{StaticResource MdOutlineButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE898;" FontSize="13"/>
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE898;" FontSize="12.5"/>
                         <TextBlock x:Uid="discovery/sendFile"/>
                     </StackPanel>
                 </Button>
                 <Button x:Name="NewSessionBtn" Click="OnNewSession_Click" Style="{StaticResource MdAccentButtonStyle}">
-                    <TextBlock x:Uid="discovery/newSession"/>
+                    <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                        <FontIcon Glyph="&#xE8BD;" FontSize="12.5"/>
+                        <TextBlock x:Uid="discovery/newSession"/>
+                    </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
 
-        <!-- Content split: Glacier Radar | Selected Peer Rail -->
-        <Grid Grid.Row="1" Padding="24,6,24,20" ColumnSpacing="16">
+        <!-- Content split: Glacier Radar Stage | Selected Peer Rail (仅在线设备 > 0 时展开右侧栏) -->
+        <Grid Grid.Row="1" Padding="24,4,24,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="348"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
+            <!-- 冰川雷达主舞台（无遮挡中心盘，底部轻量状态胶囊） -->
             <Border Grid.Column="0"
-                    CornerRadius="20"
+                    CornerRadius="22"
                     Background="{ThemeResource MdCardBrush}"
                     BorderBrush="{ThemeResource MdCardRimBrush}"
                     BorderThickness="1"
-                    Padding="20">
-                <Grid>
-                    <Viewbox Stretch="Uniform">
+                    Padding="24,18,24,18">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Viewbox Grid.Row="0"
+                             Stretch="Uniform"
+                             MaxWidth="430"
+                             MaxHeight="430"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center">
                         <ctrl:Radar x:Name="RadarCtl"
-                                    Diameter="420"
+                                    Diameter="388"
                                     Variant="sweep"
                                     Devices="{x:Bind ViewModel.Devices, Mode=OneWay}"
                                     SelectedId="{x:Bind ViewModel.SelectedId, Mode=OneWay}"/>
                     </Viewbox>
 
-                    <Border x:Name="ScanningBanner"
-                            Visibility="Collapsed"
-                            VerticalAlignment="Top" HorizontalAlignment="Center"
-                            Background="{ThemeResource MdGlassBrush}"
-                            BorderBrush="{ThemeResource MdCardRimBrush}"
-                            BorderThickness="1"
-                            CornerRadius="999"
-                            Padding="14,5,14,5">
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <Ellipse Width="6" Height="6" Fill="{ThemeResource MdLimeBrush}"/>
-                            <TextBlock x:Uid="discovery/scanningBanner"
-                                       FontFamily="{StaticResource MdMonoFontFamily}"
-                                       FontSize="11"
-                                       Foreground="{ThemeResource MdLimeBrush}"/>
-                        </StackPanel>
-                    </Border>
-
+                    <!-- 顶部异常横幅（仅出错时显示） -->
                     <Border x:Name="ErrorBanner"
+                            Grid.Row="0"
                             Visibility="Collapsed"
-                            VerticalAlignment="Top" HorizontalAlignment="Center"
+                            MinHeight="28"
+                            VerticalAlignment="Top"
+                            HorizontalAlignment="Center"
                             Background="{ThemeResource MdErrorFillBrush}"
-                            BorderBrush="{ThemeResource MdErrorBrush}"
+                            BorderBrush="{ThemeResource MdErrorRimBrush}"
                             BorderThickness="1"
-                            CornerRadius="999"
-                            Padding="14,6,14,6">
+                            CornerRadius="14"
+                            Padding="14,5,14,5">
                         <TextBlock x:Name="ErrorText"
                                    x:Uid="discovery/networkError"
                                    FontFamily="{StaticResource MdMonoFontFamily}"
@@ -101,37 +105,57 @@
                                    Foreground="{ThemeResource MdErrorBrush}"/>
                     </Border>
 
-                    <Border x:Name="EmptyCard"
-                            Visibility="Collapsed"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            CornerRadius="20"
-                            Background="{ThemeResource MdCardBrush}"
-                            BorderBrush="{ThemeResource MdCardRimBrush}"
-                            BorderThickness="1"
-                            Padding="24,18,24,18">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <TextBlock Text="◌"
-                                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                                       FontSize="32"
-                                       HorizontalAlignment="Center"
-                                       Opacity="0.45"/>
-                            <TextBlock x:Uid="discovery/emptyTitle"
-                                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                                       FontWeight="SemiBold"
-                                       FontSize="14"
-                                       HorizontalAlignment="Center"/>
-                            <TextBlock x:Uid="discovery/emptyHint"
-                                       FontSize="12"
-                                       Opacity="0.62"
-                                       HorizontalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- 底部不遮挡状态胶囊（替代旧版遮挡雷达圆心的方形卡片） -->
+                    <StackPanel Grid.Row="1"
+                                HorizontalAlignment="Center"
+                                Spacing="6">
+                        <Border x:Name="ScanningBanner"
+                                Visibility="Collapsed"
+                                Height="30"
+                                HorizontalAlignment="Center"
+                                Background="{ThemeResource MdCardStrongBrush}"
+                                BorderBrush="{ThemeResource MdCardRimBrush}"
+                                BorderThickness="1"
+                                CornerRadius="15"
+                                Padding="14,0,14,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse Width="6" Height="6" Fill="{ThemeResource MdLimeBrush}"/>
+                                <TextBlock x:Uid="discovery/scanningBanner"
+                                           FontFamily="{StaticResource MdMonoFontFamily}"
+                                           FontSize="11.5"
+                                           Foreground="{ThemeResource MdLimeBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border x:Name="EmptyCard"
+                                Visibility="Collapsed"
+                                Height="32"
+                                HorizontalAlignment="Center"
+                                Background="{ThemeResource MdCardStrongBrush}"
+                                BorderBrush="{ThemeResource MdCardRimBrush}"
+                                BorderThickness="1"
+                                CornerRadius="16"
+                                Padding="16,0,16,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse Width="6" Height="6" Fill="{ThemeResource MdLimeBrush}"/>
+                                <TextBlock x:Uid="discovery/emptyTitle"
+                                           FontFamily="{StaticResource MdBodyFontFamily}"
+                                           FontWeight="SemiBold"
+                                           FontSize="12.5"
+                                           Foreground="{ThemeResource MdInk80Brush}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Details Rail -->
-            <Grid Grid.Column="1" RowSpacing="12">
+            <!-- Details Rail (仅存在在线设备时展示) -->
+            <Grid Grid.Column="1"
+                  Width="332"
+                  Margin="16,0,0,0"
+                  RowSpacing="12"
+                  Visibility="{x:Bind ViewModel.HasDevicesVisibility, Mode=OneWay}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -152,13 +176,19 @@
                                                 Initials="{x:Bind ViewModel.Selected.Initials, Mode=OneWay}"
                                                 ColorHex="{x:Bind ViewModel.Selected.ColorHex, Mode=OneWay}"
                                                 ShowRing="Visible"/>
-                            <StackPanel VerticalAlignment="Center" Spacing="1">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
+                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <TextBlock Text="{x:Bind ViewModel.Selected.Name, Mode=OneWay}"
                                                FontFamily="{StaticResource MdDisplayFontFamily}"
                                                FontWeight="SemiBold"
                                                FontSize="16"
                                                TextTrimming="CharacterEllipsis"/>
+                                    <FontIcon x:Name="TrustedShieldIcon"
+                                              Visibility="Collapsed"
+                                              Glyph="&#xEA18;"
+                                              FontSize="13"
+                                              Foreground="{ThemeResource MdLimeDeepBrush}"
+                                              VerticalAlignment="Center"/>
                                     <ctrl:ChipControl Text="VPN"
                                                       Tone="Sky"
                                                       Mono="True"
@@ -168,39 +198,39 @@
                                 <TextBlock Text="{x:Bind ViewModel.Selected.Os, Mode=OneWay}"
                                            FontFamily="{StaticResource MdBodyFontFamily}"
                                            FontSize="12"
-                                           Opacity="0.62"/>
+                                           Foreground="{ThemeResource MdInk60Brush}"/>
                             </StackPanel>
                         </StackPanel>
 
-                        <Border CornerRadius="14"
+                        <Border CornerRadius="12"
                                 Background="{ThemeResource MdTerminalBrush}"
                                 BorderBrush="{ThemeResource MdTerminalLineBrush}"
                                 BorderThickness="1"
                                 Padding="12,10,12,10">
-                            <StackPanel Spacing="4">
+                            <StackPanel Spacing="5">
                                 <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="36"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="ip" Style="{StaticResource MdTerminalLabelStyle}"/>
-                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Selected.Ip, Mode=OneWay}" Style="{StaticResource MdTerminalValueStyle}"/>
+                                    <TextBlock Grid.Column="0" Text="IP" Style="{StaticResource MdTerminalLabelStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Selected.Ip, Mode=OneWay}" IsTextSelectionEnabled="True" Style="{StaticResource MdTerminalValueStyle}"/>
                                 </Grid>
                                 <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="36"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="os" Style="{StaticResource MdTerminalLabelStyle}"/>
+                                    <TextBlock Grid.Column="0" Text="OS" Style="{StaticResource MdTerminalLabelStyle}"/>
                                     <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Selected.Os, Mode=OneWay}" Style="{StaticResource MdTerminalValueStyle}"/>
                                 </Grid>
                                 <Grid ColumnSpacing="8">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40"/>
+                                        <ColumnDefinition Width="36"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="fpr" Style="{StaticResource MdTerminalLabelStyle}"/>
-                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Selected.Fingerprint, Mode=OneWay}" TextWrapping="Wrap" Style="{StaticResource MdTerminalValueStyle}"/>
+                                    <TextBlock Grid.Column="0" Text="FPR" Style="{StaticResource MdTerminalLabelStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Selected.Fingerprint, Mode=OneWay}" IsTextSelectionEnabled="True" TextWrapping="Wrap" Style="{StaticResource MdTerminalValueStyle}"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
@@ -210,62 +240,69 @@
                 <!-- Quick Actions -->
                 <StackPanel Grid.Row="1" Spacing="8"
                             Visibility="{x:Bind ViewModel.DetailVisibility, Mode=OneWay}">
-                    <Button Click="OnSelectedSend" Style="{StaticResource MdAccentButtonStyle}" HorizontalAlignment="Stretch">
-                        <TextBlock x:Uid="discovery/actionSend"/>
+                    <Button Click="OnSelectedSend" Style="{StaticResource MdAccentButtonStyle}" HorizontalAlignment="Stretch" MinHeight="38">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE898;" FontSize="13"/>
+                            <TextBlock x:Uid="discovery/actionSend"/>
+                        </StackPanel>
                     </Button>
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Click="OnSelectedChat" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch">
-                            <TextBlock x:Uid="discovery/actionChat"/>
+                        <Button Grid.Column="0" Click="OnSelectedChat" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch" MinHeight="36">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE8BD;" FontSize="12.5"/>
+                                <TextBlock x:Uid="discovery/actionChat"/>
+                            </StackPanel>
                         </Button>
-                        <Button Grid.Column="1" Click="OnSelectedClipboard" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch">
-                            <TextBlock x:Uid="discovery/actionClipboard"/>
+                        <Button Grid.Column="1" Click="OnSelectedClipboard" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch" MinHeight="36">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE77F;" FontSize="12.5"/>
+                                <TextBlock x:Uid="discovery/actionClipboard"/>
+                            </StackPanel>
                         </Button>
                     </Grid>
-                    <Button x:Name="PairButton" Click="OnSelectedPair" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch">
-                        <TextBlock x:Uid="discovery/actionPair"/>
+                    <Button x:Name="PairButton" Click="OnSelectedPair" Style="{StaticResource MdOutlineButtonStyle}" HorizontalAlignment="Stretch" MinHeight="36">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <FontIcon Glyph="&#xE71B;" FontSize="12.5"/>
+                            <TextBlock x:Uid="discovery/actionPair"/>
+                        </StackPanel>
                     </Button>
-                    <TextBlock x:Name="PairStatus" FontSize="12" Opacity="0.72" HorizontalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"/>
+                    <TextBlock x:Name="PairStatus" FontSize="11.5" Foreground="{ThemeResource MdInk60Brush}" HorizontalAlignment="Center" TextWrapping="Wrap" Visibility="Collapsed"/>
                 </StackPanel>
 
-                <!-- Glacier Droplet Drop Zone -->
-                <Border Grid.Row="2" AllowDrop="True" DragOver="OnDeviceDragOver" Drop="OnDeviceDrop"
-                        Visibility="{x:Bind ViewModel.DetailVisibility, Mode=OneWay}"
-                        CornerRadius="20"
-                        BorderBrush="{ThemeResource MdLimeBrush}"
-                        BorderThickness="1.2"
-                        Background="{ThemeResource MdLimeFaintBrush}"
-                        VerticalAlignment="Stretch"
-                        Padding="16">
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                        <FontIcon Glyph="&#xE896;"
-                                  FontSize="28"
-                                  Foreground="{ThemeResource MdLimeBrush}"
-                                  HorizontalAlignment="Center"/>
+                <!-- Glacier Droplet Dashed Drop Zone -->
+                <Grid Grid.Row="2"
+                      AllowDrop="True"
+                      DragOver="OnDeviceDragOver"
+                      Drop="OnDeviceDrop"
+                      Visibility="{x:Bind ViewModel.DetailVisibility, Mode=OneWay}"
+                      VerticalAlignment="Stretch">
+                    <Rectangle RadiusX="20"
+                               RadiusY="20"
+                               Fill="{ThemeResource MdLimeFaintBrush}"
+                               Stroke="{ThemeResource MdLimeBrush}"
+                               StrokeThickness="1.4"
+                               StrokeDashArray="5,4"/>
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" Padding="16">
+                        <Grid Width="48" Height="48" HorizontalAlignment="Center">
+                            <Ellipse Fill="{ThemeResource MdLimeFillBrush}"/>
+                            <FontIcon Glyph="&#xE896;"
+                                      FontSize="20"
+                                      Foreground="{ThemeResource MdLimeBrush}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"/>
+                        </Grid>
                         <TextBlock x:Uid="discovery/dropTitle"
-                                   FontFamily="{StaticResource MdDisplayFontFamily}"
+                                   FontFamily="{StaticResource MdBodyFontFamily}"
                                    FontWeight="SemiBold"
-                                   FontSize="14"
+                                   FontSize="13.5"
+                                   Foreground="{ThemeResource MdInk80Brush}"
                                    HorizontalAlignment="Center"/>
                     </StackPanel>
-                </Border>
-
-                <!-- Empty state: no device selected -->
-                <Border Grid.Row="0" Grid.RowSpan="3"
-                        Visibility="{x:Bind ViewModel.EmptyDetailVisibility, Mode=OneWay}"
-                        CornerRadius="20"
-                        Background="{ThemeResource MdCardBrush}"
-                        BorderBrush="{ThemeResource MdCardRimBrush}"
-                        BorderThickness="1">
-                    <TextBlock x:Uid="discovery/selectDeviceHint"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Foreground="{ThemeResource MdInk60Brush}"
-                               FontFamily="{StaticResource MdBodyFontFamily}"
-                               FontSize="13"/>
-                </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>

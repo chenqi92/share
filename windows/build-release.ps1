@@ -18,6 +18,8 @@ if ($source.Project.PropertyGroup.Version -notcontains $version) {
     throw "Tag $Tag does not match the Windows project version."
 }
 
+& (Join-Path $PSScriptRoot 'build-web-client.ps1')
+
 & msbuild $project -restore -t:Publish -p:Configuration=Release "-p:Platform=$Architecture" `
     "-p:RuntimeIdentifier=$rid" -p:WindowsPackageType=None -p:SelfContained=true `
     -p:WindowsAppSDKSelfContained=true -p:PublishTrimmed=false "-p:PublishDir=$publish\" -v:minimal

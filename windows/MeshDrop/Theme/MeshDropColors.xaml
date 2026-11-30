@@ -9,55 +9,55 @@
         <ResourceDictionary x:Key="Light">
             <!-- Deep Slate Ink -->
             <Color x:Key="MdInkColor">#FF0B192C</Color>
-            <Color x:Key="MdInk80Color">#D10B192C</Color>
-            <Color x:Key="MdInk60Color">#A30B192C</Color>
-            <Color x:Key="MdInk45Color">#750B192C</Color>
-            <Color x:Key="MdInk30Color">#470B192C</Color>
-            <Color x:Key="MdInk12Color">#1F0E4173</Color>
-            <Color x:Key="MdInk06Color">#0F0E4173</Color>
+            <Color x:Key="MdInk80Color">#CC0B192C</Color>
+            <Color x:Key="MdInk60Color">#9E0B192C</Color>
+            <Color x:Key="MdInk45Color">#700B192C</Color>
+            <Color x:Key="MdInk30Color">#450B192C</Color>
+            <Color x:Key="MdInk12Color">#1A0E4173</Color>
+            <Color x:Key="MdInk06Color">#0D0E4173</Color>
 
             <!-- Glacier Surfaces -->
             <Color x:Key="MdPaperColor">#FFEEF4FA</Color>
-            <Color x:Key="MdPaper2Color">#D9E3EDF7</Color>
-            <Color x:Key="MdCardColor">#CCFFFFFF</Color>
-            <Color x:Key="MdCardStrongColor">#F2F7FBFF</Color>
-            <Color x:Key="MdLineColor">#1F0F2942</Color>
-            <Color x:Key="MdGlassColor">#ADFFFFFF</Color>
-            <Color x:Key="MdShadowColor">#1A0E4173</Color>
-            <Color x:Key="MdTerminalColor">#EB0B1829</Color>
-            <Color x:Key="MdTerminalLineColor">#3338BDF8</Color>
+            <Color x:Key="MdPaper2Color">#FFE2ECF6</Color>
+            <Color x:Key="MdCardColor">#D6FFFFFF</Color>
+            <Color x:Key="MdCardStrongColor">#F5F9FCFF</Color>
+            <Color x:Key="MdLineColor">#170F2942</Color>
+            <Color x:Key="MdGlassColor">#A6FFFFFF</Color>
+            <Color x:Key="MdShadowColor">#140E4173</Color>
+            <Color x:Key="MdTerminalColor">#120E4173</Color>
+            <Color x:Key="MdTerminalLineColor">#240284C7</Color>
 
             <!-- Semantic Accents (Glacier Cyan / Emerald / Aqua / Indigo / Error) -->
             <Color x:Key="MdLimeColor">#FF0284C7</Color>
-            <Color x:Key="MdLimeDeepColor">#FF10B981</Color>
-            <Color x:Key="MdLimeFillColor">#240284C7</Color>
-            <Color x:Key="MdLimeFaintColor">#140284C7</Color>
+            <Color x:Key="MdLimeDeepColor">#FF059669</Color>
+            <Color x:Key="MdLimeFillColor">#210EA5E9</Color>
+            <Color x:Key="MdLimeFaintColor">#120EA5E9</Color>
 
-            <Color x:Key="MdFlameColor">#FF06B6D4</Color>
-            <Color x:Key="MdFlameDeepColor">#FF0891B2</Color>
+            <Color x:Key="MdFlameColor">#FF0891B2</Color>
+            <Color x:Key="MdFlameDeepColor">#FF0E7490</Color>
             <Color x:Key="MdSkyColor">#FF4F46E5</Color>
             <Color x:Key="MdErrorColor">#FFDC2626</Color>
 
             <!-- Bubbles: Outgoing Glacier Cyan #0284C7 / White #FFFFFF -->
             <Color x:Key="MdBubbleOutBgColor">#FF0284C7</Color>
             <Color x:Key="MdBubbleOutFgColor">#FFFFFFFF</Color>
-            <Color x:Key="MdBubbleInBgColor">#D9FFFFFF</Color>
+            <Color x:Key="MdBubbleInBgColor">#EBFFFFFF</Color>
             <Color x:Key="MdBubbleInFgColor">#FF0B192C</Color>
 
             <!-- Layered Glacier Canvas & Droplet Brushes -->
-            <LinearGradientBrush x:Key="MdCanvasBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#EBF3F8FD" Offset="0.0"/>
-                <GradientStop Color="#EBE8F1FA" Offset="1.0"/>
+            <LinearGradientBrush x:Key="MdCanvasBrush" StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#F2F4F9FE" Offset="0.0"/>
+                <GradientStop Color="#F2E8F1FA" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdCardBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#DBFFFFFF" Offset="0.0"/>
-                <GradientStop Color="#C4F2F9FF" Offset="1.0"/>
+                <GradientStop Color="#E6FFFFFF" Offset="0.0"/>
+                <GradientStop Color="#CCF4F9FF" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdCardRimBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#EBFFFFFF" Offset="0.0"/>
-                <GradientStop Color="#240E4173" Offset="1.0"/>
+                <GradientStop Color="#F2FFFFFF" Offset="0.0"/>
+                <GradientStop Color="#210E4173" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdPrimaryBgBrush" StartPoint="0,0" EndPoint="1,1">
@@ -67,25 +67,39 @@
             <SolidColorBrush x:Key="MdPrimaryHoverBrush" Color="#FF0369A1"/>
             <SolidColorBrush x:Key="MdPrimaryFgBrush" Color="#FFFFFFFF"/>
 
+            <!-- Overlay-Only Button State Brushes (Preserve underlying Background/LinearGradientBrush) -->
+            <SolidColorBrush x:Key="MdHoverOverlayBrush" Color="#140B192C"/>
+            <SolidColorBrush x:Key="MdPressedOverlayBrush" Color="#240B192C"/>
+            <SolidColorBrush x:Key="MdAccentHoverOverlayBrush" Color="#24041C32"/>
+            <SolidColorBrush x:Key="MdAccentPressedOverlayBrush" Color="#3B041C32"/>
+
             <LinearGradientBrush x:Key="MdBubbleOutBgBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#FF0284C7" Offset="0.0"/>
                 <GradientStop Color="#FF0EA5E9" Offset="1.0"/>
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MdBubbleOutFgBrush" Color="{ThemeResource MdBubbleOutFgColor}"/>
             <LinearGradientBrush x:Key="MdBubbleInBgBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#E6FFFFFF" Offset="0.0"/>
-                <GradientStop Color="#CCF2F9FF" Offset="1.0"/>
+                <GradientStop Color="#F0FFFFFF" Offset="0.0"/>
+                <GradientStop Color="#D9F3F9FF" Offset="1.0"/>
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MdBubbleInFgBrush" Color="{ThemeResource MdBubbleInFgColor}"/>
 
-            <!-- Soft Pill Fill Brushes -->
-            <SolidColorBrush x:Key="MdEmeraldFillBrush" Color="#2410B981"/>
-            <SolidColorBrush x:Key="MdEmeraldTextBrush" Color="#FF059669"/>
-            <SolidColorBrush x:Key="MdAquaFillBrush" Color="#2406B6D4"/>
-            <SolidColorBrush x:Key="MdAquaTextBrush" Color="#FF0891B2"/>
-            <SolidColorBrush x:Key="MdIndigoFillBrush" Color="#214F46E5"/>
-            <SolidColorBrush x:Key="MdIndigoTextBrush" Color="#FF4F46E5"/>
-            <SolidColorBrush x:Key="MdErrorFillBrush" Color="#21DC2626"/>
+            <!-- Soft Pill Fill & Subtle Rim Brushes -->
+            <SolidColorBrush x:Key="MdEmeraldFillBrush" Color="#1C10B981"/>
+            <SolidColorBrush x:Key="MdEmeraldRimBrush" Color="#3810B981"/>
+            <SolidColorBrush x:Key="MdEmeraldTextBrush" Color="#FF047857"/>
+            <SolidColorBrush x:Key="MdAquaFillBrush" Color="#1C06B6D4"/>
+            <SolidColorBrush x:Key="MdAquaRimBrush" Color="#3806B6D4"/>
+            <SolidColorBrush x:Key="MdAquaTextBrush" Color="#FF0E7490"/>
+            <SolidColorBrush x:Key="MdIndigoFillBrush" Color="#1A4F46E5"/>
+            <SolidColorBrush x:Key="MdIndigoRimBrush" Color="#364F46E5"/>
+            <SolidColorBrush x:Key="MdIndigoTextBrush" Color="#FF4338CA"/>
+            <SolidColorBrush x:Key="MdErrorFillBrush" Color="#1ADC2626"/>
+            <SolidColorBrush x:Key="MdErrorRimBrush" Color="#38DC2626"/>
+
+            <!-- Terminal / Info Slot Text Brushes -->
+            <SolidColorBrush x:Key="MdTerminalLabelBrush" Color="#8C0B192C"/>
+            <SolidColorBrush x:Key="MdTerminalValueBrush" Color="#FF0369A1"/>
 
             <!-- Core Solid Brushes -->
             <SolidColorBrush x:Key="MdInkBrush" Color="{ThemeResource MdInkColor}"/>
@@ -128,8 +142,8 @@
             <!-- Crisp Ice-White Text -->
             <Color x:Key="MdInkColor">#FFF0F6FC</Color>
             <Color x:Key="MdInk80Color">#D6F0F6FC</Color>
-            <Color x:Key="MdInk60Color">#ADF0F6FC</Color>
-            <Color x:Key="MdInk45Color">#75F0F6FC</Color>
+            <Color x:Key="MdInk60Color">#A8E2EEFC</Color>
+            <Color x:Key="MdInk45Color">#75E2EEFC</Color>
             <Color x:Key="MdInk30Color">#47F0F6FC</Color>
             <Color x:Key="MdInk12Color">#1FFFFFFF</Color>
             <Color x:Key="MdInk06Color">#0FFFFFFF</Color>
@@ -137,57 +151,63 @@
             <!-- Deep Glacier Abyss Surfaces -->
             <Color x:Key="MdPaperColor">#FF070D17</Color>
             <Color x:Key="MdPaper2Color">#CC0C1626</Color>
-            <Color x:Key="MdCardColor">#B8101C30</Color>
+            <Color x:Key="MdCardColor">#BD101C30</Color>
             <Color x:Key="MdCardStrongColor">#F2101C30</Color>
-            <Color x:Key="MdLineColor">#29FFFFFF</Color>
-            <Color x:Key="MdGlassColor">#A30C1728</Color>
+            <Color x:Key="MdLineColor">#1FFFFFFF</Color>
+            <Color x:Key="MdGlassColor">#990B1526</Color>
             <Color x:Key="MdShadowColor">#80000000</Color>
-            <Color x:Key="MdTerminalColor">#D9060B14</Color>
-            <Color x:Key="MdTerminalLineColor">#3338BDF8</Color>
+            <Color x:Key="MdTerminalColor">#80060B14</Color>
+            <Color x:Key="MdTerminalLineColor">#2938BDF8</Color>
 
             <!-- Semantic Accents (Dark) -->
             <Color x:Key="MdLimeColor">#FF38BDF8</Color>
             <Color x:Key="MdLimeDeepColor">#FF34D399</Color>
             <Color x:Key="MdLimeFillColor">#2938BDF8</Color>
-            <Color x:Key="MdLimeFaintColor">#1438BDF8</Color>
+            <Color x:Key="MdLimeFaintColor">#1638BDF8</Color>
 
             <Color x:Key="MdFlameColor">#FF22D3EE</Color>
             <Color x:Key="MdFlameDeepColor">#FF06B6D4</Color>
             <Color x:Key="MdSkyColor">#FF818CF8</Color>
             <Color x:Key="MdErrorColor">#FFF87171</Color>
 
-            <!-- Bubbles: Outgoing Deep Translucent Cyan #0369A1 / #F8FBFF -->
-            <Color x:Key="MdBubbleOutBgColor">#EB0369A1</Color>
-            <Color x:Key="MdBubbleOutFgColor">#FFF8FBFF</Color>
-            <Color x:Key="MdBubbleInBgColor">#C2101C30</Color>
+            <!-- Bubbles: Outgoing Deep Translucent Cyan #0284C7 / #F8FBFF -->
+            <Color x:Key="MdBubbleOutBgColor">#EB0284C7</Color>
+            <Color x:Key="MdBubbleOutFgColor">#FFFFFFFF</Color>
+            <Color x:Key="MdBubbleInBgColor">#CC132036</Color>
             <Color x:Key="MdBubbleInFgColor">#FFF0F6FC</Color>
 
             <!-- Layered Glacier Canvas & Droplet Brushes -->
-            <LinearGradientBrush x:Key="MdCanvasBrush" StartPoint="0,0" EndPoint="0,1">
+            <LinearGradientBrush x:Key="MdCanvasBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#EB091220" Offset="0.0"/>
                 <GradientStop Color="#EB060B14" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdCardBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#C414233C" Offset="0.0"/>
-                <GradientStop Color="#AD0C1626" Offset="1.0"/>
+                <GradientStop Color="#C915243E" Offset="0.0"/>
+                <GradientStop Color="#B30D1728" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdCardRimBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Color="#33FFFFFF" Offset="0.0"/>
-                <GradientStop Color="#1F38BDF8" Offset="1.0"/>
+                <GradientStop Color="#36FFFFFF" Offset="0.0"/>
+                <GradientStop Color="#1A38BDF8" Offset="1.0"/>
             </LinearGradientBrush>
 
             <LinearGradientBrush x:Key="MdPrimaryBgBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#FF0EA5E9" Offset="0.0"/>
-                <GradientStop Color="#FF38BDF8" Offset="1.0"/>
+                <GradientStop Color="#FF0284C7" Offset="0.0"/>
+                <GradientStop Color="#FF0EA5E9" Offset="1.0"/>
             </LinearGradientBrush>
-            <SolidColorBrush x:Key="MdPrimaryHoverBrush" Color="#FF7DD3FC"/>
-            <SolidColorBrush x:Key="MdPrimaryFgBrush" Color="#FF041321"/>
+            <SolidColorBrush x:Key="MdPrimaryHoverBrush" Color="#FF0369A1"/>
+            <SolidColorBrush x:Key="MdPrimaryFgBrush" Color="#FFFFFFFF"/>
+
+            <!-- Overlay-Only Button State Brushes (Preserve underlying Background/LinearGradientBrush) -->
+            <SolidColorBrush x:Key="MdHoverOverlayBrush" Color="#1AFFFFFF"/>
+            <SolidColorBrush x:Key="MdPressedOverlayBrush" Color="#2BFFFFFF"/>
+            <SolidColorBrush x:Key="MdAccentHoverOverlayBrush" Color="#24041C32"/>
+            <SolidColorBrush x:Key="MdAccentPressedOverlayBrush" Color="#3B041C32"/>
 
             <LinearGradientBrush x:Key="MdBubbleOutBgBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#EB0369A1" Offset="0.0"/>
-                <GradientStop Color="#D60284C7" Offset="1.0"/>
+                <GradientStop Color="#E00284C7" Offset="0.0"/>
+                <GradientStop Color="#CC0EA5E9" Offset="1.0"/>
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MdBubbleOutFgBrush" Color="{ThemeResource MdBubbleOutFgColor}"/>
             <LinearGradientBrush x:Key="MdBubbleInBgBrush" StartPoint="0,0" EndPoint="1,1">
@@ -196,14 +216,22 @@
             </LinearGradientBrush>
             <SolidColorBrush x:Key="MdBubbleInFgBrush" Color="{ThemeResource MdBubbleInFgColor}"/>
 
-            <!-- Soft Pill Fill Brushes -->
-            <SolidColorBrush x:Key="MdEmeraldFillBrush" Color="#2934D399"/>
+            <!-- Soft Pill Fill & Subtle Rim Brushes -->
+            <SolidColorBrush x:Key="MdEmeraldFillBrush" Color="#2434D399"/>
+            <SolidColorBrush x:Key="MdEmeraldRimBrush" Color="#4034D399"/>
             <SolidColorBrush x:Key="MdEmeraldTextBrush" Color="#FF34D399"/>
-            <SolidColorBrush x:Key="MdAquaFillBrush" Color="#2922D3EE"/>
+            <SolidColorBrush x:Key="MdAquaFillBrush" Color="#2422D3EE"/>
+            <SolidColorBrush x:Key="MdAquaRimBrush" Color="#4022D3EE"/>
             <SolidColorBrush x:Key="MdAquaTextBrush" Color="#FF22D3EE"/>
-            <SolidColorBrush x:Key="MdIndigoFillBrush" Color="#29818CF8"/>
-            <SolidColorBrush x:Key="MdIndigoTextBrush" Color="#FF818CF8"/>
-            <SolidColorBrush x:Key="MdErrorFillBrush" Color="#29F87171"/>
+            <SolidColorBrush x:Key="MdIndigoFillBrush" Color="#24818CF8"/>
+            <SolidColorBrush x:Key="MdIndigoRimBrush" Color="#40818CF8"/>
+            <SolidColorBrush x:Key="MdIndigoTextBrush" Color="#FFA5B4FC"/>
+            <SolidColorBrush x:Key="MdErrorFillBrush" Color="#24F87171"/>
+            <SolidColorBrush x:Key="MdErrorRimBrush" Color="#40F87171"/>
+
+            <!-- Terminal / Info Slot Text Brushes -->
+            <SolidColorBrush x:Key="MdTerminalLabelBrush" Color="#8CE2EEFC"/>
+            <SolidColorBrush x:Key="MdTerminalValueBrush" Color="#FF7DD3FC"/>
 
             <!-- Core Solid Brushes -->
             <SolidColorBrush x:Key="MdInkBrush" Color="{ThemeResource MdInkColor}"/>
@@ -230,15 +258,15 @@
             <SolidColorBrush x:Key="MdErrorBrush" Color="{ThemeResource MdErrorColor}"/>
 
             <!-- WinUI System Accent Overrides (Glacier Cyan) -->
-            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF38BDF8"/>
-            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF0EA5E9"/>
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF0EA5E9"/>
+            <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF38BDF8"/>
             <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#2938BDF8"/>
             <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF38BDF8"/>
-            <Color x:Key="SystemAccentColor">#FF38BDF8</Color>
-            <Color x:Key="SystemAccentColorDark1">#FF0EA5E9</Color>
-            <Color x:Key="SystemAccentColorDark2">#FF0284C7</Color>
-            <Color x:Key="SystemAccentColorLight1">#FF7DD3FC</Color>
-            <Color x:Key="SystemAccentColorLight2">#FFBAE6FD</Color>
+            <Color x:Key="SystemAccentColor">#FF0EA5E9</Color>
+            <Color x:Key="SystemAccentColorDark1">#FF0284C7</Color>
+            <Color x:Key="SystemAccentColorDark2">#FF0369A1</Color>
+            <Color x:Key="SystemAccentColorLight1">#FF38BDF8</Color>
+            <Color x:Key="SystemAccentColorLight2">#FF7DD3FC</Color>
         </ResourceDictionary>
 
     </ResourceDictionary.ThemeDictionaries>

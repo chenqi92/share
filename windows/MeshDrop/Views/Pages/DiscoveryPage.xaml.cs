@@ -30,7 +30,27 @@ public sealed partial class DiscoveryPage : Microsoft.UI.Xaml.Controls.UserContr
         ViewModel = new DiscoveryViewModel();
         InitializeComponent();
         RadarCtl.DeviceSelected += (_, id) => ViewModel.SelectedId = id;
+        RadarCtl.DeviceActivated += (_, id) =>
+        {
+            ViewModel.SelectedId = id;
+            StartSessionRequested?.Invoke(this, id);
+        };
+        RadarCtl.FilesDroppedOnDevice += (_, pair) =>
+        {
+            var peer = ShareEngine.Shared.Devices.FirstOrDefault(d => d.Id == pair.DeviceId);
+            if (peer is null) return;
+            ViewModel.SelectedId = pair.DeviceId;
+            var sent = false;
+            foreach (var file in pair.Files)
+            {
+                if (string.IsNullOrEmpty(file.Path)) continue;
+                ShareEngine.Shared.SendFile(peer, file.Path);
+                sent = true;
+            }
+            if (sent) StartSessionRequested?.Invoke(this, peer.Id);
+        };
         LiveChip.Text = I18n.T("discovery.chipLive");
+        ToolTipService.SetToolTip(RefreshDiscoveryBtn, I18n.T("settings.vpnRescan"));
         Loaded += (_, _) =>
         {
             ViewModel.PropertyChanged += OnVmChanged;
@@ -75,18 +95,26 @@ public sealed partial class DiscoveryPage : Microsoft.UI.Xaml.Controls.UserContr
 
         var fp = SelectedDevice?.Fingerprint;
         bool trusted = fp is not null && ShareEngine.Shared.Trusted.Any(t => t.Fingerprint == fp);
+        TrustedShieldIcon.Visibility = trusted ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(TrustedShieldIcon, I18n.T("discovery.pairSaved"));
         PairButton.Visibility = trusted ? Visibility.Collapsed : Visibility.Visible;
         PairButton.IsEnabled = fp is not null && !_pairing.Contains(fp);
         string? status = null;
         if (fp is not null)
         {
             if (_pairing.Contains(fp)) status = "discovery.pairWaiting";
-            else if (trusted) status = "discovery.pairSaved";
             else if (_pairFailed.Contains(fp)) status = "discovery.pairFailed";
         }
         PairStatus.Text = status is null ? "" : I18n.T(status);
         PairStatus.Visibility = PairStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyCard.Visibility = ViewModel.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnRefreshDiscovery_Click(object sender, RoutedEventArgs e)
+    {
+        ShareEngine.Shared.RefreshDiscovery();
+        RadarCtl.Rebuild();
+        Refresh();
     }
 
     private async void OnNewSession_Click(object sender, RoutedEventArgs e)

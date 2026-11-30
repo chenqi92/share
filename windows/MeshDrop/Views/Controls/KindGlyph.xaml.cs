@@ -6,7 +6,7 @@ namespace MeshDrop.Views.Controls;
 public sealed partial class KindGlyph : Microsoft.UI.Xaml.Controls.UserControl
 {
     public static readonly DependencyProperty SizeProperty = DependencyProperty.Register(
-        nameof(Size), typeof(double), typeof(KindGlyph), new PropertyMetadata(12.0));
+        nameof(Size), typeof(double), typeof(KindGlyph), new PropertyMetadata(11.0));
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(
         nameof(Kind), typeof(MockKind), typeof(KindGlyph),
@@ -23,12 +23,16 @@ public sealed partial class KindGlyph : Microsoft.UI.Xaml.Controls.UserControl
 
     private void Apply()
     {
-        if (MacPath is null) return;
-        MacPath.Visibility = Kind == MockKind.Mac ? Visibility.Visible : Visibility.Collapsed;
-        WinPath.Visibility = Kind == MockKind.Win ? Visibility.Visible : Visibility.Collapsed;
-        IpadPath.Visibility = Kind == MockKind.Ipad ? Visibility.Visible : Visibility.Collapsed;
-        IpadDot.Visibility = Kind == MockKind.Ipad ? Visibility.Visible : Visibility.Collapsed;
-        PhonePath.Visibility = (Kind == MockKind.Ios || Kind == MockKind.Android) ? Visibility.Visible : Visibility.Collapsed;
-        LinuxPath.Visibility = Kind == MockKind.Linux ? Visibility.Visible : Visibility.Collapsed;
+        if (GlyphIcon is null) return;
+        GlyphIcon.Glyph = Kind switch
+        {
+            MockKind.Mac => "\uE7F8",     // Laptop / Mac
+            MockKind.Win => "\uE770",     // Desktop PC
+            MockKind.Ipad => "\uE70A",    // Tablet
+            MockKind.Ios => "\uE8EA",     // Phone
+            MockKind.Android => "\uE8EA", // Phone
+            MockKind.Linux => "\uE756",   // Terminal
+            _ => "\uE7F8",
+        };
     }
 }

@@ -93,7 +93,7 @@
   <data name="discovery/title.Text"><value>Nearby</value></data>
   <data name="discovery/subtitle.Text"><value>radar discovery</value></data>
   <data name="discovery/sendFile.Text"><value>Send file…</value></data>
-  <data name="discovery/newSession.Text"><value>+ New session</value></data>
+  <data name="discovery/newSession.Text"><value>New session</value></data>
   <data name="discovery/chipLive"><value>LIVE</value></data>
   <data name="discovery/chipPlaintext"><value>LAN · TLS 1.3</value></data>
   <data name="discovery/chipLanOnly"><value>LAN ONLY</value></data>
@@ -106,10 +106,10 @@
   <data name="discovery/pairWaiting"><value>Waiting for approval</value></data>
   <data name="discovery/pairSaved"><value>Trusted device</value></data>
   <data name="discovery/pairFailed"><value>Pairing was not saved on both devices</value></data>
-  <data name="discovery/actionSend.Text"><value>→ Send file</value></data>
-  <data name="discovery/actionChat.Text"><value>◌ Start chat</value></data>
-  <data name="discovery/actionClipboard.Text"><value>⌶ Sync clipboard</value></data>
-  <data name="discovery/dropTitle.Text"><value>Drop files here</value></data>
+  <data name="discovery/actionSend.Text"><value>Send file</value></data>
+  <data name="discovery/actionChat.Text"><value>Message</value></data>
+  <data name="discovery/actionClipboard.Text"><value>Sync clipboard</value></data>
+  <data name="discovery/dropTitle.Text"><value>Drop files here to send</value></data>
   <data name="discovery/tipLabel.Text"><value>TIP</value></data>
   <data name="discovery/tipText.Text"><value>WIN+S to summon tray · Ctrl+, for settings</value></data>
   <data name="discovery/peerCountFormat"><value>Nearby · {0}</value></data>

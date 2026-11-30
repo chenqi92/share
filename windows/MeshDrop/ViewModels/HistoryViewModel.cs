@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using MeshDrop.Mock;
 using MeshDrop.Models;
 using MeshDrop.Transport;
+using Microsoft.UI.Xaml;
 
 namespace MeshDrop.ViewModels;
 
@@ -18,6 +19,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     public string TodayLabel => I18n.T("history.todayLabelFormat", Items.Count);
     public string YesterdayLabel => I18n.T("history.earlierDivider");
     public string ClipboardLabel => I18n.T("history.clipboardLabelFormat", Clipboard.Count);
+    public Visibility ClipboardSectionVisibility => Clipboard.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public HistoryViewModel()
     {
@@ -33,6 +35,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         Clipboard.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(ClipboardLabel));
+            OnPropertyChanged(nameof(ClipboardSectionVisibility));
         };
     }
 }

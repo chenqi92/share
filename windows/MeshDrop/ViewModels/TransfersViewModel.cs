@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using MeshDrop.Mock;
 using MeshDrop.Models;
 using MeshDrop.Transport;
+using Microsoft.UI.Xaml;
 
 namespace MeshDrop.ViewModels;
 
@@ -16,6 +17,7 @@ public sealed partial class TransfersViewModel : ObservableObject
 
     public ObservableCollection<MockTransfer> All { get; }
     public ObservableCollection<PendingFileOffer> PendingOffers => _engine.PendingFileOffers;
+    public Visibility PendingOffersVisibility => _engine.PendingFileOffers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// 用户点 Cancel：MockTransfer.Id 是 history Guid 字符串，解出后转给 ShareEngine.CancelTransfer。
@@ -64,6 +66,10 @@ public sealed partial class TransfersViewModel : ObservableObject
             OnPropertyChanged(nameof(ActiveCount));
             OnPropertyChanged(nameof(DoneCount));
         };
+        _engine.PendingFileOffers.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(PendingOffersVisibility));
+        };
         _engine.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ShareEngine.ThroughputUp) or nameof(ShareEngine.ThroughputDown))
@@ -73,11 +79,25 @@ public sealed partial class TransfersViewModel : ObservableObject
         };
     }
 
+    private bool _barsIdleInitialized;
+
     private void RefreshBars()
     {
         var up = _engine.ThroughputUp;
         var down = _engine.ThroughputDown;
         if (up.Count == 0 && down.Count == 0) return;
+
+        bool anyTraffic = false;
+        for (var i = 0; i < up.Count; i++) if (up[i] >= 1) { anyTraffic = true; break; }
+        if (!anyTraffic)
+        {
+            for (var i = 0; i < down.Count; i++) if (down[i] >= 1) { anyTraffic = true; break; }
+        }
+
+        // 无传输流量且已处于归零态时跳过每秒数组分配与 9 次 PropertyChanged 重绘
+        if (!anyTraffic && _barsIdleInitialized) return;
+        _barsIdleInitialized = !anyTraffic;
+
         UploadBars = up.Select(ToBar).ToArray();
         DownloadBars = down.Select(ToBar).ToArray();
         int n = Math.Max(up.Count, down.Count);

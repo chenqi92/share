@@ -12,7 +12,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Padding="24,18,24,10">
+        <Grid Grid.Row="0" Padding="24,16,24,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -21,8 +21,8 @@
                        x:Uid="history/title"
                        FontFamily="{StaticResource MdDisplayFontFamily}"
                        FontWeight="Bold"
-                       FontSize="28"
-                       CharacterSpacing="-25"
+                       FontSize="22"
+                       CharacterSpacing="-15"
                        VerticalAlignment="Center"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <ctrl:ChipControl x:Name="FilterAll" Tone="Ink" Tapped="OnFilterAllTapped"/>
@@ -32,76 +32,106 @@
             </StackPanel>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" Padding="24,6,24,20">
-            <StackPanel Spacing="14">
-                <ctrl:AsciiDivider x:Name="ClipboardDivider"
-                                   Label="{x:Bind ViewModel.ClipboardLabel, Mode=OneWay}"/>
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Clipboard, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="10"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="mock:MockClipboard">
-                            <Border CornerRadius="20"
-                                    Background="{ThemeResource MdCardBrush}"
-                                    BorderBrush="{ThemeResource MdCardRimBrush}"
-                                    BorderThickness="1"
-                                    Padding="16,12,16,12">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <ctrl:ChipControl Grid.Column="0"
-                                                      Text="{x:Bind KindLabel}"
-                                                      Tone="Outline"
-                                                      Mono="True"
-                                                      VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
-                                        <RichTextBlock ctrl:Linkify.Text="{x:Bind Body}"
-                                                       FontFamily="{StaticResource MdMonoFontFamily}"
-                                                       FontSize="12"
-                                                       TextWrapping="Wrap"
-                                                       MaxLines="3"
-                                                       TextTrimming="WordEllipsis"/>
-                                        <TextBlock FontFamily="{StaticResource MdMonoFontFamily}"
-                                                   FontSize="10"
-                                                   Opacity="0.58">
-                                            <Run Text="{x:Bind Who}"/><Run Text=" · "/><Run Text="{x:Bind Ago}"/>
-                                        </TextBlock>
-                                    </StackPanel>
-                                    <Button Grid.Column="2"
-                                            Style="{StaticResource MdOutlineButtonStyle}"
-                                            VerticalAlignment="Center"
-                                            Click="OnClipboardCopyClick">
-                                        <TextBlock x:Uid="common/copy"/>
-                                    </Button>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+        <!-- 单一虚拟化 ListView（容器复用 + 滚动触底分页懒加载 + 隐藏态零开销） -->
+        <ListView x:Name="HistoryList"
+                  Grid.Row="1"
+                  ItemsSource="{x:Bind FilteredItems, Mode=OneWay}"
+                  SelectionMode="None"
+                  IsItemClickEnabled="False"
+                  Padding="24,6,24,20"
+                  ItemContainerStyle="{StaticResource MdVirtualListItemStyle}"
+                  ScrollViewer.HorizontalScrollMode="Disabled"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection/>
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.Header>
+                <StackPanel Spacing="12" Margin="0,0,0,10">
+                    <StackPanel Spacing="10"
+                                Visibility="{x:Bind ViewModel.ClipboardSectionVisibility, Mode=OneWay}">
+                        <ctrl:AsciiDivider x:Name="ClipboardDivider"
+                                           Label="{x:Bind ViewModel.ClipboardLabel, Mode=OneWay}"/>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Clipboard, Mode=OneWay}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="10"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="mock:MockClipboard">
+                                    <Border CornerRadius="20"
+                                            Background="{ThemeResource MdCardBrush}"
+                                            BorderBrush="{ThemeResource MdCardRimBrush}"
+                                            BorderThickness="1"
+                                            Padding="16,12,16,12">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ctrl:ChipControl Grid.Column="0"
+                                                              Text="{x:Bind KindLabel}"
+                                                              Tone="Outline"
+                                                              Mono="True"
+                                                              VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                <RichTextBlock ctrl:Linkify.Text="{x:Bind Body}"
+                                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                                               FontSize="12"
+                                                               TextWrapping="Wrap"
+                                                               MaxLines="3"
+                                                               TextTrimming="WordEllipsis"/>
+                                                <TextBlock FontFamily="{StaticResource MdMonoFontFamily}"
+                                                           FontSize="10"
+                                                           Opacity="0.58">
+                                                    <Run Text="{x:Bind Who}"/><Run Text=" · "/><Run Text="{x:Bind Ago}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+                                            <Button Grid.Column="2"
+                                                    Style="{StaticResource MdOutlineButtonStyle}"
+                                                    VerticalAlignment="Center"
+                                                    Click="OnClipboardCopyClick">
+                                                <TextBlock x:Uid="common/copy"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
 
-                <ctrl:AsciiDivider x:Name="TodayDivider"
-                                   Label="{x:Bind ViewModel.TodayLabel, Mode=OneWay}"
-                                   Margin="0,6,0,0"/>
-
-                <ItemsControl ItemsSource="{x:Bind FilteredItems, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="10"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="mock:MockHistory">
-                            <ctrl:HistoryRowControl Item="{x:Bind}"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </ScrollViewer>
+                    <ctrl:AsciiDivider x:Name="TodayDivider"
+                                       Label="{x:Bind ViewModel.TodayLabel, Mode=OneWay}"
+                                       Margin="0,2,0,0"/>
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="mock:MockHistory">
+                    <ctrl:HistoryRowControl Item="{x:Bind}"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <Grid Margin="0,4,0,8">
+                    <Button x:Name="LoadMoreBtn"
+                            Visibility="Collapsed"
+                            Style="{StaticResource MdOutlineButtonStyle}"
+                            HorizontalAlignment="Center"
+                            MinHeight="30"
+                            Padding="16,5,16,5"
+                            Click="OnLoadMoreClick">
+                        <TextBlock x:Name="LoadMoreText"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource MdInk60Brush}"/>
+                    </Button>
+                </Grid>
+            </ListView.Footer>
+        </ListView>
     </Grid>
 </UserControl>

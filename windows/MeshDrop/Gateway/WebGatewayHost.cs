@@ -22,7 +22,7 @@ namespace MeshDrop.Gateway;
 /// <summary>
 /// MeshDrop Web Gateway。监听 0.0.0.0:7384 (https + WebSocket)。
 /// 实装 protocol/companion-bridges.md §4.3：
-///   - GET /                    → web-fallback/index.html (内嵌资源)
+///   - GET /, /assets/*         → Assets\web-fallback（web/dist 构建产物；缺失时内嵌配对页）
 ///   - POST /api/v1/pair        → 验 pairing code，下发 session cookie + token（companion-bridges §4.3）
 ///                                 别名 /api/v1/auth 保留兼容旧客户端
 ///   - WS  /api/v1/control      → 双向命令 / 事件通道（cookie / ?token= / x-meshdrop-token 任一鉴权）
@@ -181,10 +181,26 @@ public sealed class WebGatewayHost
             long declaredLen = 0;
             if (headers.TryGetValue("Content-Length", out var clStr)) long.TryParse(clStr, out declaredLen);
 
-            // 路由
-            if (method == "GET" && path == "/")
+            // 路由：非 /api/ 的 GET 一律视为 Web 客户端静态资源（与 Apple GatewayStaticFiles 对齐）
+            if (method == "GET" && !path.StartsWith("/api/", StringComparison.Ordinal))
             {
-                await WriteHtmlAsync(ssl, FallbackHtml(), ct);
+                if (TryLoadStatic(path) is { } res)
+                {
+                    await WriteResponseAsync(ssl, 200, "OK", new Dictionary<string, string>
+                    {
+                        ["Content-Type"] = res.ContentType,
+                        ["Cache-Control"] = path.StartsWith("/assets/", StringComparison.Ordinal)
+                            ? "public, max-age=31536000, immutable" : "no-cache",
+                        ["X-Content-Type-Options"] = "nosniff",
+                    }, res.Body, ct);
+                    return;
+                }
+                if (path == "/" || path == "/index.html")
+                {
+                    await WriteHtmlAsync(ssl, EmbeddedFallbackHtml, ct);
+                    return;
+                }
+                await WriteResponseAsync(ssl, 404, "Not Found", new(), Encoding.UTF8.GetBytes("not found"), ct);
                 return;
             }
             // 与 Linux / Apple gateway 对齐：/api/v1/pair 是规范名；/api/v1/auth 是旧别名
@@ -696,23 +712,43 @@ public sealed class WebGatewayHost
         return "";
     }
 
-    // ─── upload / fallback ────────────────────────────────────────────
+    // ─── static web client / fallback ─────────────────────────────────
 
-    private string FallbackHtml()
+    /// <summary>构建时由 web/dist 拷贝到输出目录 Assets\web-fallback（缺失时退回内嵌配对页）。</summary>
+    private static readonly string WebRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Assets", "web-fallback"));
+
+    private static readonly Dictionary<string, string> StaticContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        // 优先从 Assets\web-fallback\index.html 加载；不存在则内嵌兜底
+        [".html"] = "text/html; charset=utf-8", [".js"] = "text/javascript; charset=utf-8",
+        [".mjs"] = "text/javascript; charset=utf-8", [".css"] = "text/css; charset=utf-8",
+        [".json"] = "application/json", [".webmanifest"] = "application/manifest+json",
+        [".svg"] = "image/svg+xml", [".png"] = "image/png", [".jpg"] = "image/jpeg", [".jpeg"] = "image/jpeg",
+        [".webp"] = "image/webp", [".ico"] = "image/x-icon", [".woff2"] = "font/woff2", [".woff"] = "font/woff",
+        [".ttf"] = "font/ttf", [".txt"] = "text/plain; charset=utf-8", [".wasm"] = "application/wasm",
+    };
+
+    internal readonly record struct StaticResource(byte[] Body, string ContentType);
+
+    /// <summary>按 URL 路径读取静态文件；拒绝 ..、反斜杠、控制字符及根目录之外的路径。</summary>
+    internal static StaticResource? TryLoadStatic(string urlPath, string? root = null)
+    {
         try
         {
-            var asm = Assembly.GetExecutingAssembly();
-            var asmDir = Path.GetDirectoryName(asm.Location);
-            if (asmDir is not null)
-            {
-                var p = Path.Combine(asmDir, "Assets", "web-fallback", "index.html");
-                if (File.Exists(p)) return File.ReadAllText(p);
-            }
+            var raw = urlPath.Split('?', 2)[0];
+            var decoded = Uri.UnescapeDataString(raw);
+            if (!decoded.StartsWith('/') || decoded.Contains('\\') || decoded.Any(char.IsControl)
+                || decoded.Split('/').Any(seg => seg == "..")) return null;
+            var relative = decoded == "/" ? "index.html" : decoded.TrimStart('/');
+            var baseDir = Path.GetFullPath(root ?? WebRoot);
+            var file = Path.GetFullPath(Path.Combine(baseDir, relative));
+            if (!file.StartsWith(baseDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!StaticContentTypes.TryGetValue(Path.GetExtension(file), out var type) || !File.Exists(file)) return null;
+            return new StaticResource(File.ReadAllBytes(file), type);
         }
-        catch { }
-        return EmbeddedFallbackHtml;
+        catch
+        {
+            return null;
+        }
     }
 
     private const string EmbeddedFallbackHtml = """

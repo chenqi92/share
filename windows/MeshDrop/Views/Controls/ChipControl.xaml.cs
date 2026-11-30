@@ -43,7 +43,7 @@ public sealed partial class ChipControl : Microsoft.UI.Xaml.Controls.UserControl
             case ChipToneName.Lime:
                 Pill.Background = ThemeRes.Brush(this, "MdEmeraldFillBrush");
                 Label.Foreground = ThemeRes.Brush(this, "MdEmeraldTextBrush");
-                Pill.BorderBrush = ThemeRes.Brush(this, "MdLimeDeepBrush");
+                Pill.BorderBrush = ThemeRes.Brush(this, "MdEmeraldRimBrush");
                 break;
             case ChipToneName.Ink:
                 Pill.Background = ThemeRes.Brush(this, "MdPrimaryBgBrush");
@@ -51,24 +51,24 @@ public sealed partial class ChipControl : Microsoft.UI.Xaml.Controls.UserControl
                 Pill.BorderBrush = new SolidColorBrush(Colors.Transparent);
                 break;
             case ChipToneName.Outline:
-                Pill.Background = ThemeRes.Brush(this, "MdGlassBrush");
-                Pill.BorderBrush = ThemeRes.Brush(this, "MdLineBrush");
-                Label.Foreground = ThemeRes.Brush(this, "MdInk60Brush");
+                Pill.Background = ThemeRes.Brush(this, "MdCardBrush");
+                Pill.BorderBrush = ThemeRes.Brush(this, "MdCardRimBrush");
+                Label.Foreground = ThemeRes.Brush(this, "MdInk80Brush");
                 break;
             case ChipToneName.Flame:
                 Pill.Background = ThemeRes.Brush(this, "MdAquaFillBrush");
                 Label.Foreground = ThemeRes.Brush(this, "MdAquaTextBrush");
-                Pill.BorderBrush = ThemeRes.Brush(this, "MdFlameBrush");
+                Pill.BorderBrush = ThemeRes.Brush(this, "MdAquaRimBrush");
                 break;
             case ChipToneName.Sky:
                 Pill.Background = ThemeRes.Brush(this, "MdIndigoFillBrush");
                 Label.Foreground = ThemeRes.Brush(this, "MdIndigoTextBrush");
-                Pill.BorderBrush = ThemeRes.Brush(this, "MdSkyBrush");
+                Pill.BorderBrush = ThemeRes.Brush(this, "MdIndigoRimBrush");
                 break;
             case ChipToneName.Error:
                 Pill.Background = ThemeRes.Brush(this, "MdErrorFillBrush");
                 Label.Foreground = ThemeRes.Brush(this, "MdErrorBrush");
-                Pill.BorderBrush = ThemeRes.Brush(this, "MdErrorBrush");
+                Pill.BorderBrush = ThemeRes.Brush(this, "MdErrorRimBrush");
                 break;
         }
 
@@ -76,6 +76,6 @@ public sealed partial class ChipControl : Microsoft.UI.Xaml.Controls.UserControl
             ? (FontFamily)Application.Current.Resources["MdMonoFontFamily"]
             : (FontFamily)Application.Current.Resources["MdBodyFontFamily"];
 
-        Label.CharacterSpacing = Mono ? 60 : 0;
+        Label.CharacterSpacing = Mono ? 30 : 0;
     }
 }

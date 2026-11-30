@@ -1300,8 +1300,10 @@ public static class RichMarkdownRenderer
     private static Button CreateActionPill(FrameworkElement host, string label) =>
         new()
         {
-            CornerRadius = new CornerRadius(999),
-            Padding = new Thickness(10, 4, 10, 4),
+            Style = (Style)Application.Current.Resources["MdOverlayPillButtonStyle"],
+            Height = 26,
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(11, 0, 11, 0),
             Background = ThemeRes.Brush(host, "MdLimeFaintBrush"),
             BorderBrush = ThemeRes.Brush(host, "MdCardRimBrush"),
             BorderThickness = new Thickness(1),
@@ -1310,6 +1312,7 @@ public static class RichMarkdownRenderer
                 Text = label,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
                 Foreground = ThemeRes.Brush(host, "MdInkBrush"),
             },
         };

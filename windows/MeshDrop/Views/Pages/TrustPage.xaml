@@ -13,18 +13,18 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Padding="24,18,24,10">
-            <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <Grid Grid.Row="0" Padding="24,16,24,10">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                 <TextBlock x:Uid="trust/title"
                            FontFamily="{StaticResource MdDisplayFontFamily}"
                            FontWeight="Bold"
-                           FontSize="28"
-                           CharacterSpacing="-25"/>
+                           FontSize="22"
+                           CharacterSpacing="-15"/>
                 <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}"
                            FontFamily="{StaticResource MdMonoFontFamily}"
                            FontSize="11"
                            VerticalAlignment="Center"
-                           Opacity="0.62"/>
+                           Foreground="{ThemeResource MdInk60Brush}"/>
             </StackPanel>
         </Grid>
 

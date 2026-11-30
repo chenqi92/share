@@ -7,19 +7,20 @@
     <Grid Width="{x:Bind Size, Mode=OneWay}"
           Height="{x:Bind Size, Mode=OneWay}">
         <Ellipse x:Name="RingHalo"
-                 Stroke="{ThemeResource MdLimeBrush}"
-                 StrokeThickness="2"
-                 Margin="-3"
+                 Stroke="{ThemeResource MdLimeDeepBrush}"
+                 StrokeThickness="1.6"
+                 Margin="-2.5"
+                 Opacity="0.85"
                  Visibility="{x:Bind ShowRing, Mode=OneWay}"/>
-        <Border CornerRadius="999"
-                Background="{x:Bind FillBrush, Mode=OneWay}">
-            <TextBlock Text="{x:Bind Initials, Mode=OneWay}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center"
-                       FontFamily="{StaticResource MdDisplayFontFamily}"
-                       FontWeight="SemiBold"
-                       FontSize="{x:Bind InitialsSize, Mode=OneWay}"
-                       Foreground="#FF0A0A0A"/>
-        </Border>
+        <Ellipse Fill="{x:Bind FillBrush, Mode=OneWay}"
+                 Stroke="#59FFFFFF"
+                 StrokeThickness="1"/>
+        <TextBlock Text="{x:Bind Initials, Mode=OneWay}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   FontFamily="{StaticResource MdDisplayFontFamily}"
+                   FontWeight="SemiBold"
+                   FontSize="{x:Bind InitialsSize, Mode=OneWay}"
+                   Foreground="#FF0B192C"/>
     </Grid>
 </UserControl>

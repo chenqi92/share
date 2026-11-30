@@ -1,12 +1,11 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using MeshDrop.Mock;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage;
 
 namespace MeshDrop.Views.Controls;
 
@@ -22,26 +21,44 @@ public sealed partial class HistoryRowControl : UserControl
         set => SetValue(ItemProperty, value);
     }
 
+    private MockHistory? _appliedItem;
+    private bool _appliedDark;
     private string? _loadedPreviewKey;
     private string? _loadedMarkdownKey;
+    private CancellationTokenSource? _previewCts;
 
     public HistoryRowControl()
     {
         InitializeComponent();
-        Loaded += (_, _) => Apply();
+        Unloaded += (_, _) => CancelPendingPreview();
         ActualThemeChanged += (_, _) =>
         {
             _loadedMarkdownKey = null;
+            _appliedItem = null;
             Apply();
         };
+    }
+
+    private void CancelPendingPreview()
+    {
+        if (_previewCts is null) return;
+        try { _previewCts.Cancel(); _previewCts.Dispose(); } catch { }
+        _previewCts = null;
     }
 
     private void Apply()
     {
         if (TimeText is null) return;
         var item = Item;
+        var dark = ThemeRes.IsDark(this);
+        if (ReferenceEquals(_appliedItem, item) && _appliedDark == dark)
+            return;
+        _appliedItem = item;
+        _appliedDark = dark;
+
         if (item is null)
         {
+            CancelPendingPreview();
             _loadedPreviewKey = null;
             ImagePreview.Source = null;
             ImagePreviewBorder.Visibility = Visibility.Collapsed;
@@ -65,7 +82,7 @@ public sealed partial class HistoryRowControl : UserControl
         RichMarkdownHost.Visibility = useRichMd ? Visibility.Visible : Visibility.Collapsed;
         if (useRichMd)
         {
-            var mdKey = $"{ThemeRes.IsDark(this)}:{rawText}";
+            var mdKey = $"{dark}:{rawText}";
             if (_loadedMarkdownKey != mdKey)
             {
                 _loadedMarkdownKey = mdKey;
@@ -73,73 +90,125 @@ public sealed partial class HistoryRowControl : UserControl
                     this, rawText, ThemeRes.Brush(this, "MdInkBrush"), outgoing: false);
             }
         }
-        else
+        else if (_loadedMarkdownKey is not null)
         {
             _loadedMarkdownKey = null;
             RichMarkdownHost.Content = null;
         }
 
-        var hasFile = item.Kind != MockHistoryKind.Text && FileActions.Exists(item.LocalPath);
         var hasText = item.Kind == MockHistoryKind.Text && !string.IsNullOrEmpty(item.Content);
-
-        OpenBtn.Visibility = hasFile ? Visibility.Visible : Visibility.Collapsed;
-        RevealBtn.Visibility = hasFile ? Visibility.Visible : Visibility.Collapsed;
-        CopyBtn.Visibility = (hasText || hasFile) ? Visibility.Visible : Visibility.Collapsed;
-
-        var extSource = !string.IsNullOrEmpty(item.Ext) ? item.Ext : (item.LocalPath ?? item.Name);
-        UpdateInlinePreview(hasFile ? item.LocalPath : null, extSource);
-    }
-
-    private void UpdateInlinePreview(string? path, string? extSource)
-    {
-        if (string.IsNullOrEmpty(path))
+        if (item.Kind == MockHistoryKind.Text || string.IsNullOrEmpty(item.LocalPath))
         {
+            CancelPendingPreview();
             _loadedPreviewKey = null;
+            OpenBtn.Visibility = Visibility.Collapsed;
+            RevealBtn.Visibility = Visibility.Collapsed;
+            CopyBtn.Visibility = hasText ? Visibility.Visible : Visibility.Collapsed;
             ImagePreview.Source = null;
             ImagePreviewBorder.Visibility = Visibility.Collapsed;
-            SnippetText.Text = "";
             SnippetBorder.Visibility = Visibility.Collapsed;
             return;
         }
 
+        var path = item.LocalPath!;
+        var extSource = !string.IsNullOrEmpty(item.Ext) ? item.Ext : (item.LocalPath ?? item.Name);
+        UpdateFileAndPreview(path, extSource);
+    }
+
+    private void UpdateFileAndPreview(string path, string? extSource)
+    {
         var isImg = FileActions.IsImage(extSource) || FileActions.IsImage(path);
         var isTxt = !isImg && (FileActions.IsTextOrCode(extSource) || FileActions.IsTextOrCode(path));
-        if (!isImg && !isTxt)
+
+        if (isImg && PreviewCache.TryGetImage(path, 480, out var cachedBmp) && cachedBmp is not null)
         {
-            _loadedPreviewKey = null;
-            ImagePreview.Source = null;
-            ImagePreviewBorder.Visibility = Visibility.Collapsed;
-            SnippetText.Text = "";
+            CancelPendingPreview();
             SnippetBorder.Visibility = Visibility.Collapsed;
+            OpenBtn.Visibility = RevealBtn.Visibility = CopyBtn.Visibility = Visibility.Visible;
+            ImagePreview.Source = cachedBmp;
+            ImagePreviewBorder.Visibility = Visibility.Visible;
+            _loadedPreviewKey = $"img:{path}";
             return;
         }
 
-        var key = $"{(isImg ? "img" : "txt")}:{path}";
+        if (isTxt && PreviewCache.TryGetSnippet(path, 1536, 6, out var cachedSnippet))
+        {
+            CancelPendingPreview();
+            ImagePreviewBorder.Visibility = Visibility.Collapsed;
+            OpenBtn.Visibility = RevealBtn.Visibility = CopyBtn.Visibility = Visibility.Visible;
+            if (!string.IsNullOrEmpty(cachedSnippet))
+            {
+                SnippetText.Text = cachedSnippet;
+                SnippetBorder.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                SnippetBorder.Visibility = Visibility.Collapsed;
+            }
+            _loadedPreviewKey = $"txt:{path}";
+            return;
+        }
+
+        if (PreviewCache.TryGetExists(path, out var existsNow))
+        {
+            OpenBtn.Visibility = RevealBtn.Visibility = CopyBtn.Visibility =
+                existsNow ? Visibility.Visible : Visibility.Collapsed;
+            if (!existsNow)
+            {
+                CancelPendingPreview();
+                _loadedPreviewKey = null;
+                ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                SnippetBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+        }
+
+        var key = $"{(isImg ? "img" : isTxt ? "txt" : "file")}:{path}";
         if (_loadedPreviewKey == key) return;
         _loadedPreviewKey = key;
-        _ = LoadInlinePreviewAsync(path, isImg, key);
+
+        CancelPendingPreview();
+        var cts = new CancellationTokenSource();
+        _previewCts = cts;
+        _ = LoadInlinePreviewAsync(path, isImg, isTxt, key, cts.Token);
     }
 
-    private async Task LoadInlinePreviewAsync(string path, bool isImg, string expectedKey)
+    private async Task LoadInlinePreviewAsync(string path, bool isImg, bool isTxt, string expectedKey, CancellationToken ct)
     {
         try
         {
+            var exists = await PreviewCache.CheckExistsAsync(path, ct);
+            if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
+
+            OpenBtn.Visibility = RevealBtn.Visibility = CopyBtn.Visibility =
+                exists ? Visibility.Visible : Visibility.Collapsed;
+            if (!exists || (!isImg && !isTxt))
+            {
+                ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                SnippetBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             if (isImg)
             {
                 SnippetBorder.Visibility = Visibility.Collapsed;
-                var file = await StorageFile.GetFileFromPathAsync(path);
-                using var stream = await file.OpenReadAsync();
-                var bmp = new BitmapImage { DecodePixelWidth = 480 };
-                await bmp.SetSourceAsync(stream);
-                if (_loadedPreviewKey != expectedKey) return;
-                ImagePreview.Source = bmp;
-                ImagePreviewBorder.Visibility = Visibility.Visible;
+                var bmp = await PreviewCache.GetImageAsync(path, 480, ct);
+                if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
+                if (bmp is not null)
+                {
+                    ImagePreview.Source = bmp;
+                    ImagePreviewBorder.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                }
             }
             else
             {
                 ImagePreviewBorder.Visibility = Visibility.Collapsed;
-                var snippet = await FileActions.ReadTextSnippetAsync(path, maxBytes: 1536, maxLines: 6);
-                if (_loadedPreviewKey != expectedKey) return;
+                var snippet = await PreviewCache.GetSnippetAsync(path, maxBytes: 1536, maxLines: 6, ct);
+                if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
                 if (!string.IsNullOrEmpty(snippet))
                 {
                     SnippetText.Text = snippet;
@@ -153,7 +222,7 @@ public sealed partial class HistoryRowControl : UserControl
         }
         catch
         {
-            if (_loadedPreviewKey == expectedKey)
+            if (!ct.IsCancellationRequested && _loadedPreviewKey == expectedKey)
             {
                 ImagePreviewBorder.Visibility = Visibility.Collapsed;
                 SnippetBorder.Visibility = Visibility.Collapsed;

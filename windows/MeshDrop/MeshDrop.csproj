@@ -65,6 +65,21 @@
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!--
+    Web Gateway 静态客户端：与 macOS（scripts/build-web-gateway.sh）一致，打包 web/dist 的 React 客户端。
+    web/dist 存在时替换仓库内的简易配对页；未构建时保留 Assets\web-fallback\index.html 兜底。
+  -->
+  <PropertyGroup>
+    <MeshDropWebDist>$(MSBuildThisFileDirectory)..\..\web\dist\</MeshDropWebDist>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(MeshDropWebDist)index.html')">
+    <Content Remove="Assets\web-fallback\**" />
+    <Content Include="$(MeshDropWebDist)**\*"
+             Link="Assets\web-fallback\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- i18n 资源：两份 .resw 作为 PRIResource 打进 resources.pri，运行时按系统语言选择 -->
   <ItemGroup>
     <PRIResource Include="Strings\zh-Hans\Resources.resw" />

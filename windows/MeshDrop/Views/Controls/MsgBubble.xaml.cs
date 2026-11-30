@@ -1,60 +1,73 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
+using MeshDrop.Mock;
 using MeshDrop.Transport;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Media.Core;
-using Windows.Storage;
 using Windows.UI;
 
 namespace MeshDrop.Views.Controls;
 
 public sealed partial class MsgBubble : UserControl
 {
+    private static readonly SolidColorBrush s_outBorderBrush = new(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush s_outPillBg = new(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush s_outPillRim = new(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF));
+    private static readonly SolidColorBrush s_outSnippetBg = new(Color.FromArgb(0x2E, 0x04, 0x13, 0x21));
+
+    public static readonly DependencyProperty MessageProperty = DependencyProperty.Register(
+        nameof(Message), typeof(MockMessage), typeof(MsgBubble),
+        new PropertyMetadata(null, (d, _) => ((MsgBubble)d).OnMessagePropertyChanged()));
+
     public static readonly DependencyProperty HistoryIdProperty = DependencyProperty.Register(
         nameof(HistoryId), typeof(string), typeof(MsgBubble), new PropertyMetadata(""));
 
     public static readonly DependencyProperty SideProperty = DependencyProperty.Register(
         nameof(Side), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata("in", (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata("in", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(
         nameof(Kind), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata("text", (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata("text", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
         nameof(Text), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata("", (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata("", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty TimeProperty = DependencyProperty.Register(
-        nameof(Time), typeof(string), typeof(MsgBubble), new PropertyMetadata(""));
+        nameof(Time), typeof(string), typeof(MsgBubble),
+        new PropertyMetadata("", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty DeliveredProperty = DependencyProperty.Register(
         nameof(Delivered), typeof(bool), typeof(MsgBubble),
-        new PropertyMetadata(false, (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata(false, (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty FileNameProperty = DependencyProperty.Register(
         nameof(FileName), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata("", (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata("", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty FileSizeProperty = DependencyProperty.Register(
-        nameof(FileSize), typeof(string), typeof(MsgBubble), new PropertyMetadata(""));
+        nameof(FileSize), typeof(string), typeof(MsgBubble),
+        new PropertyMetadata("", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty FileExtProperty = DependencyProperty.Register(
         nameof(FileExt), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata("", (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata("", (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty LocalPathProperty = DependencyProperty.Register(
         nameof(LocalPath), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata(null, (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata(null, (d, _) => ((MsgBubble)d).ScheduleApply()));
 
     public static readonly DependencyProperty StatusTextProperty = DependencyProperty.Register(
         nameof(StatusText), typeof(string), typeof(MsgBubble),
-        new PropertyMetadata(null, (d, _) => ((MsgBubble)d).Apply()));
+        new PropertyMetadata(null, (d, _) => ((MsgBubble)d).ScheduleApply()));
 
+    public MockMessage? Message { get => GetValue(MessageProperty) as MockMessage; set => SetValue(MessageProperty, value); }
     public string HistoryId { get => GetValue(HistoryIdProperty) as string ?? ""; set => SetValue(HistoryIdProperty, value); }
     public string Side { get => GetValue(SideProperty) as string ?? "in"; set => SetValue(SideProperty, value); }
     public string Kind { get => GetValue(KindProperty) as string ?? "text"; set => SetValue(KindProperty, value); }
@@ -67,24 +80,111 @@ public sealed partial class MsgBubble : UserControl
     public string? LocalPath { get => GetValue(LocalPathProperty) as string; set => SetValue(LocalPathProperty, value); }
     public string? StatusText { get => GetValue(StatusTextProperty) as string; set => SetValue(StatusTextProperty, value); }
 
+    private bool _batchUpdating;
+    private bool _applyQueued;
     private string? _loadedPreviewKey;
     private string? _loadedMarkdownKey;
+    private string? _appliedSideAndTheme;
+    private MediaPlayerElement? _lazyMediaPlayer;
+    private CancellationTokenSource? _previewCts;
 
     public MsgBubble()
     {
         InitializeComponent();
-        Loaded += (_, _) => Apply();
-        Unloaded += (_, _) => ClearMediaSource();
+        ToolTipService.SetToolTip(QuickOpenBtn, I18n.T("file.open"));
+        ToolTipService.SetToolTip(QuickRevealBtn, I18n.T("file.reveal"));
+        ToolTipService.SetToolTip(QuickCopyFileBtn, I18n.T("common.copy"));
+        ToolTipService.SetToolTip(QuickCopyTextBtn, I18n.T("common.copy"));
+        Unloaded += (_, _) =>
+        {
+            CancelPendingPreview();
+            ClearMediaSource();
+        };
         ActualThemeChanged += (_, _) =>
         {
             _loadedMarkdownKey = null;
+            _appliedSideAndTheme = null;
             Apply();
         };
     }
 
+    private void OnMessagePropertyChanged()
+    {
+        var m = Message;
+        _batchUpdating = true;
+        try
+        {
+            if (m is null)
+            {
+                HistoryId = "";
+                Text = "";
+                FileName = "";
+                FileSize = "";
+                FileExt = "";
+                LocalPath = null;
+                StatusText = null;
+            }
+            else
+            {
+                HistoryId = m.Id;
+                Side = m.Side;
+                Kind = m.Kind;
+                Text = m.Text ?? "";
+                Time = m.Time ?? "";
+                Delivered = m.Delivered;
+                FileName = m.FileName ?? "";
+                FileSize = m.FileSize ?? "";
+                FileExt = m.FileExt ?? "";
+                LocalPath = m.LocalPath;
+                StatusText = m.StatusText;
+            }
+        }
+        finally
+        {
+            _batchUpdating = false;
+        }
+        Apply();
+    }
+
+    private void ScheduleApply()
+    {
+        if (_batchUpdating || _applyQueued) return;
+        _applyQueued = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _applyQueued = false;
+            Apply();
+        });
+    }
+
+    private void CancelPendingPreview()
+    {
+        if (_previewCts is null) return;
+        try { _previewCts.Cancel(); _previewCts.Dispose(); } catch { }
+        _previewCts = null;
+    }
+
     private void ClearMediaSource()
     {
-        try { MediaPreview.Source = null; } catch { }
+        if (_lazyMediaPlayer is null) return;
+        try { _lazyMediaPlayer.Source = null; } catch { }
+    }
+
+    private MediaPlayerElement EnsureMediaPlayer()
+    {
+        if (_lazyMediaPlayer is not null) return _lazyMediaPlayer;
+        _lazyMediaPlayer = new MediaPlayerElement
+        {
+            AreTransportControlsEnabled = true,
+            AutoPlay = false,
+            Stretch = Stretch.Uniform,
+            MaxWidth = 300,
+            MaxHeight = 200,
+        };
+        if (_lazyMediaPlayer.TransportControls is { } tc)
+            tc.IsCompact = true;
+        MediaPreviewBorder.Child = _lazyMediaPlayer;
+        return _lazyMediaPlayer;
     }
 
     private void Apply()
@@ -92,188 +192,268 @@ public sealed partial class MsgBubble : UserControl
         if (Bubble is null) return;
 
         var outgoing = Side == "out";
-        Bubble.HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-
-        var fg = ThemeRes.Brush(this, outgoing ? "MdBubbleOutFgBrush" : "MdBubbleInFgBrush");
-        FileNameText.Foreground = fg;
-        FileSizeText.Foreground = fg;
-        TransferStatusText.Foreground = fg;
-        QuickCopyTextIcon.Foreground = fg;
-
-        if (outgoing)
-        {
-            Bubble.Background = ThemeRes.Brush(this, "MdBubbleOutBgBrush");
-            Bubble.BorderBrush = new SolidColorBrush(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF));
-            Bubble.CornerRadius = new CornerRadius(20, 6, 20, 20);
-            TextRun.Foreground = fg;
-            TimeText.Foreground = fg;
-            DeliveredText.Foreground = fg;
-            DeliveredText.Opacity = 0.85;
-
-            var pillBg = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
-            var pillRim = new SolidColorBrush(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF));
-            FileBadge.Background = pillBg;
-            FileBadge.BorderBrush = pillRim;
-            FileKindIcon.Foreground = fg;
-            FileExtText.Foreground = fg;
-
-            SnippetBorder.Background = new SolidColorBrush(Color.FromArgb(0x30, 0x04, 0x13, 0x21));
-            SnippetBorder.BorderBrush = pillRim;
-            SnippetText.Foreground = fg;
-
-            StyleActionPill(QuickOpenBtn, pillBg, pillRim, fg);
-            StyleActionPill(QuickRevealBtn, pillBg, pillRim, fg);
-            StyleActionPill(QuickCopyFileBtn, pillBg, pillRim, fg);
-        }
-        else
-        {
-            Bubble.Background = ThemeRes.Brush(this, "MdBubbleInBgBrush");
-            Bubble.BorderBrush = ThemeRes.Brush(this, "MdCardRimBrush");
-            Bubble.CornerRadius = new CornerRadius(6, 20, 20, 20);
-            TextRun.Foreground = fg;
-            TimeText.Foreground = ThemeRes.Brush(this, "MdInk60Brush");
-            DeliveredText.Foreground = ThemeRes.Brush(this, "MdLimeDeepBrush");
-            DeliveredText.Opacity = 1.0;
-
-            var badgeBg = ThemeRes.Brush(this, "MdLimeFaintBrush");
-            var badgeRim = ThemeRes.Brush(this, "MdCardRimBrush");
-            var accentFg = ThemeRes.Brush(this, "MdLimeBrush");
-            FileBadge.Background = badgeBg;
-            FileBadge.BorderBrush = badgeRim;
-            FileKindIcon.Foreground = accentFg;
-            FileExtText.Foreground = ThemeRes.Brush(this, "MdInk60Brush");
-
-            SnippetBorder.Background = ThemeRes.Brush(this, "MdInk06Brush");
-            SnippetBorder.BorderBrush = badgeRim;
-            SnippetText.Foreground = fg;
-
-            var btnBg = ThemeRes.Brush(this, "MdGlassBrush");
-            StyleActionPill(QuickOpenBtn, btnBg, badgeRim, fg);
-            StyleActionPill(QuickRevealBtn, btnBg, badgeRim, fg);
-            StyleActionPill(QuickCopyFileBtn, btnBg, badgeRim, fg);
-        }
-
         var isText = Kind == "text";
         var rawText = Text ?? "";
         var useRichMd = isText && (RichMarkdownRenderer.IsLongMessage(rawText) || RichMarkdownRenderer.HasRichSyntax(rawText));
 
+        var align = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        BubbleColumn.HorizontalAlignment = align;
+        Bubble.HorizontalAlignment = align;
+        MetaRow.HorizontalAlignment = align;
+        TransferStatusText.HorizontalAlignment = align;
+        TransferStatusText.TextAlignment = outgoing ? TextAlignment.Right : TextAlignment.Left;
+
+        if (!isText)
+        {
+            Bubble.Width = 316;
+            Bubble.Padding = new Thickness(9);
+        }
+        else if (useRichMd && RichMarkdownRenderer.IsLongMessage(rawText))
+        {
+            Bubble.ClearValue(WidthProperty);
+            Bubble.Padding = new Thickness(6);
+        }
+        else
+        {
+            Bubble.ClearValue(WidthProperty);
+            Bubble.Padding = new Thickness(14, 9, 14, 9);
+        }
+
+        var dark = ThemeRes.IsDark(this);
+        var fg = ThemeRes.Brush(this, outgoing ? "MdBubbleOutFgBrush" : "MdBubbleInFgBrush");
+        var styleKey = $"{outgoing}:{dark}";
+        if (_appliedSideAndTheme != styleKey)
+        {
+            _appliedSideAndTheme = styleKey;
+            FileNameText.Foreground = fg;
+            FileSizeText.Foreground = fg;
+            TextRun.Foreground = fg;
+
+            if (outgoing)
+            {
+                Bubble.Background = ThemeRes.Brush(this, "MdBubbleOutBgBrush");
+                Bubble.BorderBrush = s_outBorderBrush;
+                Bubble.CornerRadius = new CornerRadius(18, 5, 18, 18);
+
+                FileBadge.Background = s_outPillBg;
+                FileBadge.BorderBrush = s_outPillRim;
+                FileKindIcon.Foreground = fg;
+                FileExtText.Foreground = fg;
+
+                SnippetBorder.Background = s_outSnippetBg;
+                SnippetBorder.BorderBrush = s_outPillRim;
+                SnippetText.Foreground = fg;
+
+                StyleActionPill(QuickOpenBtn, s_outPillBg, s_outPillRim, fg);
+                StyleActionPill(QuickRevealBtn, s_outPillBg, s_outPillRim, fg);
+                StyleActionPill(QuickCopyFileBtn, s_outPillBg, s_outPillRim, fg);
+            }
+            else
+            {
+                Bubble.Background = ThemeRes.Brush(this, "MdBubbleInBgBrush");
+                var badgeRim = ThemeRes.Brush(this, "MdCardRimBrush");
+                Bubble.BorderBrush = badgeRim;
+                Bubble.CornerRadius = new CornerRadius(5, 18, 18, 18);
+
+                FileBadge.Background = ThemeRes.Brush(this, "MdLimeFaintBrush");
+                FileBadge.BorderBrush = badgeRim;
+                FileKindIcon.Foreground = ThemeRes.Brush(this, "MdLimeBrush");
+                FileExtText.Foreground = ThemeRes.Brush(this, "MdInk60Brush");
+
+                var subtleBg = ThemeRes.Brush(this, "MdInk06Brush");
+                SnippetBorder.Background = subtleBg;
+                SnippetBorder.BorderBrush = badgeRim;
+                SnippetText.Foreground = fg;
+
+                StyleActionPill(QuickOpenBtn, subtleBg, badgeRim, fg);
+                StyleActionPill(QuickRevealBtn, subtleBg, badgeRim, fg);
+                StyleActionPill(QuickCopyFileBtn, subtleBg, badgeRim, fg);
+            }
+        }
+
         TextRun.Visibility = (isText && !useRichMd) ? Visibility.Visible : Visibility.Collapsed;
+        if (isText && !useRichMd)
+        {
+            Linkify.SetContent(TextRun, rawText, outgoing);
+        }
+
         RichMarkdownHost.Visibility = useRichMd ? Visibility.Visible : Visibility.Collapsed;
         if (useRichMd)
         {
-            var mdKey = $"{Side}:{ThemeRes.IsDark(this)}:{rawText}";
+            var mdKey = $"{Side}:{dark}:{rawText}";
             if (_loadedMarkdownKey != mdKey)
             {
                 _loadedMarkdownKey = mdKey;
                 RichMarkdownHost.Content = RichMarkdownRenderer.BuildMessageElement(this, rawText, fg, outgoing);
             }
         }
-        else
+        else if (_loadedMarkdownKey is not null)
         {
             _loadedMarkdownKey = null;
             RichMarkdownHost.Content = null;
         }
 
-        var hasLocal = !isText && FileActions.Exists(LocalPath);
         var extSource = !string.IsNullOrEmpty(FileExt) ? FileExt : (LocalPath ?? FileName);
-        FileKindIcon.Glyph = FileActions.MediaGlyph(extSource);
+        if (!isText)
+            FileKindIcon.Glyph = FileActions.MediaGlyph(extSource);
 
         QuickCopyTextBtn.Visibility = (isText && rawText.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
         FileRow.Visibility = !isText ? Visibility.Visible : Visibility.Collapsed;
-        FileActionRow.Visibility = hasLocal ? Visibility.Visible : Visibility.Collapsed;
-        TransferStatusText.Visibility = string.IsNullOrWhiteSpace(StatusText) ? Visibility.Collapsed : Visibility.Visible;
-        DeliveredText.Visibility = (outgoing && Delivered) ? Visibility.Visible : Visibility.Collapsed;
 
-        UpdateInlinePreview(hasLocal ? LocalPath : null, extSource);
-    }
-
-    private static void StyleActionPill(Button btn, Brush bg, Brush border, Brush fg)
-    {
-        btn.Background = bg;
-        btn.BorderBrush = border;
-        btn.Foreground = fg;
-    }
-
-    private void UpdateInlinePreview(string? path, string? extSource)
-    {
-        if (string.IsNullOrEmpty(path))
+        var hasStatus = !string.IsNullOrWhiteSpace(StatusText);
+        TransferStatusText.Visibility = hasStatus ? Visibility.Visible : Visibility.Collapsed;
+        if (hasStatus)
         {
-            _loadedPreviewKey = null;
-            ImagePreview.Source = null;
-            ImagePreviewBorder.Visibility = Visibility.Collapsed;
-            ClearMediaSource();
-            MediaPreviewBorder.Visibility = Visibility.Collapsed;
-            SnippetText.Text = "";
-            SnippetBorder.Visibility = Visibility.Collapsed;
-            return;
+            var isErr = StatusText!.Contains("失败", StringComparison.Ordinal)
+                        || StatusText.Contains("Fail", StringComparison.OrdinalIgnoreCase)
+                        || StatusText.Contains("error", StringComparison.OrdinalIgnoreCase);
+            TransferStatusText.Foreground = ThemeRes.Brush(this, isErr ? "MdErrorBrush" : "MdInk60Brush");
         }
 
+        DeliveredIcon.Visibility = (outgoing && Delivered && !hasStatus) ? Visibility.Visible : Visibility.Collapsed;
+
+        if (isText || string.IsNullOrEmpty(LocalPath))
+        {
+            FileBadge.Visibility = Visibility.Visible;
+            FileActionRow.Visibility = Visibility.Collapsed;
+            ResetInlinePreview();
+        }
+        else
+        {
+            ApplyFileStateAndPreview(LocalPath!, extSource);
+        }
+    }
+
+    private void ApplyFileStateAndPreview(string path, string? extSource)
+    {
         var isImg = FileActions.IsImage(extSource) || FileActions.IsImage(path);
         var isVid = !isImg && (FileActions.IsVideo(extSource) || FileActions.IsVideo(path));
         var isAud = !isImg && !isVid && (FileActions.IsAudio(extSource) || FileActions.IsAudio(path));
         var isTxt = !isImg && !isVid && !isAud && (FileActions.IsTextOrCode(extSource) || FileActions.IsTextOrCode(path));
 
-        if (!isImg && !isVid && !isAud && !isTxt)
+        // 1. 优先命中内存缓存，0ms 同步完成渲染，绝不抖动！
+        if (isImg && PreviewCache.TryGetImage(path, 600, out var cachedBmp) && cachedBmp is not null)
         {
-            _loadedPreviewKey = null;
-            ImagePreview.Source = null;
-            ImagePreviewBorder.Visibility = Visibility.Collapsed;
+            CancelPendingPreview();
             ClearMediaSource();
             MediaPreviewBorder.Visibility = Visibility.Collapsed;
-            SnippetText.Text = "";
             SnippetBorder.Visibility = Visibility.Collapsed;
+            FileActionRow.Visibility = Visibility.Visible;
+            FileBadge.Visibility = Visibility.Collapsed;
+            ImagePreview.Source = cachedBmp;
+            ImagePreviewBorder.Visibility = Visibility.Visible;
+            _loadedPreviewKey = $"img:{path}";
             return;
         }
 
-        var tag = isImg ? "img" : isVid ? "vid" : isAud ? "aud" : "txt";
+        if (isTxt && PreviewCache.TryGetSnippet(path, 2048, 8, out var cachedSnippet))
+        {
+            CancelPendingPreview();
+            ClearMediaSource();
+            MediaPreviewBorder.Visibility = Visibility.Collapsed;
+            ImagePreviewBorder.Visibility = Visibility.Collapsed;
+            FileActionRow.Visibility = Visibility.Visible;
+            FileBadge.Visibility = Visibility.Visible;
+            if (!string.IsNullOrEmpty(cachedSnippet))
+            {
+                SnippetText.Text = cachedSnippet;
+                SnippetBorder.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                SnippetBorder.Visibility = Visibility.Collapsed;
+            }
+            _loadedPreviewKey = $"txt:{path}";
+            return;
+        }
+
+        if (PreviewCache.TryGetExists(path, out var existsNow))
+        {
+            FileActionRow.Visibility = existsNow ? Visibility.Visible : Visibility.Collapsed;
+            FileBadge.Visibility = (existsNow && isImg) ? Visibility.Collapsed : Visibility.Visible;
+            if (!existsNow)
+            {
+                ResetInlinePreview();
+                return;
+            }
+        }
+
+        var tag = isImg ? "img" : isVid ? "vid" : isAud ? "aud" : isTxt ? "txt" : "file";
         var key = $"{tag}:{path}";
         if (_loadedPreviewKey == key) return;
         _loadedPreviewKey = key;
 
-        if (isVid || isAud)
-        {
-            ImagePreviewBorder.Visibility = Visibility.Collapsed;
-            SnippetBorder.Visibility = Visibility.Collapsed;
-            try
-            {
-                MediaPreview.Height = isVid ? 210 : 82;
-                if (MediaPreview.TransportControls is { } tc)
-                    tc.IsCompact = true;
-                MediaPreview.Source = MediaSource.CreateFromUri(new Uri(path));
-                MediaPreviewBorder.Visibility = Visibility.Visible;
-            }
-            catch
-            {
-                MediaPreviewBorder.Visibility = Visibility.Collapsed;
-            }
-            return;
-        }
-
-        ClearMediaSource();
-        MediaPreviewBorder.Visibility = Visibility.Collapsed;
-        _ = LoadInlinePreviewAsync(path, isImg, key);
+        CancelPendingPreview();
+        var cts = new CancellationTokenSource();
+        _previewCts = cts;
+        _ = LoadFilePreviewAsync(path, isImg, isVid, isAud, isTxt, key, cts.Token);
     }
 
-    private async Task LoadInlinePreviewAsync(string path, bool isImg, string expectedKey)
+    private void ResetInlinePreview()
+    {
+        CancelPendingPreview();
+        _loadedPreviewKey = null;
+        ImagePreview.Source = null;
+        ImagePreviewBorder.Visibility = Visibility.Collapsed;
+        ClearMediaSource();
+        MediaPreviewBorder.Visibility = Visibility.Collapsed;
+        SnippetText.Text = "";
+        SnippetBorder.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task LoadFilePreviewAsync(
+        string path, bool isImg, bool isVid, bool isAud, bool isTxt, string expectedKey, CancellationToken ct)
     {
         try
         {
+            var exists = await PreviewCache.CheckExistsAsync(path, ct);
+            if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
+
+            FileActionRow.Visibility = exists ? Visibility.Visible : Visibility.Collapsed;
+            FileBadge.Visibility = (exists && isImg) ? Visibility.Collapsed : Visibility.Visible;
+            if (!exists)
+            {
+                ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                MediaPreviewBorder.Visibility = Visibility.Collapsed;
+                SnippetBorder.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (isVid || isAud)
+            {
+                ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                SnippetBorder.Visibility = Visibility.Collapsed;
+                var player = EnsureMediaPlayer();
+                player.Height = isVid ? 188 : 78;
+                player.Source = MediaSource.CreateFromUri(new Uri(path));
+                MediaPreviewBorder.Visibility = Visibility.Visible;
+                return;
+            }
+
+            ClearMediaSource();
+            MediaPreviewBorder.Visibility = Visibility.Collapsed;
+
             if (isImg)
             {
                 SnippetBorder.Visibility = Visibility.Collapsed;
-                var file = await StorageFile.GetFileFromPathAsync(path);
-                using var stream = await file.OpenReadAsync();
-                var bmp = new BitmapImage { DecodePixelWidth = 640 };
-                await bmp.SetSourceAsync(stream);
-                if (_loadedPreviewKey != expectedKey) return;
-                ImagePreview.Source = bmp;
-                ImagePreviewBorder.Visibility = Visibility.Visible;
+                var bmp = await PreviewCache.GetImageAsync(path, 600, ct);
+                if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
+                if (bmp is not null)
+                {
+                    ImagePreview.Source = bmp;
+                    ImagePreviewBorder.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    FileBadge.Visibility = Visibility.Visible;
+                    ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                }
             }
-            else
+            else if (isTxt)
             {
                 ImagePreviewBorder.Visibility = Visibility.Collapsed;
-                var snippet = await FileActions.ReadTextSnippetAsync(path);
-                if (_loadedPreviewKey != expectedKey) return;
+                var snippet = await PreviewCache.GetSnippetAsync(path, maxBytes: 2048, maxLines: 8, ct);
+                if (ct.IsCancellationRequested || _loadedPreviewKey != expectedKey) return;
                 if (!string.IsNullOrEmpty(snippet))
                 {
                     SnippetText.Text = snippet;
@@ -284,15 +464,28 @@ public sealed partial class MsgBubble : UserControl
                     SnippetBorder.Visibility = Visibility.Collapsed;
                 }
             }
-        }
-        catch
-        {
-            if (_loadedPreviewKey == expectedKey)
+            else
             {
                 ImagePreviewBorder.Visibility = Visibility.Collapsed;
                 SnippetBorder.Visibility = Visibility.Collapsed;
             }
         }
+        catch
+        {
+            if (!ct.IsCancellationRequested && _loadedPreviewKey == expectedKey)
+            {
+                ImagePreviewBorder.Visibility = Visibility.Collapsed;
+                MediaPreviewBorder.Visibility = Visibility.Collapsed;
+                SnippetBorder.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    private static void StyleActionPill(Button btn, Brush bg, Brush border, Brush fg)
+    {
+        btn.Background = bg;
+        btn.BorderBrush = border;
+        btn.Foreground = fg;
     }
 
     private void OnMenuOpening(object sender, object e)

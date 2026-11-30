@@ -10,12 +10,13 @@
             <Setter Property="Background" Value="{ThemeResource MdCardBrush}"/>
             <Setter Property="BorderBrush" Value="{ThemeResource MdCardRimBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="16"/>
         </Style>
         <Style x:Key="SectionTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="Foreground" Value="{ThemeResource MdInk80Brush}"/>
+            <Setter Property="Margin" Value="4,0,0,0"/>
         </Style>
         <Style x:Key="SettingDivider" TargetType="Border">
             <Setter Property="Height" Value="1"/>
@@ -26,9 +27,10 @@
 
     <Grid Background="Transparent">
         <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto" Padding="28,20,28,32">
-            <StackPanel Spacing="22" MaxWidth="840" HorizontalAlignment="Stretch">
-                <TextBlock x:Uid="settings/title" FontSize="28" FontWeight="Bold"
+                      VerticalScrollBarVisibility="Auto" Padding="24,16,24,28">
+            <StackPanel Spacing="20" MaxWidth="880" HorizontalAlignment="Stretch">
+                <TextBlock x:Uid="settings/title" FontSize="22" FontWeight="Bold"
+                           CharacterSpacing="-15"
                            FontFamily="{StaticResource MdDisplayFontFamily}"/>
 
                 <!-- Visibility & Identity -->
@@ -46,7 +48,9 @@
                                 <TextBlock Grid.Column="1" x:Name="DeviceNameLabel" x:Uid="settings/displayName" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <TextBox Grid.Column="2"
                                          Text="{x:Bind ViewModel.DisplayName, Mode=TwoWay}"
-                                         Width="260" MinHeight="34"
+                                         Width="260" Height="34" MinHeight="0"
+                                         Padding="10,0,10,0"
+                                         VerticalContentAlignment="Center"
                                          CornerRadius="8" AutomationProperties.LabeledBy="{Binding ElementName=DeviceNameLabel}"/>
                             </Grid>
                             <Border Style="{StaticResource SettingDivider}"/>
@@ -100,7 +104,10 @@
                                              Text="{x:Bind ViewModel.NewVpnPeer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                              KeyDown="OnVpnPeerKeyDown"
                                              CornerRadius="8"
-                                             MinHeight="36"/>
+                                             Height="36"
+                                             MinHeight="0"
+                                             Padding="11,0,11,0"
+                                             VerticalContentAlignment="Center"/>
                                     <Button Grid.Column="1"
                                             Click="OnAddVpnPeerClick"
                                             Style="{StaticResource MdAccentButtonStyle}"

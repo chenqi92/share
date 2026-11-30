@@ -14,172 +14,284 @@
           Drop="OnDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Peer header -->
+        <!-- Peer header（点击设备名可快捷切换多台设备会话） -->
         <Border Grid.Row="0"
                 Background="{ThemeResource MdGlassBrush}"
                 BorderBrush="{ThemeResource MdLineBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="22,12,22,12">
+                Padding="20,9,22,9">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <ctrl:AvatarControl Grid.Column="0"
-                                    Size="38"
-                                    Initials="{x:Bind ViewModel.PeerInitials, Mode=OneWay}"
-                                    ColorHex="{x:Bind ViewModel.PeerColorHex, Mode=OneWay}"
-                                    ShowRing="Visible"/>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                    <TextBlock Text="{x:Bind ViewModel.PeerDisplayName, Mode=OneWay}"
-                               FontFamily="{StaticResource MdDisplayFontFamily}"
-                               FontWeight="SemiBold"
-                               FontSize="16"/>
-                    <TextBlock Text="{x:Bind ViewModel.PeerSubtitle, Mode=OneWay}"
-                               FontFamily="{StaticResource MdMonoFontFamily}"
-                               FontSize="11"
-                               Opacity="0.62"/>
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+
+                <Button x:Name="PeerSwitcherBtn"
+                        Grid.Column="0"
+                        Style="{StaticResource MdGhostButtonStyle}"
+                        CornerRadius="12"
+                        Padding="6,4,10,4"
+                        Click="OnPeerSwitcherClick">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <ctrl:AvatarControl Size="34"
+                                            Initials="{x:Bind ViewModel.PeerInitials, Mode=OneWay}"
+                                            ColorHex="{x:Bind ViewModel.PeerColorHex, Mode=OneWay}"
+                                            ShowRing="{x:Bind ViewModel.OnlineRingVisibility, Mode=OneWay}"/>
+                        <StackPanel VerticalAlignment="Center" Spacing="1">
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind ViewModel.PeerDisplayName, Mode=OneWay}"
+                                           FontFamily="{StaticResource MdDisplayFontFamily}"
+                                           FontWeight="SemiBold"
+                                           FontSize="15"/>
+                                <FontIcon Glyph="&#xEA18;"
+                                          FontSize="12"
+                                          Foreground="{ThemeResource MdLimeDeepBrush}"
+                                          Visibility="{x:Bind ViewModel.TrustedBadgeVisibility, Mode=OneWay}"
+                                          VerticalAlignment="Center"/>
+                                <FontIcon Glyph="&#xE70D;"
+                                          FontSize="9.5"
+                                          Foreground="{ThemeResource MdInk45Brush}"
+                                          VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="{x:Bind ViewModel.PeerSubtitle, Mode=OneWay}"
+                                       FontFamily="{StaticResource MdMonoFontFamily}"
+                                       FontSize="10.5"
+                                       Foreground="{ThemeResource MdInk60Brush}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <ctrl:ChipControl x:Name="PlaintextChip" Tone="Lime" Mono="True"/>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 消息流 -->
-        <Grid Grid.Row="1">
-            <ScrollViewer x:Name="MessagesScroll"
-                          Padding="28,14,28,14"
-                          VerticalScrollMode="Enabled"
-                          HorizontalContentAlignment="Stretch"
-                          ViewChanged="OnMessagesViewChanged">
-                <ItemsControl HorizontalContentAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Spacing="2"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="mock:MockMessage">
-                            <ctrl:MsgBubble HistoryId="{x:Bind Id}"
-                                            Side="{x:Bind Side}"
-                                            Kind="{x:Bind Kind}"
-                                            Text="{x:Bind Text}"
-                                            Time="{x:Bind Time}"
-                                            Delivered="{x:Bind Delivered}"
-                                            FileName="{x:Bind FileName}"
-                                            FileSize="{x:Bind FileSize}"
-                                            FileExt="{x:Bind FileExt}"
-                                            StatusText="{x:Bind StatusText}"
-                                            LocalPath="{x:Bind LocalPath}"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
+        <!-- 未配对设备轻量提示条（对齐 macOS untrustedPeerBanner） -->
+        <Border Grid.Row="1"
+                Visibility="{x:Bind ViewModel.UntrustedBannerVisibility, Mode=OneWay}"
+                Margin="24,10,24,0"
+                CornerRadius="12"
+                Background="{ThemeResource MdCardBrush}"
+                BorderBrush="{ThemeResource MdCardRimBrush}"
+                BorderThickness="1"
+                Padding="14,8,12,8">
+            <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xE72E;" FontSize="13" Foreground="{ThemeResource MdLimeBrush}" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1"
+                           Text="{x:Bind ViewModel.PeerHumanFingerprint, Mode=OneWay}"
+                           FontFamily="{StaticResource MdMonoFontFamily}"
+                           FontSize="11"
+                           Foreground="{ThemeResource MdInk60Brush}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"/>
+                <Button Grid.Column="2"
+                        Style="{StaticResource MdOutlineButtonStyle}"
+                        MinHeight="28"
+                        Padding="12,4,12,4"
+                        Command="{x:Bind ViewModel.RequestPairingCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE71B;" FontSize="11"/>
+                        <TextBlock x:Uid="discovery/actionPair" FontSize="11.5"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
 
-            <!-- 拖放投递浮层 -->
-            <Border x:Name="DropOverlay"
-                    Margin="20"
-                    Background="{ThemeResource MdLimeFillBrush}"
-                    BorderBrush="{ThemeResource MdLimeBrush}"
-                    BorderThickness="2"
-                    Visibility="Collapsed"
-                    CornerRadius="20">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-                    <FontIcon Glyph="&#xE896;"
-                              FontSize="48"
+        <!-- 消息流（ListView UI 容器虚拟化 + 单属性 Message 复用 + 顶部增量分页懒加载） -->
+        <Grid Grid.Row="2">
+            <ListView x:Name="MessagesList"
+                      ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}"
+                      SelectionMode="None"
+                      IsItemClickEnabled="False"
+                      Padding="24,14,24,16"
+                      ItemContainerStyle="{StaticResource MdVirtualListItemStyle}"
+                      ScrollViewer.HorizontalScrollMode="Disabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+                <ListView.ItemContainerTransitions>
+                    <TransitionCollection/>
+                </ListView.ItemContainerTransitions>
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel ItemsUpdatingScrollMode="KeepLastItemInView"/>
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.Header>
+                    <Grid Visibility="{x:Bind ViewModel.LoadOlderVisibility, Mode=OneWay}"
+                          Margin="0,0,0,12">
+                        <Button Style="{StaticResource MdOutlineButtonStyle}"
+                                HorizontalAlignment="Center"
+                                MinHeight="28"
+                                Padding="14,4,14,4"
+                                Click="OnLoadOlderClick">
+                            <TextBlock Text="{x:Bind ViewModel.LoadOlderLabel, Mode=OneWay}"
+                                       FontSize="11.5"
+                                       Foreground="{ThemeResource MdInk60Brush}"/>
+                        </Button>
+                    </Grid>
+                </ListView.Header>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="mock:MockMessage">
+                        <ctrl:MsgBubble Message="{x:Bind}"/>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- 空会话提示 -->
+            <StackPanel Visibility="{x:Bind ViewModel.EmptyMessagesVisibility, Mode=OneWay}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="10">
+                <Grid Width="56" Height="56" HorizontalAlignment="Center">
+                    <Ellipse Fill="{ThemeResource MdLimeFillBrush}"/>
+                    <FontIcon Glyph="&#xE8BD;"
+                              FontSize="22"
                               Foreground="{ThemeResource MdLimeBrush}"
-                              HorizontalAlignment="Center"/>
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock Text="{x:Bind ViewModel.EmptyMessagesText, Mode=OneWay}"
+                           FontSize="13.5"
+                           FontWeight="SemiBold"
+                           Foreground="{ThemeResource MdInk60Brush}"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- 拖放投递浮层（对齐 macOS 1.2.0 虚线毛玻璃投递舱） -->
+            <Grid x:Name="DropOverlay"
+                  Margin="20"
+                  Visibility="Collapsed">
+                <Rectangle RadiusX="22"
+                           RadiusY="22"
+                           Fill="{ThemeResource MdCardStrongBrush}"
+                           Opacity="0.92"/>
+                <Rectangle RadiusX="22"
+                           RadiusY="22"
+                           Fill="{ThemeResource MdLimeFaintBrush}"
+                           Stroke="{ThemeResource MdLimeBrush}"
+                           StrokeThickness="2"
+                           StrokeDashArray="7,5"/>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <Grid Width="64" Height="64" HorizontalAlignment="Center">
+                        <Ellipse Fill="{ThemeResource MdLimeFillBrush}"/>
+                        <FontIcon Glyph="&#xE896;"
+                                  FontSize="28"
+                                  Foreground="{ThemeResource MdLimeBrush}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                    </Grid>
                     <TextBlock x:Uid="chat/dropToSend"
                                FontFamily="{StaticResource MdDisplayFontFamily}"
-                               FontSize="22"
+                               FontSize="20"
                                FontWeight="Bold"
                                HorizontalAlignment="Center"/>
                     <TextBlock Text="{x:Bind ViewModel.DropOverlayText, Mode=OneWay}"
                                Style="{StaticResource MdMonoTagStyle}"
                                HorizontalAlignment="Center"/>
                 </StackPanel>
-            </Border>
+            </Grid>
         </Grid>
 
-        <!-- Composer -->
-        <Border Grid.Row="2"
-                Background="{ThemeResource MdGlassBrush}"
-                BorderBrush="{ThemeResource MdLineBrush}"
-                BorderThickness="0,1,0,0"
-                Padding="20,12,20,16">
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- 一体化冰川水滴输入坞（对齐 macOS / iOS 1.2.0 Composer Dock） -->
+        <Border Grid.Row="3" Padding="20,8,20,16" Background="Transparent">
+            <Border CornerRadius="16"
+                    Background="{ThemeResource MdCardBrush}"
+                    BorderBrush="{ThemeResource MdCardRimBrush}"
+                    BorderThickness="1"
+                    Padding="8,5,8,5">
+                <Grid ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0"
-                        Style="{StaticResource MdOutlineButtonStyle}"
-                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.PickAndSendFileCommand}">
-                    <TextBlock x:Uid="chat/addFile"
-                               FontFamily="{StaticResource MdBodyFontFamily}"/>
-                </Button>
+                    <Button x:Name="AttachFileBtn"
+                            Grid.Column="0"
+                            Style="{StaticResource MdSubtleIconButtonStyle}"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.PickAndSendFileCommand}">
+                        <FontIcon Glyph="&#xE723;" FontSize="15"/>
+                    </Button>
 
-                <Button x:Name="EmojiBtn"
-                        Grid.Column="1"
-                        Style="{StaticResource MdOutlineButtonStyle}"
-                        Padding="12,8,12,8"
-                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}">
-                    <TextBlock Text="😊" FontSize="14"/>
-                    <Button.Flyout>
-                        <Flyout x:Name="EmojiFlyout" Placement="Top">
-                            <Grid x:Name="EmojiGrid" ColumnSpacing="4" RowSpacing="4" Padding="4"/>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
+                    <Button x:Name="EmojiBtn"
+                            Grid.Column="1"
+                            Style="{StaticResource MdSubtleIconButtonStyle}"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}">
+                        <FontIcon Glyph="&#xE76E;" FontSize="15"/>
+                        <Button.Flyout>
+                            <Flyout x:Name="EmojiFlyout" Placement="Top">
+                                <Grid x:Name="EmojiGrid" ColumnSpacing="4" RowSpacing="4" Padding="4"/>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
-                <Button x:Name="PasteBtn"
-                        Grid.Column="2"
-                        Style="{StaticResource MdOutlineButtonStyle}"
-                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
-                        Click="OnPasteClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE77F;" FontSize="13"/>
-                        <TextBlock x:Uid="chat/paste"/>
-                    </StackPanel>
-                </Button>
+                    <Button x:Name="PasteBtn"
+                            Grid.Column="2"
+                            Style="{StaticResource MdSubtleIconButtonStyle}"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
+                            Click="OnPasteClick">
+                        <FontIcon Glyph="&#xE77F;" FontSize="14.5"/>
+                    </Button>
 
-                <TextBox x:Name="ComposerBox"
-                         Grid.Column="3"
-                         Text="{x:Bind ViewModel.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         KeyDown="OnComposerKeyDown"
-                         x:Uid="chat/composer"
-                         IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
-                         AcceptsReturn="False"
-                         Background="{ThemeResource MdCardBrush}"
-                         BorderBrush="{ThemeResource MdCardRimBrush}"
-                         BorderThickness="1"
-                         CornerRadius="20"
-                         Padding="16,9,16,9"
-                         FontFamily="{StaticResource MdBodyFontFamily}"
-                         FontSize="14"
-                         VerticalContentAlignment="Center"/>
+                    <TextBox x:Name="ComposerBox"
+                             Grid.Column="3"
+                             Text="{x:Bind ViewModel.Draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                             KeyDown="OnComposerKeyDown"
+                             x:Uid="chat/composer"
+                             IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
+                             AcceptsReturn="False"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             MinHeight="0"
+                             MinWidth="0"
+                             Padding="8,0,8,0"
+                             FontFamily="{StaticResource MdBodyFontFamily}"
+                             FontSize="13.5"
+                             VerticalAlignment="Center"
+                             VerticalContentAlignment="Center">
+                        <TextBox.Resources>
+                            <x:Double x:Key="TextControlThemeMinHeight">0</x:Double>
+                            <x:Double x:Key="TextControlThemeMinWidth">0</x:Double>
+                            <Thickness x:Key="TextControlThemePadding">8,0,8,0</Thickness>
+                            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent"/>
+                            <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="Transparent"/>
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                        </TextBox.Resources>
+                    </TextBox>
 
-                <Button Grid.Column="4"
-                        Style="{StaticResource MdAccentButtonStyle}"
-                        IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
-                        Command="{x:Bind ViewModel.SendTextCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock x:Uid="common/send"/>
-                        <FontIcon Glyph="&#xE724;" FontSize="13"/>
-                    </StackPanel>
-                </Button>
-            </Grid>
+                    <Button Grid.Column="4"
+                            Style="{StaticResource MdAccentButtonStyle}"
+                            Width="34"
+                            Height="34"
+                            MinHeight="34"
+                            CornerRadius="17"
+                            Padding="0"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind ViewModel.HasPeer, Mode=OneWay}"
+                            Command="{x:Bind ViewModel.SendTextCommand}">
+                        <FontIcon Glyph="&#xE72A;" FontSize="13.5"/>
+                    </Button>
+                </Grid>
+            </Border>
         </Border>
     </Grid>
 </UserControl>
