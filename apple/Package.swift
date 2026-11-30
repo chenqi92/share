@@ -14,7 +14,7 @@ let package = Package(
     ],
     dependencies: [
         // ASN.1 encoding only; cryptography is provided by Apple system frameworks.
-        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.7.4"),
+        .package(url: "https://github.com/apple/swift-asn1.git", exact: "1.7.5"),
     ],
     targets: [
         .target(
