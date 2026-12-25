@@ -37,6 +37,10 @@ codesign --force --timestamp --options runtime --sign "$MACOS_SIGN_IDENTITY" \
   --entitlements "$derived/entitlements.plist" "$app"
 for architecture in arm64 x86_64; do
   lipo "$app/Contents/MacOS/MeshDrop" -verify_arch "$architecture"
+  if xcrun dyld_info -arch "$architecture" -imports "$app/Contents/MacOS/MeshDrop" | grep -E 'Foundation4DateV2(le|ge)oiy'; then
+    echo "Forbidden Foundation.Date weak import found in $architecture slice" >&2
+    exit 1
+  fi
 done
 codesign --verify --deep --strict "$app"
 archive="$root/release-assets/MeshDrop-$tag-macos-universal.zip"

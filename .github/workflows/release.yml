@@ -43,7 +43,7 @@ jobs:
   apple:
     name: Apple · ${{ matrix.app }}
     needs: version
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -56,7 +56,13 @@ jobs:
         with:
           ref: ${{ needs.version.outputs.sha }}
       - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          xcode_app="/Applications/Xcode_27.3.app"
+          if [[ ! -d "$xcode_app" ]]; then
+            xcode_app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -n 1)"
+          fi
+          sudo xcode-select -s "$xcode_app/Contents/Developer"
+          xcodebuild -version
       - name: Test shared Apple core
         if: matrix.app == 'MeshDropiOS'
         run: swift test --package-path apple
@@ -65,14 +71,14 @@ jobs:
           APP: ${{ matrix.app }}
           DESTINATION: ${{ matrix.destination }}
         run: |
-          brew install xcodegen
+          command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate --spec "apple/$APP/project.yml"
           xcodebuild -project "apple/$APP/$APP.xcodeproj" -scheme "$APP" -configuration Release -destination "generic/platform=$DESTINATION" CODE_SIGNING_ALLOWED=NO build
 
   macos:
     name: macOS · universal signed download
     needs: version
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -114,8 +120,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.version.outputs.tag }}
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
-          brew install xcodegen
+          xcode_app="/Applications/Xcode_27.3.app"
+          if [[ ! -d "$xcode_app" ]]; then
+            xcode_app="$(ls -d /Applications/Xcode_27*.app | sort -V | tail -n 1)"
+          fi
+          sudo xcode-select -s "$xcode_app/Contents/Developer"
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
           npm ci --prefix web
           bash .release-tools/scripts/build-macos-release.sh "$RELEASE_TAG"
       - name: Verify downloaded or newly built app
@@ -129,6 +140,10 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
           for architecture in arm64 x86_64; do
             lipo "$app/Contents/MacOS/MeshDrop" -verify_arch "$architecture"
+            if xcrun dyld_info -arch "$architecture" -imports "$app/Contents/MacOS/MeshDrop" | grep -E 'Foundation4DateV2(le|ge)oiy'; then
+              echo "Forbidden Foundation.Date weak import found in $architecture slice" >&2
+              exit 1
+            fi
           done
       - uses: actions/upload-artifact@v7
         with:
