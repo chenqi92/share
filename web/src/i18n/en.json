@@ -107,11 +107,11 @@
     "active": "VPN Active",
     "standby": "Direct IP Ready",
     "addTitle": "Connect VPN / Direct IP",
-    "placeholder": "100.84.12.9:7384 or host:port",
+    "placeholder": "IP, subnet (e.g. 192.168.50.0/24), or host",
     "connectBtn": "Connect",
     "savedEndpoints": "Configured direct endpoints",
     "connectedToast": "Added direct endpoint {{endpoint}}",
-    "invalidHost": "Enter a valid IP or host:port (e.g. 100.84.12.9:7384)"
+    "invalidHost": "Enter a valid IP, private subnet (/22–/32), or host:port"
   },
   "statusBar": {
     "connected": "Connected",

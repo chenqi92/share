@@ -257,8 +257,8 @@ settings:
   vpn_local_title: "Local VPN Tunnel IPs"
   vpn_none: "No active VPN tunnel detected"
   vpn_rescan: "Probe Now"
-  vpn_peers_title: "Direct Peer IP / Host"
-  vpn_placeholder: "100.x.y.z or 10.x.y.z:9581"
+  vpn_peers_title: "Direct Peer IP / Subnet / Host"
+  vpn_placeholder: "IP, subnet (e.g. 192.168.50.0/24), or host"
   vpn_add_btn: "Add"
   vpn_add_tip: "Add VPN or direct IP peer"
 

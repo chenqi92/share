@@ -247,7 +247,7 @@
     <string name="vpn.quick_btn">+ IP 直连</string>
     <string name="vpn.section_title">跨网段与 IP 直连</string>
     <string name="vpn.dialog_title">跨网段直连节点</string>
-    <string name="vpn.input_hint">输入对端内网 IP 或主机名:9581</string>
+    <string name="vpn.input_hint">IP、网段（如 192.168.50.0/24）或主机名</string>
     <string name="vpn.add_connect">添加并探测</string>
     <string name="vpn.local_tunnel">虚拟网段</string>
     <string name="vpn.no_tunnel">使用局域网或指定 IP 直连</string>

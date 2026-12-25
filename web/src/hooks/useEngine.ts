@@ -39,6 +39,7 @@ import {
 } from '../lib/engine'
 import { formatBytes, formatClock } from '../lib/format'
 import { linkHistoryToCachedFile, registerSentFile } from '../lib/mediaCache'
+import { normalizePeerInput } from '../lib/peerNormalize'
 import { autoAcceptEnabled, notificationsEnabled } from '../lib/settings'
 
 const VPN_PEERS_STORAGE_KEY = 'meshdrop.vpnPeers'
@@ -65,21 +66,7 @@ function saveStoredVpnPeers(peers: string[]): void {
 }
 
 export function normalizeHostPort(raw: string): string {
-  const trimmed = raw.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
-  if (!trimmed) throw new Error(i18n.t('vpn.invalidHost'))
-  // IPv6 [addr]:port or [addr]
-  if (trimmed.startsWith('[')) {
-    const m = /^\[([a-fA-F0-9:]+)\](?::(\d+))?$/.exec(trimmed)
-    if (!m) throw new Error(i18n.t('vpn.invalidHost'))
-    return `[${m[1]}]:${m[2] ?? '7384'}`
-  }
-  const m = /^([A-Za-z0-9.-]+)(?::(\d+))?$/.exec(trimmed)
-  if (!m) throw new Error(i18n.t('vpn.invalidHost'))
-  const port = m[2] ? Number(m[2]) : 7384
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error(i18n.t('vpn.invalidHost'))
-  }
-  return `${m[1]}:${port}`
+  return normalizePeerInput(raw, i18n.t('vpn.invalidHost'))
 }
 
 function adaptVpn(v?: WireVpnStatus, fallbackPeers: string[] = []): VpnStatusInfo {

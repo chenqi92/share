@@ -12,10 +12,12 @@ public sealed partial class DiscoveryViewModel : ObservableObject
     private readonly ShareEngine _engine = ShareEngine.Shared;
 
     public ObservableCollection<MockDevice> Devices { get; }
+    public ObservableCollection<string> VpnPeers => _engine.VpnPeers;
 
     [ObservableProperty] private string _selectedId = "";
     [ObservableProperty] private bool _isScanning;
     [ObservableProperty] private string? _lastError;
+    [ObservableProperty] private string _newVpnPeer = "";
 
     public MockDevice? Selected => Devices.FirstOrDefault(d => d.Id == SelectedId);
 
@@ -73,5 +75,18 @@ public sealed partial class DiscoveryViewModel : ObservableObject
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(DetailVisibility));
         OnPropertyChanged(nameof(EmptyDetailVisibility));
+    }
+
+    public void AddVpnPeerFromInput()
+    {
+        var raw = (NewVpnPeer ?? "").Trim();
+        if (raw.Length == 0) return;
+        _engine.AddVpnPeer(raw);
+        NewVpnPeer = "";
+    }
+
+    public void RemoveVpnPeer(string addr)
+    {
+        _engine.RemoveVpnPeer(addr);
     }
 }

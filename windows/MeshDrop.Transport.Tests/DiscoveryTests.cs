@@ -90,4 +90,79 @@ public class DiscoveryTests
         cache.Update(Answer(records), Remote, Now);
         Assert.Empty(cache.Snapshot("self", Now));
     }
+
+    [Fact]
+    public void CrossSubnetEntriesNormalizeExpandAndMatch()
+    {
+        Assert.Equal("192.168.50.0/24", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.0/24"));
+        Assert.Equal("192.168.50.0/24", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.20/24"));
+        Assert.Equal("192.168.50.20", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.20/32"));
+        Assert.Equal("192.168.50.0/24", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.0"));
+        Assert.Equal("192.168.50.0/24", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.*"));
+        Assert.Equal("192.168.50.0/24", VpnUnicastDiscovery.NormalizePeerEntry("192.168.50.1-254"));
+        Assert.Equal("192.168.100.10-20", VpnUnicastDiscovery.NormalizePeerEntry("192.168.100.10-20"));
+        Assert.Equal("mac.tail.ts.net", VpnUnicastDiscovery.NormalizePeerEntry("http://mac.tail.ts.net:9581/path"));
+        Assert.Null(VpnUnicastDiscovery.NormalizePeerEntry("8.8.8.0/24"));
+        Assert.Null(VpnUnicastDiscovery.NormalizePeerEntry("10.0.0.0/16"));
+
+        var slash24 = VpnUnicastDiscovery.ExpandPeerEntryIPv4Addresses("192.168.50.0/24");
+        Assert.NotNull(slash24);
+        Assert.Equal(254, slash24!.Count);
+
+        var range = VpnUnicastDiscovery.ExpandPeerEntryIPv4Addresses("192.168.100.10-20");
+        Assert.NotNull(range);
+        Assert.Equal(11, range!.Count);
+
+        Assert.True(VpnUnicastDiscovery.EntryMatchesHost("192.168.50.0/24", "192.168.50.20"));
+        Assert.False(VpnUnicastDiscovery.EntryMatchesHost("192.168.50.0/24", "192.168.100.5"));
+    }
+
+    [Fact]
+    public async Task UnicastUdpDiscoveryFindsPeersBidirectionally()
+    {
+        int FreeUdpPort()
+        {
+            using var s = new System.Net.Sockets.UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+            return ((IPEndPoint)s.Client.LocalEndPoint!).Port;
+        }
+
+        var portA = (ushort)FreeUdpPort();
+        var portB = (ushort)FreeUdpPort();
+        var tmpDir = Path.Combine(Path.GetTempPath(), "mdsd-win-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmpDir);
+        try
+        {
+            var idA = new MeshDrop.Models.Identity(Guid.NewGuid().ToString("N"), NSec.Cryptography.Key.Create(NSec.Cryptography.SignatureAlgorithm.Ed25519));
+            var idB = new MeshDrop.Models.Identity(Guid.NewGuid().ToString("N"), NSec.Cryptography.Key.Create(NSec.Cryptography.SignatureAlgorithm.Ed25519));
+            using var nodeA = new VpnUnicastDiscovery(idA, "Wired-PC", "Win11", Path.Combine(tmpDir, "a.json"), portA);
+            using var nodeB = new VpnUnicastDiscovery(idB, "WiFi-Phone", "Win11", Path.Combine(tmpDir, "b.json"), portB);
+
+            var foundByB = new TaskCompletionSource<MeshDrop.Models.Device>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var foundByA = new TaskCompletionSource<MeshDrop.Models.Device>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            nodeB.DevicesChanged += list =>
+            {
+                var hit = list.FirstOrDefault(d => d.Id == idA.Id);
+                if (hit is not null) foundByB.TrySetResult(hit);
+            };
+            nodeA.DevicesChanged += list =>
+            {
+                var hit = list.FirstOrDefault(d => d.Id == idB.Id);
+                if (hit is not null) foundByA.TrySetResult(hit);
+            };
+
+            nodeA.Start(9580);
+            nodeB.Start(9582);
+            Assert.True(nodeB.AddPeer($"127.0.0.1:{portA}"));
+
+            var devA = await foundByB.Task.WaitAsync(TimeSpan.FromSeconds(4));
+            var devB = await foundByA.Task.WaitAsync(TimeSpan.FromSeconds(4));
+            Assert.Equal("Wired-PC", devA.Name);
+            Assert.Equal("WiFi-Phone", devB.Name);
+        }
+        finally
+        {
+            try { Directory.Delete(tmpDir, recursive: true); } catch { }
+        }
+    }
 }

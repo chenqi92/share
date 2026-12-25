@@ -247,7 +247,7 @@
     <string name="vpn.quick_btn">+ VPN / IP</string>
     <string name="vpn.section_title">VPN &amp; Direct Connect</string>
     <string name="vpn.dialog_title">VPN &amp; Direct Peer</string>
-    <string name="vpn.input_hint">Enter IP or host:9581 (e.g. 100.64.0.8)</string>
+    <string name="vpn.input_hint">IP, subnet (e.g. 192.168.50.0/24), or host</string>
     <string name="vpn.add_connect">Add &amp; Probe</string>
     <string name="vpn.local_tunnel">Tunnel IP</string>
     <string name="vpn.no_tunnel">No active VPN tunnel</string>

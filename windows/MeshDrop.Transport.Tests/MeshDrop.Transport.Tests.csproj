@@ -28,6 +28,8 @@
     <Compile Include="../MeshDrop/Gateway/GatewayUpload.cs" Link="Production/GatewayUpload.cs" />
     <Compile Include="../MeshDrop/Gateway/GatewayTls.cs" Link="Production/GatewayTls.cs" />
     <Compile Include="../MeshDrop/Discovery/MdnsDeviceCache.cs" Link="Production/MdnsDeviceCache.cs" />
+    <Compile Include="../MeshDrop/Discovery/NetworkInterfaceSelector.cs" Link="Production/NetworkInterfaceSelector.cs" />
+    <Compile Include="../MeshDrop/Discovery/VpnUnicastDiscovery.cs" Link="Production/VpnUnicastDiscovery.cs" />
     <Compile Include="../MeshDrop/Models/Device.cs" Link="Production/Device.cs" />
     <Compile Include="../MeshDrop/Models/TXTRecord.cs" Link="Production/TXTRecord.cs" />
     <Compile Include="../MeshDrop/Transport/ReceiveFilePaths.cs" Link="Production/ReceiveFilePaths.cs" />

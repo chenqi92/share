@@ -95,7 +95,7 @@ struct SettingsScreen: View {
             }
 
             HStack(spacing: 8) {
-                TextField("输入对端内网 IP 或主机名", text: $vpnPeerInput)
+                TextField("IP、网段（如 192.168.50.0/24）或主机名", text: $vpnPeerInput)
                     .font(MeshDropFont.mono(12))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

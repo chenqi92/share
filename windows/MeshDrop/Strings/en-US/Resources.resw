@@ -374,6 +374,6 @@
   <data name="settings/vpnLocalLabel.Text"><value>Local VPN Tunnel IPs</value></data>
   <data name="settings/vpnNone"><value>No active VPN tunnel detected</value></data>
   <data name="settings/vpnRescan.Text"><value>Probe Now</value></data>
-  <data name="settings/vpnInput.PlaceholderText"><value>Enter Tailscale / WireGuard peer IP (e.g. 100.x.y.z)</value></data>
+  <data name="settings/vpnInput.PlaceholderText"><value>IP, subnet (e.g. 192.168.50.0/24), or host</value></data>
   <data name="settings/vpnAdd.Text"><value>Add</value></data>
 </root>

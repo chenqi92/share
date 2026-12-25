@@ -190,6 +190,7 @@ class ShareEngine(private val context: Context) {
         val updated = _vpnPeers.value.filterNot { it.equals(normalized, ignoreCase = true) || it.equals(hostPort.trim(), ignoreCase = true) }
         _vpnPeers.value = updated
         persistVpnPeers(updated)
+        vpnDiscovery.evictRemovedPeer(normalized, updated)
         vpnDiscovery.probeNow(updated)
     }
 

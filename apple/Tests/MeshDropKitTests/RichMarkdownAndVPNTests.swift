@@ -118,6 +118,19 @@ final class RichMarkdownAndVPNTests: XCTestCase {
         XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("  100.88.12.4 "), "100.88.12.4")
         XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("http://mac.tail.ts.net:9581/path"), "mac.tail.ts.net")
         XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("10.8.0.5:19581"), "10.8.0.5:19581")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.0/24"), "192.168.50.0/24")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.20/24"), "192.168.50.0/24")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.20/32"), "192.168.50.20")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.0"), "192.168.50.0/24")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.*"), "192.168.50.0/24")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.50.1-254"), "192.168.50.0/24")
+        XCTAssertEqual(VPNPeerDiscovery.normalizePeerEntry("192.168.100.10-20"), "192.168.100.10-20")
+        XCTAssertNil(VPNPeerDiscovery.normalizePeerEntry("8.8.8.0/24"))
+        XCTAssertNil(VPNPeerDiscovery.normalizePeerEntry("10.0.0.0/16"))
+        XCTAssertEqual(VPNPeerDiscovery.expandPeerEntryIPv4Literals("192.168.50.0/24")?.count, 254)
+        XCTAssertEqual(VPNPeerDiscovery.expandPeerEntryIPv4Literals("192.168.100.10-20")?.count, 11)
+        XCTAssertTrue(VPNPeerDiscovery.entryMatchesHost("192.168.50.0/24", host: "192.168.50.20"))
+        XCTAssertFalse(VPNPeerDiscovery.entryMatchesHost("192.168.50.0/24", host: "192.168.100.5"))
         XCTAssertTrue(VPNInterfaceScanner.isCGNATAddress("100.101.102.103"))
         XCTAssertFalse(VPNInterfaceScanner.isCGNATAddress("192.168.1.10"))
 
@@ -150,11 +163,22 @@ final class RichMarkdownAndVPNTests: XCTestCase {
             }
         }
 
+        let reverseFoundExp = expectation(description: "Responder reverse-discovered querier symmetrically")
+        reverseFoundExp.assertForOverFulfill = false
+        responder.onDevicesChanged = { (list: [Device]) in
+            if let hit = list.first(where: { $0.id == idB.id }) {
+                XCTAssertEqual(hit.name, "Home-iPhone")
+                XCTAssertEqual(hit.port, 9582)
+                XCTAssertEqual(hit.fingerprint, idB.fingerprint.lowercased())
+                reverseFoundExp.fulfill()
+            }
+        }
+
         responder.start(initialPeers: [], visible: true, tcpPort: 9580)
         try await Task.sleep(for: .milliseconds(120))
-        querier.start(initialPeers: ["127.0.0.1:\(portA)"], visible: true, tcpPort: 9580)
+        querier.start(initialPeers: ["127.0.0.1:\(portA)"], visible: true, tcpPort: 9582)
 
-        await fulfillment(of: [foundExp], timeout: 3.0)
+        await fulfillment(of: [foundExp, reverseFoundExp], timeout: 3.0)
     }
 
     @MainActor

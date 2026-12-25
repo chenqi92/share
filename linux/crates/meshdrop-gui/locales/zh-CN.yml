@@ -257,8 +257,8 @@ settings:
   vpn_local_title: "本机虚拟网卡地址"
   vpn_none: "当前使用标准局域网发现"
   vpn_rescan: "立即探测"
-  vpn_peers_title: "直连对端 IP / 主机名"
-  vpn_placeholder: "输入对端内网 IP 或主机名:9581"
+  vpn_peers_title: "直连对端 IP / 网段 / 主机名"
+  vpn_placeholder: "IP、网段（如 192.168.50.0/24）或主机名"
   vpn_add_btn: "添加"
   vpn_add_tip: "添加跨网段直连设备 IP"
 

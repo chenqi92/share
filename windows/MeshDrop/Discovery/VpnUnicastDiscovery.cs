@@ -23,19 +23,26 @@ public sealed class VpnUnicastDiscovery : IDisposable
 {
     public const ushort DefaultTcpPort = 9580;
     public const ushort DiscoveryUdpPort = 9581;
+    public const int MinSubnetPrefixLength = 22;
     private const string ProbeMagic = "MDSD1?";
     private const string ReplyMagic = "MDSD1!";
     private static readonly byte[] s_probeBytes = Encoding.ASCII.GetBytes(ProbeMagic);
     private static readonly TimeSpan s_probeInterval = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan s_peerTtl = TimeSpan.FromSeconds(65);
+    private static readonly TimeSpan s_learnedPeerTtl = TimeSpan.FromSeconds(300);
+    private static readonly TimeSpan s_reverseProbeCooldown = TimeSpan.FromSeconds(10);
+    private const int MaxLearnedPeers = 64;
 
     private readonly Identity _identity;
     private string _displayName;
     private readonly string? _model;
+    private readonly ushort _listenUdpPort;
     private readonly string _peersFilePath;
     private readonly object _storeGate = new();
     private readonly List<string> _savedPeers = new();
     private readonly ConcurrentDictionary<string, (Device Device, DateTimeOffset SeenAt)> _discovered = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<IPAddress, DateTimeOffset> _learnedPeers = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _lastReverseProbe = new(StringComparer.Ordinal);
 
     private UdpClient? _udp;
     private CancellationTokenSource? _cts;
@@ -45,11 +52,17 @@ public sealed class VpnUnicastDiscovery : IDisposable
 
     public event Action<IReadOnlyList<Device>>? DevicesChanged;
 
-    public VpnUnicastDiscovery(Identity identity, string displayName, string? model, string? peersFilePath = null)
+    public VpnUnicastDiscovery(
+        Identity identity,
+        string displayName,
+        string? model,
+        string? peersFilePath = null,
+        ushort listenUdpPort = DiscoveryUdpPort)
     {
         _identity = identity;
         _displayName = displayName;
         _model = model;
+        _listenUdpPort = listenUdpPort;
         _peersFilePath = peersFilePath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MeshDrop",
@@ -62,17 +75,206 @@ public sealed class VpnUnicastDiscovery : IDisposable
         get { lock (_storeGate) return _savedPeers.ToArray(); }
     }
 
+    public static bool IsScannablePrivateOrCgnatIPv4(IPAddress address) =>
+        NetworkInterfaceSelector.IsUsableIPv4(address)
+        && (NetworkInterfaceSelector.IsRfc1918IPv4(address) || NetworkInterfaceSelector.IsCgnatIPv4(address));
+
+    private static uint IPv4ToUInt32(IPAddress ip)
+    {
+        var b = ip.GetAddressBytes();
+        return ((uint)b[0] << 24) | ((uint)b[1] << 16) | ((uint)b[2] << 8) | b[3];
+    }
+
+    private static IPAddress UInt32ToIPv4(uint value) =>
+        new(new[] { (byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value });
+
     public static string? NormalizePeerEntry(string? raw)
     {
         var s = (raw ?? string.Empty).Trim();
         if (s.Length == 0) return null;
-        if (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) s = s[8..];
-        else if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) s = s[7..];
+        var hadScheme = false;
+        foreach (var scheme in new[] { "meshdrop://", "https://", "http://", "tcp://", "udp://" })
+        {
+            if (s.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            {
+                s = s[scheme.Length..].Trim();
+                hadScheme = true;
+                break;
+            }
+        }
+        if (s.Length == 0 || s.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
+            return null;
+
+        // 1. CIDR private/CGNAT subnet (e.g. 192.168.50.0/24, /22..32)
         var slash = s.IndexOf('/');
+        if (!hadScheme && slash > 0)
+        {
+            var ipPart = s[..slash].Trim();
+            var prefixPart = s[(slash + 1)..].Trim();
+            if (!prefixPart.Contains('/') && IPAddress.TryParse(ipPart, out var cidrIp) && cidrIp.AddressFamily == AddressFamily.InterNetwork)
+            {
+                if (!int.TryParse(prefixPart, out var prefixLen)
+                    || prefixLen < MinSubnetPrefixLength
+                    || prefixLen > 32
+                    || !IsScannablePrivateOrCgnatIPv4(cidrIp))
+                {
+                    return null;
+                }
+                if (prefixLen == 32) return cidrIp.ToString();
+                var mask = prefixLen == 0 ? 0u : (~0u << (32 - prefixLen));
+                var netIp = UInt32ToIPv4(IPv4ToUInt32(cidrIp) & mask);
+                return IsScannablePrivateOrCgnatIPv4(netIp) ? $"{netIp}/{prefixLen}" : null;
+            }
+        }
+
         if (slash >= 0) s = s[..slash].Trim();
         if (s.Length == 0 || s.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
             return null;
+
+        // 2. Wildcard / last-octet range / bare .0 private subnet shorthand
+        if (!s.Contains(':'))
+        {
+            var parts = s.Split('.');
+            if (parts.Length == 4
+                && byte.TryParse(parts[0], out var a)
+                && byte.TryParse(parts[1], out var b)
+                && byte.TryParse(parts[2], out var c))
+            {
+                var baseIp = new IPAddress(new byte[] { a, b, c, 0 });
+                var last = parts[3];
+                if (last == "*")
+                    return IsScannablePrivateOrCgnatIPv4(baseIp) ? $"{baseIp}/24" : null;
+                var dash = last.IndexOf('-');
+                if (dash > 0)
+                {
+                    if (!IsScannablePrivateOrCgnatIPv4(baseIp)
+                        || !byte.TryParse(last[..dash], out var start)
+                        || !byte.TryParse(last[(dash + 1)..], out var end)
+                        || start < 1 || end > 254 || start > end)
+                    {
+                        return null;
+                    }
+                    if (start == end) return $"{a}.{b}.{c}.{start}";
+                    if (start == 1 && end == 254) return $"{baseIp}/24";
+                    return $"{a}.{b}.{c}.{start}-{end}";
+                }
+                if (last == "0" && IsScannablePrivateOrCgnatIPv4(baseIp))
+                    return $"{baseIp}/24";
+            }
+        }
+
+        // 3. Single host or host:port (strip default port 9581)
+        var colon = s.LastIndexOf(':');
+        if (colon > 0 && !s[..colon].Contains(':'))
+        {
+            if (!ushort.TryParse(s[(colon + 1)..], out var p) || p == 0)
+                return null;
+            return p == DiscoveryUdpPort ? s[..colon] : $"{s[..colon]}:{p}";
+        }
         return s;
+    }
+
+    public static IReadOnlyList<IPAddress>? ExpandPeerEntryIPv4Addresses(string entry)
+    {
+        var trimmed = (entry ?? string.Empty).Trim();
+        var slash = trimmed.IndexOf('/');
+        if (slash > 0)
+        {
+            if (!IPAddress.TryParse(trimmed[..slash], out var ip)
+                || ip.AddressFamily != AddressFamily.InterNetwork
+                || !int.TryParse(trimmed[(slash + 1)..], out var prefixLen)
+                || prefixLen < MinSubnetPrefixLength
+                || prefixLen > 31
+                || !IsScannablePrivateOrCgnatIPv4(ip))
+            {
+                return Array.Empty<IPAddress>();
+            }
+            var mask = ~0u << (32 - prefixLen);
+            var net = IPv4ToUInt32(ip) & mask;
+            var bcast = net | ~mask;
+            var first = prefixLen == 31 ? net : net + 1;
+            var last = prefixLen == 31 ? bcast : bcast - 1;
+            var list = new List<IPAddress>((int)(last - first + 1));
+            for (var cur = first; ; cur++)
+            {
+                list.Add(UInt32ToIPv4(cur));
+                if (cur == last) break;
+            }
+            return list;
+        }
+        if (!trimmed.Contains(':'))
+        {
+            var parts = trimmed.Split('.');
+            if (parts.Length == 4)
+            {
+                var dash = parts[3].IndexOf('-');
+                if (dash > 0)
+                {
+                    if (!byte.TryParse(parts[0], out var a)
+                        || !byte.TryParse(parts[1], out var b)
+                        || !byte.TryParse(parts[2], out var c)
+                        || !byte.TryParse(parts[3][..dash], out var start)
+                        || !byte.TryParse(parts[3][(dash + 1)..], out var end))
+                    {
+                        return Array.Empty<IPAddress>();
+                    }
+                    var baseIp = new IPAddress(new byte[] { a, b, c, 0 });
+                    if (!IsScannablePrivateOrCgnatIPv4(baseIp) || start < 1 || end > 254 || start > end)
+                        return Array.Empty<IPAddress>();
+                    var list = new List<IPAddress>(end - start + 1);
+                    for (int h = start; h <= end; h++)
+                        list.Add(new IPAddress(new byte[] { a, b, c, (byte)h }));
+                    return list;
+                }
+            }
+        }
+        return null;
+    }
+
+    public static bool EntryMatchesHost(string entry, string? host)
+    {
+        var clean = (host ?? string.Empty).Trim();
+        if (clean.Length == 0) return false;
+        var trimmed = (entry ?? string.Empty).Trim();
+        var slash = trimmed.IndexOf('/');
+        if (slash > 0)
+        {
+            if (!IPAddress.TryParse(trimmed[..slash], out var netIp)
+                || netIp.AddressFamily != AddressFamily.InterNetwork
+                || !IPAddress.TryParse(clean, out var hostIp)
+                || hostIp.AddressFamily != AddressFamily.InterNetwork
+                || !int.TryParse(trimmed[(slash + 1)..], out var prefixLen)
+                || prefixLen < MinSubnetPrefixLength || prefixLen > 32)
+            {
+                return false;
+            }
+            var mask = prefixLen == 0 ? 0u : (~0u << (32 - prefixLen));
+            return (IPv4ToUInt32(netIp) & mask) == (IPv4ToUInt32(hostIp) & mask);
+        }
+        if (!trimmed.Contains(':'))
+        {
+            var parts = trimmed.Split('.');
+            if (parts.Length == 4)
+            {
+                var dash = parts[3].IndexOf('-');
+                if (dash > 0
+                    && byte.TryParse(parts[0], out var a)
+                    && byte.TryParse(parts[1], out var b)
+                    && byte.TryParse(parts[2], out var c)
+                    && byte.TryParse(parts[3][..dash], out var start)
+                    && byte.TryParse(parts[3][(dash + 1)..], out var end)
+                    && IPAddress.TryParse(clean, out var targetIp)
+                    && targetIp.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    var tb = targetIp.GetAddressBytes();
+                    return tb[0] == a && tb[1] == b && tb[2] == c && tb[3] >= start && tb[3] <= end;
+                }
+            }
+        }
+        var hostOnly = trimmed.Contains(':') && !trimmed.StartsWith('[')
+            ? trimmed[..trimmed.LastIndexOf(':')]
+            : trimmed;
+        return string.Equals(hostOnly, clean, StringComparison.OrdinalIgnoreCase);
     }
 
     public bool AddPeer(string? raw)
@@ -98,6 +300,7 @@ public sealed class VpnUnicastDiscovery : IDisposable
         var norm = NormalizePeerEntry(raw) ?? (raw ?? string.Empty).Trim();
         if (norm.Length == 0) return false;
         var removed = false;
+        string[] remaining;
         lock (_storeGate)
         {
             var before = _savedPeers.Count;
@@ -105,14 +308,13 @@ public sealed class VpnUnicastDiscovery : IDisposable
                                        || string.Equals(x, raw?.Trim(), StringComparison.OrdinalIgnoreCase));
             removed = _savedPeers.Count != before;
             if (removed) SavePeersLocked();
+            remaining = _savedPeers.ToArray();
         }
-        var hostOnly = norm.Contains(':') && !norm.StartsWith('[')
-            ? norm[..norm.LastIndexOf(':')]
-            : norm;
         var evicted = false;
         foreach (var kv in _discovered.ToArray())
         {
-            if (string.Equals(kv.Value.Device.Host, hostOnly, StringComparison.OrdinalIgnoreCase))
+            var devHost = kv.Value.Device.Host;
+            if (EntryMatchesHost(norm, devHost) && !remaining.Any(r => EntryMatchesHost(r, devHost)))
             {
                 if (_discovered.TryRemove(kv.Key, out _)) evicted = true;
             }
@@ -131,7 +333,7 @@ public sealed class VpnUnicastDiscovery : IDisposable
         UdpClient? udp = null;
         try
         {
-            udp = new UdpClient(new IPEndPoint(IPAddress.Any, DiscoveryUdpPort));
+            udp = new UdpClient(new IPEndPoint(IPAddress.Any, _listenUdpPort));
         }
         catch
         {
@@ -175,6 +377,8 @@ public sealed class VpnUnicastDiscovery : IDisposable
         try { udp?.Dispose(); } catch { }
 
         _discovered.Clear();
+        _learnedPeers.Clear();
+        _lastReverseProbe.Clear();
         _lastPublished = Array.Empty<Device>();
     }
 
@@ -200,6 +404,39 @@ public sealed class VpnUnicastDiscovery : IDisposable
                     var reply = EncodeBeacon();
                     try { await udp.SendAsync(reply, reply.Length, res.RemoteEndPoint).ConfigureAwait(false); }
                     catch { }
+                }
+                var senderAddr = res.RemoteEndPoint.Address.IsIPv4MappedToIPv6
+                    ? res.RemoteEndPoint.Address.MapToIPv4()
+                    : res.RemoteEndPoint.Address;
+                if (senderAddr.AddressFamily == AddressFamily.InterNetwork)
+                {
+                    var now = DateTimeOffset.UtcNow;
+                    if (NetworkInterfaceSelector.IsUsableIPv4(senderAddr))
+                    {
+                        _learnedPeers[senderAddr] = now;
+                        if (_learnedPeers.Count > MaxLearnedPeers)
+                        {
+                            var oldest = _learnedPeers.OrderBy(kv => kv.Value).FirstOrDefault().Key;
+                            if (oldest is not null) _learnedPeers.TryRemove(oldest, out _);
+                        }
+                    }
+                    var throttleKey = IPAddress.IsLoopback(senderAddr)
+                        ? $"{senderAddr}:{res.RemoteEndPoint.Port}"
+                        : senderAddr.ToString();
+                    if (!_lastReverseProbe.TryGetValue(throttleKey, out var prev) || now - prev >= s_reverseProbeCooldown)
+                    {
+                        _lastReverseProbe[throttleKey] = now;
+                        if (!IPAddress.IsLoopback(senderAddr))
+                        {
+                            try { await udp.SendAsync(s_probeBytes, s_probeBytes.Length, new IPEndPoint(senderAddr, DiscoveryUdpPort)).ConfigureAwait(false); }
+                            catch { }
+                        }
+                        if (res.RemoteEndPoint.Port > 0 && res.RemoteEndPoint.Port != DiscoveryUdpPort)
+                        {
+                            try { await udp.SendAsync(s_probeBytes, s_probeBytes.Length, new IPEndPoint(senderAddr, res.RemoteEndPoint.Port)).ConfigureAwait(false); }
+                            catch { }
+                        }
+                    }
                 }
             }
             else if (TryParseBeacon(buf, res.RemoteEndPoint, out var dev) && dev is not null)
@@ -238,6 +475,16 @@ public sealed class VpnUnicastDiscovery : IDisposable
             }
         }
         if (removed) PublishIfChanged();
+        foreach (var kv in _learnedPeers.ToArray())
+        {
+            if (now - kv.Value > s_learnedPeerTtl)
+                _learnedPeers.TryRemove(kv.Key, out _);
+        }
+        foreach (var kv in _lastReverseProbe.ToArray())
+        {
+            if (now - kv.Value > s_learnedPeerTtl)
+                _lastReverseProbe.TryRemove(kv.Key, out _);
+        }
     }
 
     private void PublishIfChanged()
@@ -256,14 +503,39 @@ public sealed class VpnUnicastDiscovery : IDisposable
     {
         var targets = new List<IPEndPoint>();
         var seen = new HashSet<IPEndPoint>();
+        var selfIps = new HashSet<IPAddress>(NetworkInterfaceSelector.GetPreferredIPv4Addresses());
+        foreach (var vIp in NetworkInterfaceSelector.GetVpnIPv4Addresses())
+            selfIps.Add(vIp);
 
-        // 1. Saved VPN / Direct peer endpoints
+        // 1. Saved VPN / Direct peer endpoints and cross-subnet CIDRs/ranges
         foreach (var entry in SavedPeers)
         {
-            foreach (var ep in await ResolveTargetsAsync(entry, ct).ConfigureAwait(false))
+            var expanded = ExpandPeerEntryIPv4Addresses(entry);
+            if (expanded is not null)
             {
-                if (seen.Add(ep)) targets.Add(ep);
+                foreach (var ip in expanded)
+                {
+                    if (selfIps.Contains(ip)) continue;
+                    var ep = new IPEndPoint(ip, DiscoveryUdpPort);
+                    if (seen.Add(ep)) targets.Add(ep);
+                }
             }
+            else
+            {
+                foreach (var ep in await ResolveTargetsAsync(entry, ct).ConfigureAwait(false))
+                {
+                    if (ep.Port == DiscoveryUdpPort && selfIps.Contains(ep.Address)) continue;
+                    if (seen.Add(ep)) targets.Add(ep);
+                }
+            }
+        }
+
+        // 1b. Inbound-learned cross-subnet peer IPs
+        foreach (var ip in _learnedPeers.Keys)
+        {
+            if (selfIps.Contains(ip)) continue;
+            var ep = new IPEndPoint(ip, DiscoveryUdpPort);
+            if (seen.Add(ep)) targets.Add(ep);
         }
 
         // 2. Tailscale CLI online peer IPs (if available)

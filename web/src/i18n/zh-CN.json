@@ -107,11 +107,11 @@
     "active": "跨网段直连已启用",
     "standby": "支持指定 IP 直连",
     "addTitle": "连接跨网段 / 直连 IP",
-    "placeholder": "对端内网 IP 或主机名:端口",
+    "placeholder": "对端 IP、网段（如 192.168.50.0/24）或主机名",
     "connectBtn": "连接",
     "savedEndpoints": "已配置的直连节点",
     "connectedToast": "已添加直连节点 {{endpoint}}",
-    "invalidHost": "请输入有效的 IP 或主机地址"
+    "invalidHost": "请输入有效的 IP、私有网段（/22~/32）或主机地址"
   },
   "statusBar": {
     "connected": "已连接",

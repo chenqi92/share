@@ -700,7 +700,7 @@ public struct VPNQuickConnectPopover: View {
             }
 
             HStack(spacing: 8) {
-                TextField("输入对端内网 IP 或主机名", text: $peerInput)
+                TextField("IP、网段（如 192.168.50.0/24）或主机名", text: $peerInput)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12, design: .monospaced))
                     .padding(.horizontal, 10)

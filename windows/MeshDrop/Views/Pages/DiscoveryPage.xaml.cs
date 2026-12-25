@@ -6,11 +6,13 @@ using Windows.ApplicationModel.DataTransfer;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using MeshDrop.Transport;
 using MeshDrop.ViewModels;
 using MeshDrop.Views.Dialogs;
 using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.System;
 
 namespace MeshDrop.Views.Pages;
 
@@ -50,6 +52,7 @@ public sealed partial class DiscoveryPage : Microsoft.UI.Xaml.Controls.UserContr
             if (sent) StartSessionRequested?.Invoke(this, peer.Id);
         };
         LiveChip.Text = I18n.T("discovery.chipLive");
+        ToolTipService.SetToolTip(DirectConnectBtn, I18n.T("settings.vpnTag"));
         ToolTipService.SetToolTip(RefreshDiscoveryBtn, I18n.T("settings.vpnRescan"));
         Loaded += (_, _) =>
         {
@@ -115,6 +118,21 @@ public sealed partial class DiscoveryPage : Microsoft.UI.Xaml.Controls.UserContr
         ShareEngine.Shared.RefreshDiscovery();
         RadarCtl.Rebuild();
         Refresh();
+    }
+
+    private void OnAddDirectPeer_Click(object sender, RoutedEventArgs e) => ViewModel.AddVpnPeerFromInput();
+
+    private void OnDirectPeerKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        ViewModel.AddVpnPeerFromInput();
+    }
+
+    private void OnRemoveDirectPeer_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string addr })
+            ViewModel.RemoveVpnPeer(addr);
     }
 
     private async void OnNewSession_Click(object sender, RoutedEventArgs e)

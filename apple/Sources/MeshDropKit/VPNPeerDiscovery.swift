@@ -142,6 +142,24 @@ public enum VPNInterfaceScanner {
         return false
     }
 
+    public static func isScannablePrivateOrCGNATAddress(_ ip: String) -> Bool {
+        if ip.hasPrefix("198.18.") || ip.hasPrefix("198.19.") { return false }
+        return isPrivateSweepableAddress(ip) || isCGNATAddress(ip)
+    }
+
+    public static func ipv4ToUInt32(_ ip: String) -> UInt32? {
+        guard let (a, b, c, d) = parseIPv4Octets(ip) else { return nil }
+        return (UInt32(a) << 24) | (UInt32(b) << 16) | (UInt32(c) << 8) | UInt32(d)
+    }
+
+    public static func uint32ToIPv4(_ value: UInt32) -> String {
+        let a = UInt8((value >> 24) & 0xFF)
+        let b = UInt8((value >> 16) & 0xFF)
+        let c = UInt8((value >> 8) & 0xFF)
+        let d = UInt8(value & 0xFF)
+        return "\(a).\(b).\(c).\(d)"
+    }
+
     public static func sameSlash24(_ lhs: String, _ rhs: String) -> Bool {
         guard let a = parseIPv4Octets(lhs), let b = parseIPv4Octets(rhs) else { return false }
         return a.0 == b.0 && a.1 == b.1 && a.2 == b.2
@@ -173,7 +191,11 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
     public static let discoveryUDPPort: UInt16 = 9581
     public static let probePrefix = "MDSD1?"
     public static let responseMagic = "MDSD1!"
+    public static let minSubnetPrefixLength = 22
     private static let staleAfterSeconds: TimeInterval = 65
+    private static let learnedPeerTTLSeconds: TimeInterval = 300
+    private static let reverseProbeCooldownSeconds: TimeInterval = 10
+    private static let maxLearnedPeers = 64
 
     private let identity: Identity
     private let model: String?
@@ -188,7 +210,8 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
     private var visibleOnLan: Bool = true
     private var tcpPort: UInt16 = 0
     private var manualPeers: [String] = []
-    private var learnedIPs: Set<String> = []
+    private var learnedIPs: [String: TimeInterval] = [:]
+    private var lastReverseProbeAt: [String: TimeInterval] = [:]
     private var discovered: [String: (device: Device, lastSeen: Date)] = [:]
 
     public var onDevicesChanged: (@Sendable ([Device]) -> Void)?
@@ -231,6 +254,8 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
                 self.socketFD = -1
             }
             self.discovered.removeAll()
+            self.learnedIPs.removeAll()
+            self.lastReverseProbeAt.removeAll()
         }
     }
 
@@ -246,7 +271,24 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
     public func setManualPeers(_ peers: [String]) {
         queue.async { [weak self] in
             guard let self else { return }
-            self.manualPeers = Self.normalizePeerList(peers)
+            let previous = self.manualPeers
+            let updated = Self.normalizePeerList(peers)
+            self.manualPeers = updated
+            let removed = previous.filter { old in
+                !updated.contains(where: { $0.caseInsensitiveCompare(old) == .orderedSame })
+            }
+            if !removed.isEmpty {
+                let before = self.discovered.count
+                self.discovered = self.discovered.filter { _, entry in
+                    guard let host = entry.device.directHost else { return true }
+                    let matchedRemoved = removed.contains { Self.entryMatchesHost($0, host: host) }
+                    let matchedRemaining = updated.contains { Self.entryMatchesHost($0, host: host) }
+                    return !matchedRemoved || matchedRemaining
+                }
+                if self.discovered.count != before {
+                    self.emitDevicesLocked()
+                }
+            }
             self.probeCycleLocked()
         }
     }
@@ -259,8 +301,10 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
               cleaned != "::1" else { return }
         queue.async { [weak self] in
             guard let self else { return }
-            let inserted = self.learnedIPs.insert(cleaned).inserted
-            if inserted {
+            let now = ProcessInfo.processInfo.systemUptime
+            let isNew = self.learnedIPs[cleaned] == nil
+            self.recordLearnedIPLocked(cleaned, now: now)
+            if isNew {
                 self.sendProbe(toHost: cleaned, port: self.udpPort)
             }
         }
@@ -272,26 +316,164 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
         }
     }
 
-    /// 规范化用户输入的对端地址（如 `"100.88.1.2"`、`"10.8.0.5:9581"`、`"mac.tail.ts.net"`）。
+    /// 规范化用户输入的对端地址或跨网段子网（如 `"100.88.1.2"`、`"192.168.50.0/24"`、`"192.168.50.*"`、`"192.168.50.10-50"`、`"mac.tail.ts.net"`）。
     public static func normalizePeerEntry(_ raw: String) -> String? {
         var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        var hadScheme = false
         for prefix in ["meshdrop://", "https://", "http://", "tcp://", "udp://"] {
             if trimmed.lowercased().hasPrefix(prefix) {
                 trimmed.removeFirst(prefix.count)
+                hadScheme = true
+                break
             }
         }
+        guard !trimmed.isEmpty else { return nil }
+
+        // 1. CIDR 子网（如 192.168.50.0/24、10.0.10.0/23，限定私有/CGNAT 网段且前缀 >= 22）
+        if !hadScheme, let slash = trimmed.firstIndex(of: "/") {
+            let ipPart = cleanHost(String(trimmed[..<slash]))
+            let prefixPart = String(trimmed[trimmed.index(after: slash)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if VPNInterfaceScanner.parseIPv4Octets(ipPart) != nil {
+                guard let prefixLen = Int(prefixPart),
+                      (minSubnetPrefixLength...32).contains(prefixLen),
+                      VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(ipPart),
+                      let ipVal = VPNInterfaceScanner.ipv4ToUInt32(ipPart) else {
+                    return nil
+                }
+                if prefixLen == 32 {
+                    return ipPart
+                }
+                let mask: UInt32 = prefixLen == 0 ? 0 : (~UInt32(0) << (32 - prefixLen))
+                let netIP = VPNInterfaceScanner.uint32ToIPv4(ipVal & mask)
+                guard VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(netIP) else { return nil }
+                return "\(netIP)/\(prefixLen)"
+            }
+        }
+
         if let slash = trimmed.firstIndex(of: "/") {
             trimmed = String(trimmed[..<slash])
         }
         guard !trimmed.isEmpty else { return nil }
+
+        // 2. 通配子网与末段范围（如 192.168.50.* 或 192.168.50.10-50）
+        if !trimmed.contains(":") {
+            let octets = trimmed.split(separator: ".", omittingEmptySubsequences: false)
+            if octets.count == 4,
+               let a = UInt8(octets[0]),
+               let b = UInt8(octets[1]),
+               let c = UInt8(octets[2]) {
+                let baseIP = "\(a).\(b).\(c).0"
+                let last = String(octets[3])
+                if last == "*" {
+                    guard VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(baseIP) else { return nil }
+                    return "\(baseIP)/24"
+                }
+                if let dash = last.firstIndex(of: "-") {
+                    guard VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(baseIP),
+                          let start = UInt8(last[..<dash]),
+                          let end = UInt8(last[last.index(after: dash)...]),
+                          start >= 1, end <= 254, start <= end else {
+                        return nil
+                    }
+                    if start == end { return "\(a).\(b).\(c).\(start)" }
+                    if start == 1 && end == 254 { return "\(baseIP)/24" }
+                    return "\(a).\(b).\(c).\(start)-\(end)"
+                }
+                if last == "0", VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(baseIP) {
+                    return "\(baseIP)/24"
+                }
+            }
+        }
+
         let (host, portOpt) = splitHostPort(trimmed)
         let clean = cleanHost(host)
-        guard !clean.isEmpty else { return nil }
+        guard !clean.isEmpty,
+              !clean.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }) else {
+            return nil
+        }
         if let port = portOpt, port != discoveryUDPPort {
             return "\(clean):\(port)"
         }
         return clean
+    }
+
+    /// 若条目为 CIDR 子网或 IP 范围，展开为待探测的 IPv4 地址列表；单节点返回 `nil`。
+    public static func expandPeerEntryIPv4Literals(_ entry: String) -> [String]? {
+        if let slash = entry.firstIndex(of: "/") {
+            let ipPart = String(entry[..<slash])
+            guard let prefixLen = Int(entry[entry.index(after: slash)...]),
+                  (minSubnetPrefixLength...31).contains(prefixLen),
+                  VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(ipPart),
+                  let ipVal = VPNInterfaceScanner.ipv4ToUInt32(ipPart) else {
+                return []
+            }
+            let mask: UInt32 = ~UInt32(0) << (32 - prefixLen)
+            let net = ipVal & mask
+            let bcast = net | ~mask
+            let first = prefixLen == 31 ? net : (net + 1)
+            let last = prefixLen == 31 ? bcast : (bcast - 1)
+            guard first <= last else { return [] }
+            var out: [String] = []
+            out.reserveCapacity(Int(last - first + 1))
+            var cur = first
+            while true {
+                out.append(VPNInterfaceScanner.uint32ToIPv4(cur))
+                if cur == last { break }
+                cur += 1
+            }
+            return out
+        }
+        if !entry.contains(":") {
+            let octets = entry.split(separator: ".", omittingEmptySubsequences: false)
+            if octets.count == 4,
+               let a = UInt8(octets[0]),
+               let b = UInt8(octets[1]),
+               let c = UInt8(octets[2]),
+               let dash = octets[3].firstIndex(of: "-") {
+                let last = octets[3]
+                let baseIP = "\(a).\(b).\(c).0"
+                guard VPNInterfaceScanner.isScannablePrivateOrCGNATAddress(baseIP),
+                      let start = UInt8(last[..<dash]),
+                      let end = UInt8(last[last.index(after: dash)...]),
+                      start >= 1, end <= 254, start <= end else {
+                    return []
+                }
+                return (start...end).map { "\(a).\(b).\(c).\($0)" }
+            }
+        }
+        return nil
+    }
+
+    public static func entryMatchesHost(_ entry: String, host: String) -> Bool {
+        let cleanTarget = cleanHost(host)
+        guard !cleanTarget.isEmpty else { return false }
+        if let slash = entry.firstIndex(of: "/") {
+            let ipPart = String(entry[..<slash])
+            guard let prefixLen = Int(entry[entry.index(after: slash)...]),
+                  (minSubnetPrefixLength...32).contains(prefixLen),
+                  let netVal = VPNInterfaceScanner.ipv4ToUInt32(ipPart),
+                  let hostVal = VPNInterfaceScanner.ipv4ToUInt32(cleanTarget) else {
+                return false
+            }
+            let mask: UInt32 = prefixLen == 0 ? 0 : (~UInt32(0) << (32 - prefixLen))
+            return (netVal & mask) == (hostVal & mask)
+        }
+        if !entry.contains(":") {
+            let octets = entry.split(separator: ".", omittingEmptySubsequences: false)
+            if octets.count == 4,
+               let a = UInt8(octets[0]),
+               let b = UInt8(octets[1]),
+               let c = UInt8(octets[2]),
+               let dash = octets[3].firstIndex(of: "-"),
+               let start = UInt8(octets[3][..<dash]),
+               let end = UInt8(octets[3][octets[3].index(after: dash)...]),
+               let targetOctets = VPNInterfaceScanner.parseIPv4Octets(cleanTarget) {
+                return targetOctets.0 == a && targetOctets.1 == b && targetOctets.2 == c
+                    && targetOctets.3 >= start && targetOctets.3 <= end
+            }
+        }
+        return splitHostPort(entry).0.caseInsensitiveCompare(cleanTarget) == .orderedSame
     }
 
     public static func normalizePeerList(_ list: [String]) -> [String] {
@@ -398,22 +580,44 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
     private func handleDatagram(_ data: Data, senderAddr: sockaddr_in, senderIP: String) {
         if let str = String(data: data, encoding: .utf8),
            str.hasPrefix(Self.probePrefix) {
-            guard visibleOnLan, tcpPort > 0 else { return }
-            let resp = VPNBeaconResponse(
-                id: identity.id,
-                name: displayName,
-                os: DeviceOS.current.rawValue,
-                model: model,
-                fp: identity.fingerprint,
-                port: tcpPort
-            )
-            guard let payload = try? JSONEncoder().encode(resp) else { return }
-            var dst = senderAddr
-            payload.withUnsafeBytes { raw in
-                guard let base = raw.baseAddress else { return }
-                _ = withUnsafePointer(to: &dst) { ptr in
-                    ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-                        sendto(socketFD, base, raw.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+            if visibleOnLan, tcpPort > 0 {
+                let resp = VPNBeaconResponse(
+                    id: identity.id,
+                    name: displayName,
+                    os: DeviceOS.current.rawValue,
+                    model: model,
+                    fp: identity.fingerprint,
+                    port: tcpPort
+                )
+                if let payload = try? JSONEncoder().encode(resp) {
+                    var dst = senderAddr
+                    payload.withUnsafeBytes { raw in
+                        guard let base = raw.baseAddress else { return }
+                        _ = withUnsafePointer(to: &dst) { ptr in
+                            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+                                sendto(socketFD, base, raw.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+                            }
+                        }
+                    }
+                }
+            }
+            // 对称跨网段发现：当任一端单向探测本机时，节流回探对端 9581 并短期记忆其 IP，
+            // 使多 LAN 网段场景只需在一端配置网段/IP，双端雷达即可同时互相发现。
+            if !senderIP.hasPrefix("169.254.") {
+                let now = ProcessInfo.processInfo.systemUptime
+                let senderPort = UInt16(bigEndian: senderAddr.sin_port)
+                if !senderIP.hasPrefix("127.") {
+                    recordLearnedIPLocked(senderIP, now: now)
+                }
+                let throttleKey = senderIP.hasPrefix("127.") ? "\(senderIP):\(senderPort)" : senderIP
+                let prev = lastReverseProbeAt[throttleKey] ?? -Self.reverseProbeCooldownSeconds
+                if now - prev >= Self.reverseProbeCooldownSeconds {
+                    lastReverseProbeAt[throttleKey] = now
+                    if !senderIP.hasPrefix("127.") {
+                        sendProbeIPv4Literal(senderIP, port: udpPort)
+                    }
+                    if senderPort > 0, senderPort != udpPort {
+                        sendProbeIPv4Literal(senderIP, port: senderPort)
                     }
                 }
             }
@@ -463,40 +667,79 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
         pruneExpiredLocked()
         guard socketFD >= 0 else { return }
 
-        // 1. 用户手动配置的跨网段节点（支持 IPv4 与内网主机名）
+        let ownIPs = Set(interfaces.map(\.ipv4))
+        var probedLiteralDefaultPort = Set<String>()
+        var sentCount = 0
+
+        // 1. 用户手动配置的跨网段节点或子网范围（支持单 IP、CIDR /24、通配符、区间与内网主机名）
         for entry in manualPeers {
-            let (host, customPort) = Self.splitHostPort(entry)
-            sendProbe(toHost: host, port: customPort ?? udpPort)
+            if let expanded = Self.expandPeerEntryIPv4Literals(entry) {
+                for targetIP in expanded where !ownIPs.contains(targetIP) {
+                    guard probedLiteralDefaultPort.insert(targetIP).inserted else { continue }
+                    sendProbeIPv4Literal(targetIP, port: udpPort)
+                    sentCount += 1
+                    if sentCount % 48 == 0 {
+                        usleep(1_500)
+                    }
+                }
+            } else {
+                let (host, customPort) = Self.splitHostPort(entry)
+                let primaryPort = customPort ?? udpPort
+                if primaryPort == udpPort, VPNInterfaceScanner.parseIPv4Octets(host) != nil {
+                    if !ownIPs.contains(host), probedLiteralDefaultPort.insert(host).inserted {
+                        sendProbeIPv4Literal(host, port: udpPort)
+                    }
+                } else {
+                    sendProbe(toHost: host, port: primaryPort)
+                    if let customPort, customPort != udpPort {
+                        sendProbe(toHost: host, port: udpPort)
+                    }
+                }
+            }
         }
 
-        // 2. 入站连接自动学习到的远端地址
-        for ip in learnedIPs {
-            sendProbe(toHost: ip, port: udpPort)
+        // 2. 入站连接或跨网段探测自动学习到的远端地址
+        for ip in learnedIPs.keys where !ownIPs.contains(ip) {
+            if probedLiteralDefaultPort.insert(ip).inserted {
+                sendProbeIPv4Literal(ip, port: udpPort)
+            }
         }
 
         // 3. 非中国大陆地区：对活跃私有网段隧道接口做 /24 快速单播扫描
         guard !isCN else { return }
-        let ownIPs = Set(interfaces.map(\.ipv4))
         for vpnIf in interfaces.filter({ $0.isVPN && VPNInterfaceScanner.isPrivateSweepableAddress($0.ipv4) }).prefix(3) {
             guard let (a, b, c, _) = VPNInterfaceScanner.parseIPv4Octets(vpnIf.ipv4) else { continue }
             for hostByte in UInt8(1)...UInt8(254) {
                 let targetIP = "\(a).\(b).\(c).\(hostByte)"
-                if ownIPs.contains(targetIP) { continue }
+                if ownIPs.contains(targetIP) || !probedLiteralDefaultPort.insert(targetIP).inserted { continue }
                 sendProbeIPv4Literal(targetIP, port: udpPort)
-                if hostByte % 48 == 0 {
+                sentCount += 1
+                if sentCount % 48 == 0 {
                     usleep(1_500)
                 }
             }
         }
     }
 
+    private func recordLearnedIPLocked(_ ip: String, now: TimeInterval) {
+        learnedIPs[ip] = now
+        if learnedIPs.count > Self.maxLearnedPeers {
+            if let oldest = learnedIPs.min(by: { $0.value < $1.value })?.key {
+                learnedIPs.removeValue(forKey: oldest)
+            }
+        }
+    }
+
     private func pruneExpiredLocked() {
-        let cutoff = Date().addingTimeInterval(-Self.staleAfterSeconds)
+        let cutoffRef = Date().addingTimeInterval(-Self.staleAfterSeconds).timeIntervalSinceReferenceDate
         let before = discovered.count
-        discovered = discovered.filter { $0.value.lastSeen >= cutoff }
+        discovered = discovered.filter { $0.value.lastSeen.timeIntervalSinceReferenceDate >= cutoffRef }
         if discovered.count != before {
             emitDevicesLocked()
         }
+        let nowUptime = ProcessInfo.processInfo.systemUptime
+        learnedIPs = learnedIPs.filter { nowUptime - $0.value <= Self.learnedPeerTTLSeconds }
+        lastReverseProbeAt = lastReverseProbeAt.filter { nowUptime - $0.value <= Self.learnedPeerTTLSeconds }
     }
 
     private func emitDevicesLocked() {
@@ -555,7 +798,7 @@ public final class VPNPeerDiscovery: @unchecked Sendable {
         if !lanIPs.contains(where: { VPNInterfaceScanner.sameSlash24($0, senderIP) }) {
             return true
         }
-        return manualPeers.contains { splitHostPort($0).0 == senderIP }
+        return manualPeers.contains { entryMatchesHost($0, host: senderIP) }
     }
 
     private static func splitHostPort(_ raw: String) -> (String, UInt16?) {

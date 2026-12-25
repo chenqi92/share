@@ -25,10 +25,14 @@ pub const DEFAULT_TCP_PORT: u16 = 9580;
 pub const DISCOVERY_UDP_PORT: u16 = 9581;
 pub const PROBE_MAGIC: &[u8] = b"MDSD1?";
 pub const REPLY_MAGIC: &str = "MDSD1!";
+pub const MIN_SUBNET_PREFIX_LEN: u8 = 22;
 
 const PROBE_INTERVAL: Duration = Duration::from_secs(20);
 const SWEEP_INTERVAL: Duration = Duration::from_secs(10);
 const PEER_TTL: Duration = Duration::from_secs(65);
+const LEARNED_PEER_TTL: Duration = Duration::from_secs(300);
+const REVERSE_PROBE_COOLDOWN: Duration = Duration::from_secs(10);
+const MAX_LEARNED_PEERS: usize = 64;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscoveryBeacon {
@@ -79,6 +83,28 @@ pub fn is_rfc1918_ipv4(ip: Ipv4Addr) -> bool {
     b[0] == 10
         || (b[0] == 172 && (16..=31).contains(&b[1]))
         || (b[0] == 192 && b[1] == 168)
+}
+
+pub fn is_scannable_private_or_cgnat_ipv4(ip: Ipv4Addr) -> bool {
+    is_usable_vpn_ipv4(ip) && (is_rfc1918_ipv4(ip) || is_cgnat_ipv4(ip))
+}
+
+fn local_usable_ipv4s() -> HashSet<Ipv4Addr> {
+    let Ok(ifaces) = if_addrs::get_if_addrs() else {
+        return HashSet::new();
+    };
+    let mut set = HashSet::new();
+    for iface in ifaces {
+        if iface.is_loopback() {
+            continue;
+        }
+        if let if_addrs::IfAddr::V4(v4) = iface.addr {
+            if is_usable_vpn_ipv4(v4.ip) {
+                set.insert(v4.ip);
+            }
+        }
+    }
+    set
 }
 
 fn looks_like_excluded_virtual_if(name_lower: &str) -> bool {
@@ -149,30 +175,229 @@ pub fn active_vpn_ipv4_strings() -> Vec<String> {
         .collect()
 }
 
-/// 规范化用户输入的 VPN / 直连对端地址（如 `"100.64.0.8"`、`"10.8.0.2:9581"`、`"peer.tailnet.ts.net"`）。
+/// 规范化用户输入的 VPN / 跨网段对端地址或子网（如 `"100.64.0.8"`、`"192.168.50.0/24"`、`"192.168.50.*"`、`"192.168.50.10-50"`、`"peer.tailnet.ts.net"`）。
 pub fn normalize_peer_entry(raw: &str) -> Option<String> {
     let mut s = raw.trim();
     if s.is_empty() {
         return None;
     }
-    if let Some(rest) = s.strip_prefix("https://").or_else(|| s.strip_prefix("http://")) {
-        s = rest;
+    let lower = s.to_ascii_lowercase();
+    let mut had_scheme = false;
+    for prefix in ["meshdrop://", "https://", "http://", "tcp://", "udp://"] {
+        if lower.starts_with(prefix) {
+            s = &s[prefix.len()..];
+            had_scheme = true;
+            break;
+        }
     }
+    s = s.trim();
+    if s.is_empty() || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+
+    // 1. CIDR 子网（如 192.168.50.0/24，限定私有/CGNAT 网段且前缀 22..=32）
+    if !had_scheme {
+        if let Some((ip_part, prefix_part)) = s.split_once('/') {
+            if let Ok(ip) = ip_part.trim().parse::<Ipv4Addr>() {
+                let prefix_len = prefix_part.trim().parse::<u8>().ok()?;
+                if !(MIN_SUBNET_PREFIX_LEN..=32).contains(&prefix_len)
+                    || !is_scannable_private_or_cgnat_ipv4(ip)
+                {
+                    return None;
+                }
+                if prefix_len == 32 {
+                    return Some(ip.to_string());
+                }
+                let mask = !0u32 << (32 - prefix_len);
+                let net_ip = Ipv4Addr::from(u32::from(ip) & mask);
+                if !is_scannable_private_or_cgnat_ipv4(net_ip) {
+                    return None;
+                }
+                return Some(format!("{}/{}", net_ip, prefix_len));
+            }
+        }
+    }
+
     if let Some((before_slash, _)) = s.split_once('/') {
         s = before_slash.trim();
     }
     if s.is_empty() || s.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return None;
     }
+
+    // 2. 通配子网、末段区间或 .0 网段简写
+    if !s.contains(':') {
+        let parts: Vec<&str> = s.split('.').collect();
+        if parts.len() == 4 {
+            if let (Ok(a), Ok(b), Ok(c)) = (
+                parts[0].parse::<u8>(),
+                parts[1].parse::<u8>(),
+                parts[2].parse::<u8>(),
+            ) {
+                let base_ip = Ipv4Addr::new(a, b, c, 0);
+                let last = parts[3];
+                if last == "*" {
+                    return is_scannable_private_or_cgnat_ipv4(base_ip)
+                        .then(|| format!("{}/24", base_ip));
+                }
+                if let Some((st_s, en_s)) = last.split_once('-') {
+                    let start = st_s.parse::<u8>().ok()?;
+                    let end = en_s.parse::<u8>().ok()?;
+                    if !is_scannable_private_or_cgnat_ipv4(base_ip)
+                        || start < 1
+                        || end > 254
+                        || start > end
+                    {
+                        return None;
+                    }
+                    if start == end {
+                        return Some(format!("{}.{}.{}.{}", a, b, c, start));
+                    }
+                    if start == 1 && end == 254 {
+                        return Some(format!("{}/24", base_ip));
+                    }
+                    return Some(format!("{}.{}.{}.{}-{}", a, b, c, start, end));
+                }
+                if last == "0" && is_scannable_private_or_cgnat_ipv4(base_ip) {
+                    return Some(format!("{}/24", base_ip));
+                }
+            }
+        }
+    }
+
+    // 3. 单节点（默认端口 9581 归一为无端口形式）
+    if let Ok(sa) = s.parse::<SocketAddr>() {
+        if sa.port() == DISCOVERY_UDP_PORT {
+            return Some(sa.ip().to_string());
+        }
+        return Some(sa.to_string());
+    }
+    if let Some((h, p_str)) = s.rsplit_once(':') {
+        if !h.contains(':') {
+            if let Ok(port) = p_str.parse::<u16>() {
+                if port == 0 {
+                    return None;
+                }
+                if port == DISCOVERY_UDP_PORT {
+                    return Some(h.to_string());
+                }
+                return Some(format!("{}:{}", h, port));
+            }
+        }
+    }
     Some(s.to_string())
 }
 
-/// 解析保存的对端条目为一组待探测 UDP 目标地址。
+pub fn expand_entry_ipv4s(entry: &str) -> Option<Vec<Ipv4Addr>> {
+    if let Some((ip_part, prefix_part)) = entry.split_once('/') {
+        let ip = ip_part.parse::<Ipv4Addr>().ok()?;
+        let prefix_len = prefix_part.parse::<u8>().ok()?;
+        if !(MIN_SUBNET_PREFIX_LEN..=31).contains(&prefix_len)
+            || !is_scannable_private_or_cgnat_ipv4(ip)
+        {
+            return Some(Vec::new());
+        }
+        let mask = !0u32 << (32 - prefix_len);
+        let net = u32::from(ip) & mask;
+        let bcast = net | !mask;
+        let (first, last) = if prefix_len == 31 {
+            (net, bcast)
+        } else {
+            (net + 1, bcast - 1)
+        };
+        let mut out = Vec::with_capacity((last - first + 1) as usize);
+        for cur in first..=last {
+            out.push(Ipv4Addr::from(cur));
+        }
+        return Some(out);
+    }
+    if !entry.contains(':') {
+        let parts: Vec<&str> = entry.split('.').collect();
+        if parts.len() == 4 {
+            if let (Ok(a), Ok(b), Ok(c), Some((st_s, en_s))) = (
+                parts[0].parse::<u8>(),
+                parts[1].parse::<u8>(),
+                parts[2].parse::<u8>(),
+                parts[3].split_once('-'),
+            ) {
+                let base_ip = Ipv4Addr::new(a, b, c, 0);
+                if let (Ok(start), Ok(end)) = (st_s.parse::<u8>(), en_s.parse::<u8>()) {
+                    if is_scannable_private_or_cgnat_ipv4(base_ip)
+                        && start >= 1
+                        && end <= 254
+                        && start <= end
+                    {
+                        return Some((start..=end).map(|h| Ipv4Addr::new(a, b, c, h)).collect());
+                    }
+                }
+                return Some(Vec::new());
+            }
+        }
+    }
+    None
+}
+
+pub fn entry_matches_host(entry: &str, host: &str) -> bool {
+    let clean = host.trim();
+    if clean.is_empty() {
+        return false;
+    }
+    if let Some((ip_part, prefix_part)) = entry.split_once('/') {
+        if let (Ok(net_ip), Ok(host_ip), Ok(prefix_len)) = (
+            ip_part.parse::<Ipv4Addr>(),
+            clean.parse::<Ipv4Addr>(),
+            prefix_part.parse::<u8>(),
+        ) {
+            if (MIN_SUBNET_PREFIX_LEN..=32).contains(&prefix_len) {
+                let mask = if prefix_len == 0 {
+                    0
+                } else {
+                    !0u32 << (32 - prefix_len)
+                };
+                return (u32::from(net_ip) & mask) == (u32::from(host_ip) & mask);
+            }
+        }
+        return false;
+    }
+    if !entry.contains(':') {
+        let parts: Vec<&str> = entry.split('.').collect();
+        if parts.len() == 4 {
+            if let (Ok(a), Ok(b), Ok(c), Some((st_s, en_s)), Ok(target_ip)) = (
+                parts[0].parse::<u8>(),
+                parts[1].parse::<u8>(),
+                parts[2].parse::<u8>(),
+                parts[3].split_once('-'),
+                clean.parse::<Ipv4Addr>(),
+            ) {
+                if let (Ok(start), Ok(end)) = (st_s.parse::<u8>(), en_s.parse::<u8>()) {
+                    let t = target_ip.octets();
+                    return t[0] == a && t[1] == b && t[2] == c && t[3] >= start && t[3] <= end;
+                }
+            }
+        }
+    }
+    let entry_host = entry
+        .rsplit_once(':')
+        .filter(|(h, _)| !h.contains(':'))
+        .map(|(h, _)| h)
+        .unwrap_or(entry);
+    entry_host.eq_ignore_ascii_case(clean)
+}
+
+/// 解析保存的对端条目为一组待探测 UDP 目标地址（支持单 IP、主机名、CIDR 子网及 IP 范围）。
 /// 若未写端口则默认发往 `9581`；若用户填了自定义端口（如误填 TCP `9580`），同时探测该端口与 `9581`。
 fn resolve_entry_targets(entry: &str) -> Vec<SocketAddr> {
     let trimmed = entry.trim();
     if trimmed.is_empty() {
         return Vec::new();
+    }
+    if let Some(ipv4s) = expand_entry_ipv4s(trimmed) {
+        let own = local_usable_ipv4s();
+        return ipv4s
+            .into_iter()
+            .filter(|ip| !own.contains(ip))
+            .map(|ip| SocketAddr::new(IpAddr::V4(ip), DISCOVERY_UDP_PORT))
+            .collect();
     }
     let mut candidates: Vec<(String, u16)> = Vec::new();
     if let Ok(sa) = trimmed.parse::<SocketAddr>() {
@@ -318,7 +543,7 @@ fn harvest_tailscale_ipv4s_blocking() -> Vec<Ipv4Addr> {
 
 enum VpnCmd {
     Refresh,
-    EvictHost(String),
+    EvictEntry(String),
 }
 
 #[derive(Clone)]
@@ -364,11 +589,7 @@ impl VpnDiscoveryHandle {
             let _ = self.saved_peers_tx.send(guard.clone());
         }
         drop(guard);
-        let host_only = target
-            .rsplit_once(':')
-            .map(|(h, _)| h.to_string())
-            .unwrap_or(target);
-        let _ = self.cmd_tx.send(VpnCmd::EvictHost(host_only));
+        let _ = self.cmd_tx.send(VpnCmd::EvictEntry(target));
         removed
     }
 
@@ -463,6 +684,8 @@ pub async fn start_with_ports(
             let reply_bytes = serde_json::to_vec(&beacon).unwrap_or_default();
 
             let mut discovered: HashMap<String, (Device, Instant)> = HashMap::new();
+            let mut learned_peers: HashMap<Ipv4Addr, Instant> = HashMap::new();
+            let mut last_reverse_probe: HashMap<SocketAddr, Instant> = HashMap::new();
             let mut recv_buf = vec![0u8; 2048];
             let mut probe_tick = tokio::time::interval(PROBE_INTERVAL);
             probe_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -478,6 +701,48 @@ pub async fn start_with_ports(
                             if visible_on_lan.load(Ordering::Relaxed) && !reply_bytes.is_empty() {
                                 let _ = sock.send_to(&reply_bytes, addr).await;
                             }
+                            let sender_v4 = match addr.ip() {
+                                IpAddr::V4(v4) => Some(v4),
+                                IpAddr::V6(v6) => v6.to_ipv4_mapped(),
+                            };
+                            if let Some(v4) = sender_v4 {
+                                let now = Instant::now();
+                                if is_usable_vpn_ipv4(v4) {
+                                    learned_peers.insert(v4, now);
+                                    if learned_peers.len() > MAX_LEARNED_PEERS {
+                                        if let Some(oldest) = learned_peers
+                                            .iter()
+                                            .min_by_key(|(_, ts)| **ts)
+                                            .map(|(ip, _)| *ip)
+                                        {
+                                            learned_peers.remove(&oldest);
+                                        }
+                                    }
+                                }
+                                let key = if v4.is_loopback() {
+                                    addr
+                                } else {
+                                    SocketAddr::new(IpAddr::V4(v4), DISCOVERY_UDP_PORT)
+                                };
+                                let should_probe = last_reverse_probe
+                                    .get(&key)
+                                    .map(|prev| now.duration_since(*prev) >= REVERSE_PROBE_COOLDOWN)
+                                    .unwrap_or(true);
+                                if should_probe {
+                                    last_reverse_probe.insert(key, now);
+                                    if !v4.is_loopback() {
+                                        let _ = sock
+                                            .send_to(
+                                                PROBE_MAGIC,
+                                                SocketAddr::new(IpAddr::V4(v4), DISCOVERY_UDP_PORT),
+                                            )
+                                            .await;
+                                    }
+                                    if addr.port() != DISCOVERY_UDP_PORT {
+                                        let _ = sock.send_to(PROBE_MAGIC, addr).await;
+                                    }
+                                }
+                            }
                         } else if let Some(dev) = parse_beacon_packet(pkt, addr, &identity.id) {
                             let changed = match discovered.get(&dev.id) {
                                 Some((old, _)) => old != &dev,
@@ -491,9 +756,10 @@ pub async fn start_with_ports(
                     }
                     _ = probe_tick.tick() => {
                         let entries = saved_for_loop.lock().unwrap().clone();
+                        let learned: Vec<Ipv4Addr> = learned_peers.keys().copied().collect();
                         let sock_probe = sock.clone();
                         tokio::spawn(async move {
-                            probe_once(sock_probe, entries).await;
+                            probe_once(sock_probe, entries, learned).await;
                         });
                     }
                     _ = sweep_tick.tick() => {
@@ -503,19 +769,30 @@ pub async fn start_with_ports(
                         if discovered.len() != before {
                             publish_discovered(&devices_tx, &discovered);
                         }
+                        learned_peers.retain(|_, ts| now.duration_since(*ts) <= LEARNED_PEER_TTL);
+                        last_reverse_probe.retain(|_, ts| now.duration_since(*ts) <= LEARNED_PEER_TTL);
                     }
                     Some(cmd) = cmd_rx.recv() => {
                         match cmd {
                             VpnCmd::Refresh => {
                                 let entries = saved_for_loop.lock().unwrap().clone();
+                                let learned: Vec<Ipv4Addr> = learned_peers.keys().copied().collect();
                                 let sock_probe = sock.clone();
                                 tokio::spawn(async move {
-                                    probe_once(sock_probe, entries).await;
+                                    probe_once(sock_probe, entries, learned).await;
                                 });
                             }
-                            VpnCmd::EvictHost(host) => {
+                            VpnCmd::EvictEntry(removed_entry) => {
+                                let remaining = saved_for_loop.lock().unwrap().clone();
                                 let before = discovered.len();
-                                discovered.retain(|_, (d, _)| d.host.as_deref() != Some(host.as_str()));
+                                discovered.retain(|_, (d, _)| {
+                                    let Some(host) = d.host.as_deref() else {
+                                        return true;
+                                    };
+                                    let hit_removed = entry_matches_host(&removed_entry, host);
+                                    let hit_remaining = remaining.iter().any(|e| entry_matches_host(e, host));
+                                    !hit_removed || hit_remaining
+                                });
                                 if discovered.len() != before {
                                     publish_discovered(&devices_tx, &discovered);
                                 }
@@ -575,11 +852,11 @@ pub fn parse_beacon_packet(pkt: &[u8], sender: SocketAddr, self_id: &str) -> Opt
     })
 }
 
-async fn probe_once(sock: Arc<UdpSocket>, saved_entries: Vec<String>) {
+async fn probe_once(sock: Arc<UdpSocket>, saved_entries: Vec<String>, learned_ips: Vec<Ipv4Addr>) {
     let mut targets: Vec<SocketAddr> = Vec::new();
     let mut seen: HashSet<SocketAddr> = HashSet::new();
 
-    // 1. 已保存的直连/VPN 对端（支持域名解析，故放到 spawn_blocking）
+    // 1. 已保存的直连/VPN 对端或跨网段子网（支持域名解析，故放到 spawn_blocking）
     if !saved_entries.is_empty() {
         if let Ok(resolved) = tokio::task::spawn_blocking(move || {
             let mut v = Vec::new();
@@ -594,6 +871,17 @@ async fn probe_once(sock: Arc<UdpSocket>, saved_entries: Vec<String>) {
                 if seen.insert(sa) {
                     targets.push(sa);
                 }
+            }
+        }
+    }
+
+    // 1b. 入站探测自动学习到的跨网段对端 IP
+    let own_ips = local_usable_ipv4s();
+    for ip in learned_ips {
+        if !own_ips.contains(&ip) {
+            let sa = SocketAddr::new(IpAddr::V4(ip), DISCOVERY_UDP_PORT);
+            if seen.insert(sa) {
+                targets.push(sa);
             }
         }
     }
@@ -698,6 +986,48 @@ mod tests {
         assert!(remote.via_vpn);
     }
 
+    #[test]
+    fn normalizes_and_expands_cross_subnet_entries() {
+        assert_eq!(
+            normalize_peer_entry("192.168.50.0/24").as_deref(),
+            Some("192.168.50.0/24")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.50.20/24").as_deref(),
+            Some("192.168.50.0/24")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.50.20/32").as_deref(),
+            Some("192.168.50.20")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.50.0").as_deref(),
+            Some("192.168.50.0/24")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.50.*").as_deref(),
+            Some("192.168.50.0/24")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.50.1-254").as_deref(),
+            Some("192.168.50.0/24")
+        );
+        assert_eq!(
+            normalize_peer_entry("192.168.100.10-20").as_deref(),
+            Some("192.168.100.10-20")
+        );
+        assert_eq!(
+            normalize_peer_entry("http://mac.tail.ts.net:9581/path").as_deref(),
+            Some("mac.tail.ts.net")
+        );
+        assert!(normalize_peer_entry("8.8.8.0/24").is_none());
+        assert!(normalize_peer_entry("10.0.0.0/16").is_none());
+        assert_eq!(expand_entry_ipv4s("192.168.50.0/24").unwrap().len(), 254);
+        assert_eq!(expand_entry_ipv4s("192.168.100.10-20").unwrap().len(), 11);
+        assert!(entry_matches_host("192.168.50.0/24", "192.168.50.20"));
+        assert!(!entry_matches_host("192.168.50.0/24", "192.168.100.5"));
+    }
+
     #[tokio::test]
     async fn udp_unicast_responder_and_prober_discover_peer() {
         let dir_a = std::env::temp_dir().join(format!("mdsd-test-a-{}", uuid::Uuid::new_v4()));
@@ -713,13 +1043,16 @@ mod tests {
             signing_key: ed25519_dalek::SigningKey::from_bytes(&[9u8; 32]),
         });
 
-        // 先抢一个空闲端口给 responder A
-        let probe_sock = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-        let port_a = probe_sock.local_addr().unwrap().port();
-        drop(probe_sock);
+        // 先抢空闲端口给 A 与 B
+        let probe_sock_a = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port_a = probe_sock_a.local_addr().unwrap().port();
+        drop(probe_sock_a);
+        let probe_sock_b = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port_b = probe_sock_b.local_addr().unwrap().port();
+        drop(probe_sock_b);
 
         let vis_a = Arc::new(AtomicBool::new(true));
-        let _handle_a = start_with_ports(
+        let handle_a = start_with_ports(
             id_a.clone(),
             "AlphaNode".into(),
             Some("Linux".into()),
@@ -732,11 +1065,11 @@ mod tests {
 
         let vis_b = Arc::new(AtomicBool::new(true));
         let handle_b = start_with_ports(
-            id_b,
+            id_b.clone(),
             "BetaNode".into(),
             Some("Linux".into()),
             9582,
-            0,
+            port_b,
             vis_b,
             VpnPeerStore::at(dir_b.join("vpn_peers.json")),
         )
@@ -744,16 +1077,16 @@ mod tests {
 
         assert!(handle_b.add_peer(&format!("127.0.0.1:{}", port_a)));
 
-        let mut rx = handle_b.devices_rx.clone();
-        let found = tokio::time::timeout(Duration::from_secs(3), async {
+        let mut rx_b = handle_b.devices_rx.clone();
+        let found_on_b = tokio::time::timeout(Duration::from_secs(3), async {
             loop {
                 {
-                    let cur = rx.borrow().clone();
+                    let cur = rx_b.borrow().clone();
                     if let Some(d) = cur.first() {
                         return d.clone();
                     }
                 }
-                if rx.changed().await.is_err() {
+                if rx_b.changed().await.is_err() {
                     panic!("devices_rx closed");
                 }
             }
@@ -761,10 +1094,32 @@ mod tests {
         .await
         .expect("discover AlphaNode over UDP unicast");
 
-        assert_eq!(found.id, id_a.id);
-        assert_eq!(found.name, "AlphaNode");
-        assert_eq!(found.port, 9580);
-        assert!(found.via_vpn);
+        assert_eq!(found_on_b.id, id_a.id);
+        assert_eq!(found_on_b.name, "AlphaNode");
+        assert_eq!(found_on_b.port, 9580);
+        assert!(found_on_b.via_vpn);
+
+        // 对称回探：未手动配置对端的 AlphaNode 也应自动发现 BetaNode
+        let mut rx_a = handle_a.devices_rx.clone();
+        let found_on_a = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                {
+                    let cur = rx_a.borrow().clone();
+                    if let Some(d) = cur.first() {
+                        return d.clone();
+                    }
+                }
+                if rx_a.changed().await.is_err() {
+                    panic!("devices_rx closed");
+                }
+            }
+        })
+        .await
+        .expect("reverse-discover BetaNode symmetrically");
+
+        assert_eq!(found_on_a.id, id_b.id);
+        assert_eq!(found_on_a.name, "BetaNode");
+        assert_eq!(found_on_a.port, 9582);
 
         let _ = std::fs::remove_dir_all(dir_a);
         let _ = std::fs::remove_dir_all(dir_b);

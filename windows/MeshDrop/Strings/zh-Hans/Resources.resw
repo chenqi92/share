@@ -381,6 +381,6 @@
   <data name="settings/vpnLocalLabel.Text"><value>本机虚拟网卡地址</value></data>
   <data name="settings/vpnNone"><value>当前使用标准局域网发现</value></data>
   <data name="settings/vpnRescan.Text"><value>立即探测</value></data>
-  <data name="settings/vpnInput.PlaceholderText"><value>输入对端跨网段内网 IP 或主机名</value></data>
+  <data name="settings/vpnInput.PlaceholderText"><value>输入对端 IP、网段（如 192.168.50.0/24）或主机名</value></data>
   <data name="settings/vpnAdd.Text"><value>添加</value></data>
 </root>

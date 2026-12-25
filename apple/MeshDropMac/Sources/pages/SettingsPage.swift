@@ -244,7 +244,7 @@ struct SettingsPage: View {
                 rowDivider
 
                 HStack(spacing: 8) {
-                    TextField("输入对端跨网段 IP 或内网主机名", text: $vpnPeerInput)
+                    TextField("输入对端 IP、网段（如 192.168.50.0/24）或主机名", text: $vpnPeerInput)
                         .textFieldStyle(.plain)
                         .font(MeshDropFont.mono(size: 12))
                         .padding(.horizontal, 12)

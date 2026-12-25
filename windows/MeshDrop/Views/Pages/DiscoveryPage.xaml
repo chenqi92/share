@@ -35,6 +35,74 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="DirectConnectBtn" Style="{StaticResource MdOutlineButtonStyle}" Padding="10,7,10,7">
+                    <FontIcon Glyph="&#xE774;" FontSize="12.5"/>
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel Width="320" Spacing="10">
+                                <TextBlock x:Uid="settings/vpnTag" FontWeight="SemiBold" FontSize="13"/>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0"
+                                             x:Uid="settings/vpnInput"
+                                             Text="{x:Bind ViewModel.NewVpnPeer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             KeyDown="OnDirectPeerKeyDown"
+                                             CornerRadius="8"
+                                             Height="34"
+                                             MinHeight="0"
+                                             Padding="10,0,10,0"
+                                             VerticalContentAlignment="Center"/>
+                                    <Button Grid.Column="1"
+                                            Click="OnAddDirectPeer_Click"
+                                            Style="{StaticResource MdAccentButtonStyle}"
+                                            MinHeight="34">
+                                        <TextBlock x:Uid="settings/vpnAdd"/>
+                                    </Button>
+                                </Grid>
+                                <ItemsControl ItemsSource="{x:Bind ViewModel.VpnPeers, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="6"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border CornerRadius="8"
+                                                    Background="{ThemeResource MdInk06Brush}"
+                                                    BorderBrush="{ThemeResource MdLineBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="10,6,8,6">
+                                                <Grid ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0"
+                                                               Text="{x:Bind}"
+                                                               FontFamily="{StaticResource MdMonoFontFamily}"
+                                                               FontSize="11.5"
+                                                               VerticalAlignment="Center"
+                                                               IsTextSelectionEnabled="True"/>
+                                                    <Button Grid.Column="1"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnRemoveDirectPeer_Click"
+                                                            Style="{StaticResource MdOutlineButtonStyle}"
+                                                            Foreground="{ThemeResource MdErrorBrush}"
+                                                            Padding="8,3,8,3">
+                                                        <TextBlock x:Uid="trust/revoke" FontSize="11"/>
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button x:Name="RefreshDiscoveryBtn" Click="OnRefreshDiscovery_Click" Style="{StaticResource MdOutlineButtonStyle}" Padding="10,7,10,7">
                     <FontIcon Glyph="&#xE72C;" FontSize="12.5"/>
                 </Button>

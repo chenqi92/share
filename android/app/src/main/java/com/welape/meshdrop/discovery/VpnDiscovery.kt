@@ -51,6 +51,7 @@ class VpnDiscovery(
 
     private val discoveredMap = ConcurrentHashMap<String, TimedDevice>()
     private val lastReverseProbeMs = ConcurrentHashMap<String, Long>()
+    private val learnedPeersMs = ConcurrentHashMap<String, Long>()
 
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var listenTcpPort: Int = 0
@@ -88,6 +89,14 @@ class VpnDiscovery(
         }
     }
 
+    fun evictRemovedPeer(removedEntry: String, remainingPeers: List<String>) {
+        val changed = discoveredMap.entries.removeIf { (_, timed) ->
+            val host = timed.device.host ?: return@removeIf false
+            entryMatchesHost(removedEntry, host) && remainingPeers.none { entryMatchesHost(it, host) }
+        }
+        if (changed) publishDevices()
+    }
+
     fun stop() {
         scope.coroutineContext.cancelChildren()
         receiveJob = null
@@ -97,6 +106,7 @@ class VpnDiscovery(
         socket = null
         discoveredMap.clear()
         lastReverseProbeMs.clear()
+        learnedPeersMs.clear()
         _devices.value = emptyList()
     }
 
@@ -152,14 +162,23 @@ class VpnDiscovery(
                         }
                     }
                     // Symmetric discovery: if a remote peer probed us over VPN/unicast, gently probe back
-                    // on 9581 (throttled per host) so both sides see each other immediately.
+                    // on 9581 (throttled per host) and remember it so both sides see each other immediately.
                     val hostStr = cleanHostAddress(senderAddr.hostAddress)
-                    if (hostStr != null && !senderAddr.isLoopbackAddress) {
+                    if (hostStr != null && !senderAddr.isLinkLocalAddress) {
                         val now = System.currentTimeMillis()
-                        val prev = lastReverseProbeMs[hostStr] ?: 0L
-                        if (now - prev > 10_000L) {
-                            lastReverseProbeMs[hostStr] = now
-                            sendProbePacket(sock, senderAddr, DEFAULT_UDP_PORT)
+                        if (!senderAddr.isLoopbackAddress) {
+                            recordLearnedPeer(hostStr, now)
+                        }
+                        val throttleKey = if (senderAddr.isLoopbackAddress) "$hostStr:$senderPort" else hostStr
+                        val prev = lastReverseProbeMs[throttleKey] ?: 0L
+                        if (now - prev >= REVERSE_PROBE_COOLDOWN_MS) {
+                            lastReverseProbeMs[throttleKey] = now
+                            if (!senderAddr.isLoopbackAddress) {
+                                sendProbePacket(sock, senderAddr, DEFAULT_UDP_PORT)
+                            }
+                            if (senderPort != DEFAULT_UDP_PORT) {
+                                sendProbePacket(sock, senderAddr, senderPort)
+                            }
                         }
                     }
                 }
@@ -183,16 +202,53 @@ class VpnDiscovery(
         if (sock.isClosed) return
 
         val vpnIps = refreshVpnInterfaces()
-        val selfSet = vpnIps.toSet()
+        val selfSet = (vpnIps + detectAllLocalIpv4Addresses()).toSet()
+        val probedDefaultPort = HashSet<String>()
+        var sentInBatch = 0
 
-        // 1) Probe user-saved Direct IP / VPN endpoints first for instant response
+        // 1) Probe user-saved Direct IP / VPN endpoints & cross-subnet CIDRs/ranges first
         for (raw in savedPeers) {
-            val (host, port) = parsePeerEndpoint(raw) ?: continue
-            val addr = runCatching { InetAddress.getByName(host) }.getOrNull() ?: continue
-            sendProbePacket(sock, addr, port)
-            if (port != DEFAULT_UDP_PORT) {
-                sendProbePacket(sock, addr, DEFAULT_UDP_PORT)
+            val expanded = expandPeerIpv4Literals(raw)
+            if (expanded != null) {
+                for (ip in expanded) {
+                    if (ip in selfSet || !probedDefaultPort.add(ip)) continue
+                    val octets = parseIpv4Octets(ip) ?: continue
+                    val addr = InetAddress.getByAddress(
+                        byteArrayOf(octets[0].toByte(), octets[1].toByte(), octets[2].toByte(), octets[3].toByte())
+                    )
+                    sendProbePacket(sock, addr, DEFAULT_UDP_PORT)
+                    sentInBatch++
+                    if (sentInBatch % 32 == 0) {
+                        delay(3)
+                    }
+                }
+            } else {
+                val (host, port) = parsePeerEndpoint(raw) ?: continue
+                val addr = runCatching { InetAddress.getByName(host) }.getOrNull() ?: continue
+                val hostIp = cleanHostAddress(addr.hostAddress)
+                if (port == DEFAULT_UDP_PORT && hostIp != null) {
+                    if (hostIp !in selfSet && probedDefaultPort.add(hostIp)) {
+                        sendProbePacket(sock, addr, DEFAULT_UDP_PORT)
+                    }
+                } else {
+                    sendProbePacket(sock, addr, port)
+                    if (port != DEFAULT_UDP_PORT) {
+                        if (hostIp == null || (hostIp !in selfSet && probedDefaultPort.add(hostIp))) {
+                            sendProbePacket(sock, addr, DEFAULT_UDP_PORT)
+                        }
+                    }
+                }
             }
+        }
+
+        // 1b) Probe inbound-learned cross-subnet peer IPs
+        for (learnedIp in learnedPeersMs.keys) {
+            if (learnedIp in selfSet || !probedDefaultPort.add(learnedIp)) continue
+            val octets = parseIpv4Octets(learnedIp) ?: continue
+            val addr = InetAddress.getByAddress(
+                byteArrayOf(octets[0].toByte(), octets[1].toByte(), octets[2].toByte(), octets[3].toByte())
+            )
+            sendProbePacket(sock, addr, DEFAULT_UDP_PORT)
         }
 
         // 2) Probe /24 subnets of active private / CGNAT VPN interfaces (capped to 3 interfaces)
@@ -206,11 +262,10 @@ class VpnDiscovery(
             if (!isScannableVpnIpv4(b0, b1)) continue
 
             val prefix = "$b0.$b1.$b2."
-            var sentInBatch = 0
             for (hostOctet in 1..254) {
                 if (hostOctet == selfHost) continue
                 val candidateIp = "$prefix$hostOctet"
-                if (candidateIp in selfSet) continue
+                if (candidateIp in selfSet || !probedDefaultPort.add(candidateIp)) continue
                 val addr = InetAddress.getByAddress(
                     byteArrayOf(b0.toByte(), b1.toByte(), b2.toByte(), hostOctet.toByte())
                 )
@@ -220,6 +275,14 @@ class VpnDiscovery(
                     delay(3)
                 }
             }
+        }
+    }
+
+    private fun recordLearnedPeer(ip: String, nowMs: Long) {
+        learnedPeersMs[ip] = nowMs
+        if (learnedPeersMs.size > MAX_LEARNED_PEERS) {
+            val oldest = learnedPeersMs.entries.minByOrNull { it.value }?.key
+            if (oldest != null) learnedPeersMs.remove(oldest)
         }
     }
 
@@ -237,6 +300,8 @@ class VpnDiscovery(
             now - timed.lastSeenMs > PEER_STALE_MS
         }
         if (removed) publishDevices()
+        learnedPeersMs.entries.removeIf { (_, ts) -> now - ts > LEARNED_PEER_TTL_MS }
+        lastReverseProbeMs.entries.removeIf { (_, ts) -> now - ts > LEARNED_PEER_TTL_MS }
     }
 
     private fun publishDevices() {
@@ -261,8 +326,12 @@ class VpnDiscovery(
         const val DEFAULT_UDP_PORT = 9581
         const val PROBE_MAGIC = "MDSD1?"
         const val REPLY_MAGIC = "MDSD1!"
+        const val MIN_SUBNET_PREFIX_LEN = 22
         private const val REFRESH_INTERVAL_MS = 20_000L
         private const val PEER_STALE_MS = 65_000L
+        private const val LEARNED_PEER_TTL_MS = 300_000L
+        private const val REVERSE_PROBE_COOLDOWN_MS = 10_000L
+        private const val MAX_LEARNED_PEERS = 64
         private val PROBE_BYTES = PROBE_MAGIC.toByteArray(Charsets.UTF_8)
 
         private val wireJson = Json {
@@ -365,13 +434,36 @@ class VpnDiscovery(
             }
         }
 
+        internal fun parseIpv4Octets(ip: String): IntArray? {
+            val parts = ip.split('.')
+            if (parts.size != 4) return null
+            val out = IntArray(4)
+            for (i in 0..3) {
+                val v = parts[i].toIntOrNull() ?: return null
+                if (v !in 0..255) return null
+                out[i] = v
+            }
+            return out
+        }
+
+        private fun ipv4ToU32(octets: IntArray): Long =
+            ((octets[0].toLong() and 0xFF) shl 24) or
+                ((octets[1].toLong() and 0xFF) shl 16) or
+                ((octets[2].toLong() and 0xFF) shl 8) or
+                (octets[3].toLong() and 0xFF)
+
+        private fun u32ToIpv4(v: Long): String =
+            "${(v ushr 24) and 0xFF}.${(v ushr 16) and 0xFF}.${(v ushr 8) and 0xFF}.${v and 0xFF}"
+
         internal fun parsePeerEndpoint(raw: String): Pair<String, Int>? {
             var cleaned = raw.trim()
-                .removePrefix("udp://")
-                .removePrefix("tcp://")
-                .removePrefix("http://")
-                .removePrefix("https://")
-                .trimEnd('/')
+            for (scheme in listOf("meshdrop://", "udp://", "tcp://", "http://", "https://")) {
+                if (cleaned.startsWith(scheme, ignoreCase = true)) {
+                    cleaned = cleaned.substring(scheme.length)
+                    break
+                }
+            }
+            cleaned = cleaned.substringBefore('/').trim()
             if (cleaned.isBlank()) return null
 
             if (cleaned.startsWith("[")) {
@@ -403,6 +495,71 @@ class VpnDiscovery(
         }
 
         internal fun normalizePeerEndpoint(raw: String): String? {
+            var trimmed = raw.trim()
+            if (trimmed.isEmpty()) return null
+            var hadScheme = false
+            for (scheme in listOf("meshdrop://", "udp://", "tcp://", "http://", "https://")) {
+                if (trimmed.startsWith(scheme, ignoreCase = true)) {
+                    trimmed = trimmed.substring(scheme.length)
+                    hadScheme = true
+                    break
+                }
+            }
+            trimmed = trimmed.trim()
+            if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it.isISOControl() }) return null
+
+            // 1. CIDR private/CGNAT subnet (e.g. 192.168.50.0/24, /22..32)
+            if (!hadScheme && '/' in trimmed) {
+                val ipPart = trimmed.substringBefore('/').trim()
+                val prefixPart = trimmed.substringAfter('/').trim()
+                val octets = parseIpv4Octets(ipPart)
+                if (octets != null) {
+                    val prefixLen = prefixPart.toIntOrNull() ?: return null
+                    if (prefixLen !in MIN_SUBNET_PREFIX_LEN..32 || !isScannableVpnIpv4(octets[0], octets[1])) {
+                        return null
+                    }
+                    if (prefixLen == 32) return ipPart
+                    val mask = (0xFFFF_FFFFL shl (32 - prefixLen)) and 0xFFFF_FFFFL
+                    val net = ipv4ToU32(octets) and mask
+                    val netOct0 = ((net ushr 24) and 0xFF).toInt()
+                    val netOct1 = ((net ushr 16) and 0xFF).toInt()
+                    if (!isScannableVpnIpv4(netOct0, netOct1)) return null
+                    return "${u32ToIpv4(net)}/$prefixLen"
+                }
+            }
+
+            val withoutPath = trimmed.substringBefore('/').trim()
+            if (withoutPath.isEmpty()) return null
+
+            // 2. Wildcard / last-octet range / bare .0 private subnet shorthand
+            if (':' !in withoutPath) {
+                val parts = withoutPath.split('.')
+                if (parts.size == 4) {
+                    val a = parts[0].toIntOrNull()
+                    val b = parts[1].toIntOrNull()
+                    val c = parts[2].toIntOrNull()
+                    if (a != null && b != null && c != null && a in 0..255 && b in 0..255 && c in 0..255) {
+                        val last = parts[3]
+                        if (last == "*") {
+                            return if (isScannableVpnIpv4(a, b)) "$a.$b.$c.0/24" else null
+                        }
+                        if ('-' in last) {
+                            val start = last.substringBefore('-').toIntOrNull() ?: return null
+                            val end = last.substringAfter('-').toIntOrNull() ?: return null
+                            if (!isScannableVpnIpv4(a, b) || start < 1 || end > 254 || start > end) return null
+                            return when {
+                                start == end -> "$a.$b.$c.$start"
+                                start == 1 && end == 254 -> "$a.$b.$c.0/24"
+                                else -> "$a.$b.$c.$start-$end"
+                            }
+                        }
+                        if (last == "0" && isScannableVpnIpv4(a, b)) {
+                            return "$a.$b.$c.0/24"
+                        }
+                    }
+                }
+            }
+
             val (host, port) = parsePeerEndpoint(raw) ?: return null
             return if (port == DEFAULT_UDP_PORT) {
                 host
@@ -411,6 +568,68 @@ class VpnDiscovery(
             } else {
                 "$host:$port"
             }
+        }
+
+        internal fun expandPeerIpv4Literals(entry: String): List<String>? {
+            val trimmed = entry.trim()
+            if ('/' in trimmed) {
+                val ipPart = trimmed.substringBefore('/')
+                val prefixLen = trimmed.substringAfter('/').toIntOrNull() ?: return emptyList()
+                val octets = parseIpv4Octets(ipPart) ?: return emptyList()
+                if (prefixLen !in MIN_SUBNET_PREFIX_LEN..31 || !isScannableVpnIpv4(octets[0], octets[1])) {
+                    return emptyList()
+                }
+                val mask = (0xFFFF_FFFFL shl (32 - prefixLen)) and 0xFFFF_FFFFL
+                val net = ipv4ToU32(octets) and mask
+                val bcast = net or (mask.inv() and 0xFFFF_FFFFL)
+                val first = if (prefixLen == 31) net else net + 1
+                val last = if (prefixLen == 31) bcast else bcast - 1
+                val out = ArrayList<String>((last - first + 1).toInt())
+                for (cur in first..last) out.add(u32ToIpv4(cur))
+                return out
+            }
+            if (':' !in trimmed) {
+                val parts = trimmed.split('.')
+                if (parts.size == 4 && '-' in parts[3]) {
+                    val a = parts[0].toIntOrNull() ?: return emptyList()
+                    val b = parts[1].toIntOrNull() ?: return emptyList()
+                    val c = parts[2].toIntOrNull() ?: return emptyList()
+                    val start = parts[3].substringBefore('-').toIntOrNull() ?: return emptyList()
+                    val end = parts[3].substringAfter('-').toIntOrNull() ?: return emptyList()
+                    if (a !in 0..255 || b !in 0..255 || c !in 0..255 || !isScannableVpnIpv4(a, b) || start < 1 || end > 254 || start > end) {
+                        return emptyList()
+                    }
+                    return (start..end).map { "$a.$b.$c.$it" }
+                }
+            }
+            return null
+        }
+
+        internal fun entryMatchesHost(entry: String, host: String): Boolean {
+            val cleanTarget = cleanHostAddress(host) ?: return false
+            val trimmed = entry.trim()
+            if ('/' in trimmed) {
+                val netOctets = parseIpv4Octets(trimmed.substringBefore('/')) ?: return false
+                val hostOctets = parseIpv4Octets(cleanTarget) ?: return false
+                val prefixLen = trimmed.substringAfter('/').toIntOrNull() ?: return false
+                if (prefixLen !in MIN_SUBNET_PREFIX_LEN..32) return false
+                val mask = if (prefixLen == 0) 0L else ((0xFFFF_FFFFL shl (32 - prefixLen)) and 0xFFFF_FFFFL)
+                return (ipv4ToU32(netOctets) and mask) == (ipv4ToU32(hostOctets) and mask)
+            }
+            if (':' !in trimmed) {
+                val parts = trimmed.split('.')
+                if (parts.size == 4 && '-' in parts[3]) {
+                    val a = parts[0].toIntOrNull() ?: return false
+                    val b = parts[1].toIntOrNull() ?: return false
+                    val c = parts[2].toIntOrNull() ?: return false
+                    val start = parts[3].substringBefore('-').toIntOrNull() ?: return false
+                    val end = parts[3].substringAfter('-').toIntOrNull() ?: return false
+                    val target = parseIpv4Octets(cleanTarget) ?: return false
+                    return target[0] == a && target[1] == b && target[2] == c && target[3] in start..end
+                }
+            }
+            val entryHost = parsePeerEndpoint(trimmed)?.first ?: trimmed
+            return entryHost.equals(cleanTarget, ignoreCase = true)
         }
 
         fun isMainlandChinaRegion(): Boolean =
@@ -432,6 +651,24 @@ class VpnDiscovery(
                         if (isVpnInterfaceOrAddress(name, addr.address)) {
                             addr.hostAddress?.let { out.add(it) }
                         }
+                    }
+                }
+            }
+            return out.toList()
+        }
+
+        fun detectAllLocalIpv4Addresses(): List<String> {
+            val out = LinkedHashSet<String>()
+            val interfaces = runCatching { NetworkInterface.getNetworkInterfaces() }.getOrNull() ?: return emptyList()
+            while (interfaces.hasMoreElements()) {
+                val nif = runCatching { interfaces.nextElement() }.getOrNull() ?: continue
+                val up = runCatching { nif.isUp && !nif.isLoopback }.getOrDefault(false)
+                if (!up) continue
+                val addrs = nif.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress && !addr.isMulticastAddress) {
+                        addr.hostAddress?.let { out.add(it) }
                     }
                 }
             }
