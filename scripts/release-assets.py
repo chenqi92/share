@@ -76,11 +76,18 @@ def manifest(tag, directory, source_sha, tooling_sha):
 def existing_release(repo, tag):
     result = subprocess.run(['gh', 'api', f'repos/{repo}/releases/tags/{tag}'],
                             encoding='utf-8', capture_output=True)
-    if result.returncode:
-        if 'HTTP 404' in result.stderr:
-            return None
+    if result.returncode == 0:
+        return json.loads(result.stdout)
+    if 'HTTP 404' not in result.stderr:
         raise RuntimeError(result.stderr)
-    return json.loads(result.stdout)
+    listed = subprocess.run(['gh', 'api', f'repos/{repo}/releases?per_page=100'],
+                            encoding='utf-8', capture_output=True)
+    if listed.returncode:
+        raise RuntimeError(listed.stderr)
+    for item in json.loads(listed.stdout):
+        if item.get('tag_name') == tag:
+            return item
+    return None
 
 
 def download_existing(repo, tag, directory):

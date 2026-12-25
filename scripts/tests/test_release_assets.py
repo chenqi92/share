@@ -46,6 +46,19 @@ class ReleaseAssetsTests(unittest.TestCase):
             with self.assertRaises(zipfile.BadZipFile):
                 assets.validate_assets('v1.1.2', root)
 
+    def test_existing_release_falls_back_to_draft_list_on_tag_404(self):
+        not_found = unittest.mock.Mock(returncode=1, stdout='', stderr='gh: Not Found (HTTP 404)')
+        draft_list = unittest.mock.Mock(
+            returncode=0,
+            stdout='[{"tag_name": "v1.1.2", "draft": true, "assets": []}, {"tag_name": "v1.3.1", "draft": true, "assets": [{"name": "a"}]}]',
+            stderr='',
+        )
+        with patch.object(assets.subprocess, 'run', side_effect=[not_found, draft_list]) as command:
+            found = assets.existing_release('owner/repo', 'v1.3.1')
+            self.assertEqual(found['tag_name'], 'v1.3.1')
+            self.assertTrue(found['draft'])
+            self.assertEqual(command.call_count, 2)
+
 
 if __name__ == '__main__':
     unittest.main()
