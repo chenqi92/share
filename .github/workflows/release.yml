@@ -348,7 +348,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-symbols-${{ matrix.architecture }}
-          path: windows/artifacts/store/**/*.msixsym
+          path: |
+            windows/artifacts/store/**/*.msixsym
+            windows/artifacts/store/**/*.appxsym
           if-no-files-found: error
           retention-days: 14
 
