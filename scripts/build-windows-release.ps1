@@ -25,12 +25,34 @@ if ($Architecture -eq 'ARM64') {
     "-p:RuntimeIdentifier=$rid" -p:WindowsPackageType=None -p:SelfContained=true `
     -p:WindowsAppSDKSelfContained=true -p:PublishTrimmed=false "-p:PublishDir=$publish\" @extra -v:minimal
 if ($LASTEXITCODE -ne 0) { throw 'Windows portable build failed.' }
-New-Item -ItemType Directory -Force $release | Out-Null
-Copy-Item (Join-Path $root 'LICENSE') $publish
-Compress-Archive -Path "$publish/*" -DestinationPath "$release/MeshDrop-$Tag-windows-$($Architecture.ToLowerInvariant()).zip" -Force
 & msbuild $project -restore -t:Build -p:Configuration=Release "-p:Platform=$Architecture" `
     "-p:RuntimeIdentifier=$rid" -p:StorePackage=true @extra -v:minimal
 if ($LASTEXITCODE -ne 0) { throw 'Windows Store build failed.' }
 $packages = @(Get-ChildItem windows/artifacts/store -Recurse -Filter '*.msix')
 if ($packages.Count -ne 1) { throw 'Expected one Store package.' }
+New-Item -ItemType Directory -Force $release | Out-Null
 Copy-Item $packages[0].FullName "$release/MeshDrop-$Tag-windows-$($Architecture.ToLowerInvariant())-store.msix"
+$priTarget = Join-Path $publish 'resources.pri'
+if (!(Test-Path $priTarget)) {
+    $priCandidates = @(Get-ChildItem (Join-Path $root 'windows/MeshDrop') -Recurse -Include 'resources.pri', 'MeshDrop.pri' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match ([regex]::Escape($Architecture)) -or $_.FullName -match ([regex]::Escape($rid)) } |
+        Sort-Object LastWriteTimeUtc -Descending)
+    if ($priCandidates.Count -gt 0) {
+        Copy-Item $priCandidates[0].FullName $priTarget -Force
+    } else {
+        $msixExtract = Join-Path $root "windows/artifacts/msix-pri-$rid"
+        Remove-Item -Recurse -Force $msixExtract -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force $msixExtract | Out-Null
+        $msixZip = Join-Path $msixExtract 'store.zip'
+        Copy-Item $packages[0].FullName $msixZip
+        Expand-Archive -Path $msixZip -DestinationPath $msixExtract -Force
+        $extractedPri = Join-Path $msixExtract 'resources.pri'
+        if (!(Test-Path $extractedPri)) {
+            throw 'Missing resources.pri in both build outputs and Store MSIX.'
+        }
+        Copy-Item $extractedPri $priTarget -Force
+        Remove-Item -Recurse -Force $msixExtract -ErrorAction SilentlyContinue
+    }
+}
+Copy-Item (Join-Path $root 'LICENSE') $publish -Force
+Compress-Archive -Path "$publish/*" -DestinationPath "$release/MeshDrop-$Tag-windows-$($Architecture.ToLowerInvariant()).zip" -Force
