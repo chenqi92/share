@@ -1,0 +1,82 @@
+{
+  "fill": {
+    "solid": "srgb:1,1,1,1"
+  },
+  "groups": [
+    {
+      "name": "MeshDrop",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      },
+      "specular-specializations": [
+        {
+          "value": false
+        },
+        {
+          "appearance": "dark",
+          "value": false
+        },
+        {
+          "appearance": "tinted",
+          "value": true
+        }
+      ],
+      "layers": [
+        {
+          "name": "M",
+          "image-name-specializations": [
+            {
+              "value": "Mark-Light.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "Mark-Dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "Mark-Mono.svg"
+            }
+          ],
+          "glass-specializations": [
+            {
+              "value": false
+            },
+            {
+              "appearance": "dark",
+              "value": false
+            },
+            {
+              "appearance": "tinted",
+              "value": true
+            }
+          ]
+        },
+        {
+          "name": "Background",
+          "image-name-specializations": [
+            {
+              "value": "Base-Light.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "Base-Dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "Base-Mono.png"
+            }
+          ],
+          "glass": false
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

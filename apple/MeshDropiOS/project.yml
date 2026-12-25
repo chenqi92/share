@@ -1,5 +1,8 @@
 name: MeshDropiOS
 options:
+  fileTypes:
+    icon:
+      file: true
   bundleIdPrefix: com.welape.landrop
   deploymentTarget:
     iOS: "17.0"
@@ -32,8 +35,11 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
       - path: Resources
         excludes:
+          - AppIcon.icon
           - Info.plist     # Info.plist 由 info.path 单独处理，避免重复加入
           - MeshDropiOS.entitlements   # entitlements 单独引
     info:

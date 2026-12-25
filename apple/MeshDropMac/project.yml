@@ -1,5 +1,8 @@
 name: MeshDropMac
 options:
+  fileTypes:
+    icon:
+      file: true
   bundleIdPrefix: com.welape.landrop
   deploymentTarget:
     macOS: "14.0"
@@ -30,8 +33,11 @@ targets:
     platform: macOS
     sources:
       - Sources
+      - path: Resources/AppIcon.icon
+        buildPhase: resources
       - path: Resources
         excludes:
+          - AppIcon.icon
           - Info.plist
     info:
       path: Resources/Info.plist
