@@ -21,7 +21,7 @@ enum SystemCertificate {
     static func make(key: P256.Signing.PrivateKey, commonName: String, notBefore: Date, notAfter: Date,
                      alternativeNames: [(tag: UInt8, bytes: Data)], clientAuth: Bool = false,
                      keyEncipherment: Bool = false) throws -> Data {
-        guard notBefore < notAfter, !alternativeNames.isEmpty,
+        guard notBefore.timeIntervalSinceReferenceDate < notAfter.timeIntervalSinceReferenceDate, !alternativeNames.isEmpty,
               commonName.utf8.count <= 256 else { throw TransportSecurity.Failure.invalidIdentity }
         let name = sequence(tlv(0x31, sequence(oid([0x55, 0x04, 0x03]), tlv(0x0c, Data(commonName.utf8)))))
         var serial = [UInt8](repeating: 0, count: 16)
@@ -56,7 +56,11 @@ enum SystemCertificate {
               tbs[3].encodedBytes == tbs[5].encodedBytes else { throw TransportSecurity.Failure.invalidIdentity }
         let validity = try children(tbs[4], count: 2)
         let before = try date(validity[0]), after = try date(validity[1])
-        guard before <= now, now < after else { throw TransportSecurity.Failure.invalidIdentity }
+        let nowRef = now.timeIntervalSinceReferenceDate
+        guard before.timeIntervalSinceReferenceDate <= nowRef,
+              nowRef < after.timeIntervalSinceReferenceDate else {
+            throw TransportSecurity.Failure.invalidIdentity
+        }
         let spki = try children(tbs[6], count: 2)
         guard Data(spki[0].encodedBytes) == keyAlgorithm else { throw TransportSecurity.Failure.invalidIdentity }
         let publicKey = try bitString(spki[1])

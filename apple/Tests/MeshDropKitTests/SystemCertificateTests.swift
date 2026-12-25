@@ -78,6 +78,11 @@ final class SystemCertificateTests: XCTestCase {
         let parsed = try SystemCertificate.verify(gateway, now: now)
         XCTAssertEqual(parsed.publicKey, key.publicKey.x963Representation)
         XCTAssertEqual(parsed.alternativeNames.count, 2)
+        // Validity boundary checks (inclusive notBefore, exclusive notAfter)
+        XCTAssertNoThrow(try SystemCertificate.verify(gateway, now: parsed.notBefore))
+        XCTAssertThrowsError(try SystemCertificate.verify(gateway, now: parsed.notBefore.addingTimeInterval(-1)))
+        XCTAssertNoThrow(try SystemCertificate.verify(gateway, now: parsed.notAfter.addingTimeInterval(-1)))
+        XCTAssertThrowsError(try SystemCertificate.verify(gateway, now: parsed.notAfter))
         XCTAssertThrowsError(try TransportSecurity.verifyCertificate(gateway, now: now))
     }
 }

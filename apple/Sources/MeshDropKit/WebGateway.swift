@@ -801,7 +801,7 @@ public final class WebGateway: @unchecked Sendable {
     private func isSessionValid(_ token: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard let exp = sessions[token] else { return false }
-        if exp <= Date() {
+        if exp.timeIntervalSinceReferenceDate <= Date().timeIntervalSinceReferenceDate {
             sessions.removeValue(forKey: token)
             return false
         }
