@@ -49,12 +49,10 @@ Windows ARM64 在固定的官方 libsodium `1.0.19` 源码提交上构建缺失�
 
 ## 新版本与补发
 
-发布前同步 `VERSION`、Windows 项目/MSIX、macOS/iOS 的版本和相应构建号，运行
+发布前同步 `VERSION`、Windows 项目/MSIX、macOS/iOS、Android/Wear OS、Linux `Cargo.toml` 与 Web `package.json` 的版本及相应构建号，运行
 `python3 scripts/check-release-version.py vMAJOR.MINOR.PATCH`，在 CI 通过的 `main` 提交上打标签并推送。
 `-alpha.N`、`-beta.N`、`-rc.N` 标签产生预发布。
 
-目前 Android / Wear OS / Linux / Web 仍是 `0.1.0` 实验组件。
-GitHub 标签表示整仓快照，不会只通过打包更改各端内嵌版本或假设它们已经协议互通。
 当前源码中的 Apple、Windows、Android、Linux 原生传输共用 TLS 1.3 双向设备认证。旧版明文客户端需升级后才能互通。
 各端版本与互通能力升级应在打标签之前落实到源码中。
 

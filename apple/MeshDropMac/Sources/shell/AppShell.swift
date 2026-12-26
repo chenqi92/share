@@ -240,7 +240,7 @@ struct AppShell: View {
         case .trust:
             return "\(state.engineTrusted.count)"
         case .settings:
-            return "v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2")"
+            return "v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.2")"
         default:
             return nil
         }

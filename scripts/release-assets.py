@@ -63,9 +63,8 @@ def manifest(tag, directory, source_sha, tooling_sha):
         'packaging_commit': tooling_sha,
         'apple_store': 'https://apps.apple.com/app/meshdrop/id6772689903',
         'compatibility': {
-            'apple_windows': 'TLS 1.3 with mutual device authentication',
-            'android_linux': 'Experimental 0.1.0 plaintext clients; incompatible with Apple/Windows TLS transport',
-            'wearos': 'Experimental Android companion',
+            'native': 'Apple, Windows, Android and Linux use TLS 1.3 with mutual device authentication',
+            'wearables': 'Apple Watch and Wear OS bridge through their paired phone app',
             'web': 'Gateway client; requires a running desktop gateway',
         },
         'assets': [{'name': name, 'size': (directory / name).stat().st_size,

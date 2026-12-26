@@ -125,7 +125,7 @@
     <string name="me.trust_col_action">Action</string>
     <string name="me.trust_revoke">Revoke</string>
     <string name="me.section_about">About</string>
-    <string name="me.about_version">meshdrop · v0.1.0</string>
+    <string name="me.about_version">meshdrop · v%1$s</string>
     <string name="me.about_fonts">Space Grotesk · Geist · Geist Mono</string>
     <string name="me.about_tagline">End-to-end encrypted LAN sharing</string>
 

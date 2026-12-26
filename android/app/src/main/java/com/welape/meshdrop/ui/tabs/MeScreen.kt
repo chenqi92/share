@@ -2,6 +2,7 @@ package com.welape.meshdrop.ui.tabs
 
 import android.content.ClipData
 import android.widget.Toast
+import com.welape.meshdrop.BuildConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -390,7 +391,7 @@ fun MeScreen(
             MeshDropMark(size = 26.dp)
             Column {
                 Text(
-                    stringResource(R.string.me_about_version),
+                    stringResource(R.string.me_about_version, BuildConfig.VERSION_NAME),
                     style = TextStyle(fontFamily = SpaceGrotesk, fontWeight = FontWeight.W700, fontSize = 15.sp, color = mesh.textPrimary),
                 )
                 Text(

@@ -9,8 +9,26 @@ spec = importlib.util.spec_from_file_location('release_version', ROOT / 'scripts
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
+VERSION_PATHS = [
+    'VERSION',
+    'windows/MeshDrop/MeshDrop.csproj',
+    'windows/MeshDrop/Package.appxmanifest',
+    'apple/MeshDropMac/project.yml',
+    'apple/MeshDropiOS/project.yml',
+    'android/app/build.gradle.kts',
+    'wearos/app/build.gradle.kts',
+    'linux/Cargo.toml',
+    'web/package.json',
+]
+
 
 class ReleaseVersionTests(unittest.TestCase):
+    def _copy_fixture(self, root: Path) -> None:
+        for path in VERSION_PATHS:
+            target = root / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, target)
+
     def test_valid_release_and_prerelease(self):
         version = (ROOT / 'VERSION').read_text().strip()
         self.assertEqual(module.validate('v' + version), version)
@@ -22,18 +40,27 @@ class ReleaseVersionTests(unittest.TestCase):
                 module.validate(tag)
 
     def test_rejects_mismatched_package_version(self):
-        paths = ['VERSION', 'windows/MeshDrop/MeshDrop.csproj', 'windows/MeshDrop/Package.appxmanifest',
-                 'apple/MeshDropMac/project.yml', 'apple/MeshDropiOS/project.yml']
+        current = (ROOT / 'VERSION').read_text().strip()
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            for path in paths:
-                target = root / path
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(ROOT / path, target)
-            manifest = root / paths[2]
-            current = (ROOT / 'VERSION').read_text().strip()
+            self._copy_fixture(root)
+            manifest = root / 'windows/MeshDrop/Package.appxmanifest'
             manifest.write_text(manifest.read_text().replace(current + '.0', '1.0.0.0'))
             with self.assertRaisesRegex(ValueError, 'MSIX'):
+                module.validate('v' + current, root)
+
+    def test_rejects_stale_android_version_or_code(self):
+        current = (ROOT / 'VERSION').read_text().strip()
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self._copy_fixture(root)
+            gradle = root / 'android/app/build.gradle.kts'
+            original = gradle.read_text()
+            gradle.write_text(original.replace(f'versionName = "{current}"', 'versionName = "0.1.0"'))
+            with self.assertRaisesRegex(ValueError, 'Android'):
+                module.validate('v' + current, root)
+            gradle.write_text(original.replace('versionCode = 3', 'versionCode = 1'))
+            with self.assertRaisesRegex(ValueError, 'versionCode'):
                 module.validate('v' + current, root)
 
 

@@ -20,7 +20,7 @@ cp LICENSE linux/Cargo.lock "$stage/tui/"
 cat > "$stage/tui/README.txt" <<'EOF'
 Run ./meshdrop-tui for the interactive terminal, or ./meshdrop-tui --help for CLI commands.
 Linux x64 / ARM64; Ubuntu 24.04 or newer (glibc 2.39+). GTK is not required.
-This is the experimental 0.1.0 plaintext client; it cannot connect directly to Apple/Windows TLS clients.
+Uses TLS 1.3 with mutual device authentication for LAN sharing across Apple, Windows, Android and Linux.
 EOF
 tar -czf "$out/MeshDrop-$tag-linux-gui-$arch.tar.gz" -C "$stage/gui" usr
 tar -czf "$out/MeshDrop-$tag-linux-tui-$arch.tar.gz" -C "$stage/tui" .
@@ -42,7 +42,7 @@ Section: net
 Priority: optional
 Depends: $dependencies
 Description: Native LAN sharing with a GTK4 desktop interface
- Experimental plaintext protocol client; Apple/Windows TLS clients are not yet compatible.
+ Peer-to-peer LAN file and text sharing over TLS 1.3 with mutual device authentication.
 EOF
 dpkg-deb --root-owner-group --build "$stage/gui" "$out/MeshDrop-$tag-linux-gui-$arch.deb"
 dpkg-deb --info "$out/MeshDrop-$tag-linux-gui-$arch.deb"

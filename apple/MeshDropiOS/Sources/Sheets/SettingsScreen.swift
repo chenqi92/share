@@ -14,8 +14,8 @@ struct SettingsScreen: View {
 
     private var appVersionLabel: String {
         let info = Bundle.main.infoDictionary
-        let ver = info?["CFBundleShortVersionString"] as? String ?? "1.3.1"
-        let build = info?["CFBundleVersion"] as? String ?? "11"
+        let ver = info?["CFBundleShortVersionString"] as? String ?? "1.3.2"
+        let build = info?["CFBundleVersion"] as? String ?? "12"
         return "\(ver) · build \(build)"
     }
 

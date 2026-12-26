@@ -36,7 +36,7 @@ def notes(tag):
 
 Android / Wear OS 的 `.aab` 和 Windows 的 `*-store.msix` 是商店提交材料，普通用户安装使用 APK / ZIP。MSIX 未做侧载签名。
 
-**兼容性：** Android、Wear OS、Linux、Web 组件仍为实验阶段；Android/Linux 的原生传输目前是 `0.1.0` 明文协议，不能直接连接 Apple/Windows 的 TLS 1.3 传输。Web 通过 Gateway 连接。此发布打包各组件在同一 Git 标签下的实现，并不表示所有组件已经具备相同的互通能力。
+**兼容性：** Apple、Windows、Android 与 Linux 原生客户端统一采用 TLS 1.3 双向设备认证（旧版明文客户端需升级后才能互通）；Apple Watch 与 Wear OS 通过配对手机桥接，Web 通过桌面端 Web Gateway 连接。
 
 使用 `SHA256SUMS.txt` 校验文件；`release-manifest.json` 记录源码提交、打包流程提交、完整资产及 SHA-256。Apple 商店上架与本次 GitHub 发布独立审核。
 

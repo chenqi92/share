@@ -125,7 +125,7 @@
     <string name="me.trust_col_action">操作</string>
     <string name="me.trust_revoke">移除</string>
     <string name="me.section_about">关于</string>
-    <string name="me.about_version">meshdrop · v0.1.0</string>
+    <string name="me.about_version">meshdrop · v%1$s</string>
     <string name="me.about_fonts">Space Grotesk · Geist · Geist Mono</string>
     <string name="me.about_tagline">局域网端到端加密直传</string>
 
