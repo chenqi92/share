@@ -92,6 +92,11 @@ jobs:
         working-directory: android
         run: ./gradlew :app:compileDebugKotlin --no-daemon
 
+      - name: Build Wear OS :app (kotlin only)
+        if: matrix.language == 'kotlin'
+        working-directory: wearos
+        run: ./gradlew :app:compileDebugKotlin --no-daemon
+
       - name: Build Swift package (swift only)
         if: matrix.language == 'swift'
         working-directory: apple
