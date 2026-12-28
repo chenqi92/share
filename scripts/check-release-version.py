@@ -32,6 +32,8 @@ def validate(tag: str, root: Path = ROOT) -> str:
     actual = {
         'VERSION': (root / 'VERSION').read_text().strip(),
         'Windows': ET.parse(root / 'windows/MeshDrop/MeshDrop.csproj').findtext('./PropertyGroup/Version'),
+        'Windows manifest': ET.parse(root / 'windows/MeshDrop/app.manifest').find('{*}assemblyIdentity').get('version'),
+        'Windows Store': json.loads((root / 'windows/store-listing.json').read_text())['version'],
         'MSIX': ET.parse(root / 'windows/MeshDrop/Package.appxmanifest').find('{*}Identity').get('Version'),
         'Android': android_ver,
         'WearOS': wear_ver,
@@ -42,11 +44,11 @@ def validate(tag: str, root: Path = ROOT) -> str:
         source = (root / f'apple/{app}/project.yml').read_text()
         actual[app] = re.search(r'MARKETING_VERSION:\s*"([^"]+)"', source)[1]
     for name, value in actual.items():
-        expected = version + '.0' if name == 'MSIX' else version
+        expected = version + '.0' if name in ('MSIX', 'Windows manifest') else version
         if value != expected:
             raise ValueError(f'{name}: expected {expected}, found {value}')
-    if android_code < 3 or wear_code < 4 or android_code == wear_code:
-        raise ValueError(f'Android/WearOS versionCode must advance beyond 1/2 and stay distinct (found {android_code}/{wear_code})')
+    if android_code < 5 or wear_code < 6 or android_code == wear_code:
+        raise ValueError(f'Android/WearOS versionCode must advance beyond 3/4 and stay distinct (found {android_code}/{wear_code})')
     return version
 
 

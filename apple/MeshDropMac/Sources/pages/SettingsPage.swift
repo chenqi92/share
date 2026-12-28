@@ -405,7 +405,7 @@ struct SettingsPage: View {
                 MeshDropMark(size: 54)
                 VStack(alignment: .leading, spacing: 4) {
                     MeshDropWordmark(size: 24)
-                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.2")")
+                    Text("v\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.3")")
                         .font(MeshDropFont.mono(size: 11.5, weight: .semibold))
                         .foregroundStyle(MeshDropColor.textSecondary)
                     Text("about.tagline")

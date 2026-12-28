@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import shutil
 import tempfile
 import unittest
@@ -13,6 +14,8 @@ VERSION_PATHS = [
     'VERSION',
     'windows/MeshDrop/MeshDrop.csproj',
     'windows/MeshDrop/Package.appxmanifest',
+    'windows/MeshDrop/app.manifest',
+    'windows/store-listing.json',
     'apple/MeshDropMac/project.yml',
     'apple/MeshDropiOS/project.yml',
     'android/app/build.gradle.kts',
@@ -49,6 +52,17 @@ class ReleaseVersionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'MSIX'):
                 module.validate('v' + current, root)
 
+    def test_rejects_stale_windows_versions(self):
+        current = (ROOT / 'VERSION').read_text().strip()
+        for path in ['windows/MeshDrop/MeshDrop.csproj', 'windows/MeshDrop/app.manifest', 'windows/store-listing.json']:
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                self._copy_fixture(root)
+                file = root / path
+                file.write_text(file.read_text().replace(current, '0.1.0'))
+                with self.assertRaisesRegex(ValueError, 'Windows'):
+                    module.validate('v' + current, root)
+
     def test_rejects_stale_android_version_or_code(self):
         current = (ROOT / 'VERSION').read_text().strip()
         with tempfile.TemporaryDirectory() as temp:
@@ -59,7 +73,7 @@ class ReleaseVersionTests(unittest.TestCase):
             gradle.write_text(original.replace(f'versionName = "{current}"', 'versionName = "0.1.0"'))
             with self.assertRaisesRegex(ValueError, 'Android'):
                 module.validate('v' + current, root)
-            gradle.write_text(original.replace('versionCode = 3', 'versionCode = 1'))
+            gradle.write_text(re.sub(r'versionCode = [0-9]+', 'versionCode = 3', original))
             with self.assertRaisesRegex(ValueError, 'versionCode'):
                 module.validate('v' + current, root)
 

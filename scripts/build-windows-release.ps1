@@ -30,6 +30,27 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows portable build failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Windows Store build failed.' }
 $packages = @(Get-ChildItem windows/artifacts/store -Recurse -Filter '*.msix')
 if ($packages.Count -ne 1) { throw 'Expected one Store package.' }
+
+# SettingsViewModel displays the managed assembly version in both distributions.
+$expected = [version]($Tag.Substring(1).Split('-')[0] + '.0')
+function Test-MeshDropVersion([string]$AssemblyPath) {
+    $actual = [Reflection.AssemblyName]::GetAssemblyName($AssemblyPath).Version
+    if ($actual -ne $expected) {
+        throw "Unexpected MeshDrop version in ${AssemblyPath}: $actual (expected $expected)"
+    }
+    Write-Host "Verified $AssemblyPath version $actual"
+}
+Test-MeshDropVersion (Join-Path $publish 'MeshDrop.dll')
+$storeAssembly = Join-Path $root "windows/artifacts/$rid-store-MeshDrop.dll"
+$archive = [IO.Compression.ZipFile]::OpenRead($packages[0].FullName)
+try {
+    $entry = $archive.GetEntry('MeshDrop.dll')
+    if (!$entry) { throw 'Missing MeshDrop.dll in Store package.' }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $storeAssembly, $true)
+    Test-MeshDropVersion $storeAssembly
+} finally {
+    $archive.Dispose()
+}
 New-Item -ItemType Directory -Force $release | Out-Null
 Copy-Item $packages[0].FullName "$release/MeshDrop-$Tag-windows-$($Architecture.ToLowerInvariant())-store.msix"
 $priTarget = Join-Path $publish 'resources.pri'
