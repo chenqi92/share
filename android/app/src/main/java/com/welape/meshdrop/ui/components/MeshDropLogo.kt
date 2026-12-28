@@ -1,6 +1,7 @@
 package com.welape.meshdrop.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,48 +11,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.welape.meshdrop.R
 import com.welape.meshdrop.ui.theme.MeshTheme
 import com.welape.meshdrop.ui.theme.SpaceGrotesk
 
 @Composable
 fun MeshDropMark(
     size: androidx.compose.ui.unit.Dp = 24.dp,
-    strokeColor: Color = MeshTheme.colors.textPrimary,
-    dotColor: Color = MeshTheme.colors.accent,
+    color: Color = MeshTheme.colors.accent,
 ) {
-    Canvas(modifier = Modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val r = w * (6.5f / 24f)
-        val strokePx = w * (2f / 24f)
-        val cy = h / 2f
-        val cxLeft = w * (9f / 24f)
-        val cxRight = w * (15f / 24f)
-        drawCircle(
-            color = strokeColor,
-            radius = r,
-            center = Offset(cxLeft, cy),
-            style = Stroke(width = strokePx),
-        )
-        drawCircle(
-            color = strokeColor,
-            radius = r,
-            center = Offset(cxRight, cy),
-            style = Stroke(width = strokePx),
-        )
-        drawCircle(
-            color = dotColor,
-            radius = w * (2.1f / 24f),
-            center = Offset(w / 2f, cy),
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_meshdrop),
+        contentDescription = null,
+        modifier = Modifier.size(size),
+        colorFilter = ColorFilter.tint(color),
+    )
 }
 
 @Composable

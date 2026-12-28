@@ -32,7 +32,6 @@ import com.welape.meshdrop.ui.components.FileGlyph
 import com.welape.meshdrop.ui.components.MeshDropMark
 import com.welape.meshdrop.ui.theme.Geist
 import com.welape.meshdrop.ui.theme.GeistMono
-import com.welape.meshdrop.ui.theme.GlacierCyan
 import com.welape.meshdrop.ui.theme.GlacierCyanBright
 
 @Composable
@@ -106,7 +105,7 @@ private fun NotifCard(expanded: Boolean) {
                     .padding(2.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                MeshDropMark(size = 18.dp, strokeColor = Color(0xFF0B192C), dotColor = GlacierCyan)
+                MeshDropMark(size = 18.dp, color = Color(0xFF087FE8))
             }
             Spacer(Modifier.width(8.dp))
             Text(

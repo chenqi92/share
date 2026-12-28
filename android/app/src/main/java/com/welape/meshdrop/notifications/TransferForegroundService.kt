@@ -62,7 +62,7 @@ class TransferForegroundService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_meshdrop)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openApp)
