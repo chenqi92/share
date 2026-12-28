@@ -10,6 +10,8 @@ path = "src/main.rs"
 [dependencies]
 ratatui = "0.30"
 crossterm = "0.28"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+base64.workspace = true
 
 clap = { version = "4", features = ["derive"] }
 dialoguer = "0.12"

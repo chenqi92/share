@@ -13,12 +13,13 @@ use meshdrop_core::{
     ShareEngine, TransferDirection, TransferStatus,
 };
 use serde::Serialize;
-use std::io::{self, Read, Write};
+use std::collections::HashSet;
+use std::io::{self, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::time::Instant;
 
-use crate::engine_bridge;
+use crate::{engine_bridge, images::Images};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -31,6 +32,10 @@ use crate::engine_bridge;
 pub struct Cli {
     #[command(subcommand)]
     pub command: Option<Cmd>,
+
+    /// 图片预览方式，重定向时只输出文本 · inline image mode
+    #[arg(long, value_enum, default_value = "auto", global = true)]
+    pub images: Images,
 
     /// 启动到指定 demo 场景（截图用 · 不与子命令同用 · 用 mock 数据不接 backend）。
     /// 取值：discovery / transfers / history / settings /
@@ -49,6 +54,8 @@ pub enum Cmd {
     Send(SendArgs),
     /// 发文件 · send a file to a peer
     SendFile(SendFileArgs),
+    /// 在终端预览本地 PNG、JPEG、WebP 或 GIF · preview a local image
+    Preview { path: PathBuf },
     /// 后台接收守护进程 · receive daemon
     Daemon(DaemonArgs),
     /// 把指定 scene 渲染成 SVG（截图用，不进 raw mode）
@@ -133,12 +140,13 @@ pub struct DaemonArgs {
     pub name: Option<String>,
 }
 
-pub async fn run(cmd: Cmd) -> Result<()> {
+pub async fn run(cmd: Cmd, images: Images) -> Result<()> {
     match cmd {
         Cmd::ListDevices(a) => list_devices(a).await,
         Cmd::Send(a) => send_text(a).await,
-        Cmd::SendFile(a) => send_file(a).await,
-        Cmd::Daemon(a) => daemon(a).await,
+        Cmd::SendFile(a) => send_file(a, images).await,
+        Cmd::Preview { path } => images.preview(&path),
+        Cmd::Daemon(a) => daemon(a, images).await,
         Cmd::Snapshot(a) => {
             crate::snapshot::render(&a.scene, &a.out, a.cols, a.rows, &a.color, &a.chars)
         }
@@ -354,7 +362,7 @@ async fn send_text(args: SendArgs) -> Result<()> {
 
 // ── send-file ───────────────────────────────────────────────────────
 
-async fn send_file(args: SendFileArgs) -> Result<()> {
+async fn send_file(args: SendFileArgs, images: Images) -> Result<()> {
     let path = PathBuf::from(expand_home(&args.path));
     if !path.exists() {
         anyhow::bail!("文件不存在：{}", args.path);
@@ -377,6 +385,7 @@ async fn send_file(args: SendFileArgs) -> Result<()> {
     eprintln!("  文件: {}  ({})", name, meshdrop_core::history::format_bytes(size));
 
     let mut history_rx = engine.history_rx();
+    let previous: HashSet<_> = history_rx.borrow().iter().map(|h| h.id).collect();
     engine.send_file(peer.clone(), path.clone());
 
     let mut last_pct: i32 = -1;
@@ -385,7 +394,8 @@ async fn send_file(args: SendFileArgs) -> Result<()> {
         let cur_snapshot = history_rx.borrow().clone();
         if let Some(h) = cur_snapshot
             .iter()
-            .find(|h| matches!(&h.kind, HistoryKind::File { name: n, .. } if n == &name)
+            .find(|h| !previous.contains(&h.id)
+                && matches!(&h.kind, HistoryKind::File { path: Some(p), .. } if p == &path)
                 && h.peer.id == peer.id
                 && matches!(h.direction, TransferDirection::Outgoing))
         {
@@ -406,8 +416,10 @@ async fn send_file(args: SendFileArgs) -> Result<()> {
             }
         }
         let timeout_per_iter = Duration::from_secs(60);
-        if tokio::time::timeout(timeout_per_iter, history_rx.changed()).await.is_err() {
-            break Outcome::Timeout;
+        match tokio::time::timeout(timeout_per_iter, history_rx.changed()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(_)) => break Outcome::Failed("传输引擎已停止".into()),
+            Err(_) => break Outcome::Timeout,
         }
     };
 
@@ -415,6 +427,7 @@ async fn send_file(args: SendFileArgs) -> Result<()> {
         Outcome::Completed => {
             // 算一下本地 SHA-256 给人看（接收方也校验过了）
             let sha = sha256_file(&path).await.unwrap_or_else(|_| "—".into());
+            images.transfer(&path);
             println!("OK · file delivered · sha256={}", sha);
             Ok(())
         }
@@ -482,7 +495,13 @@ async fn sha256_file(path: &std::path::Path) -> Result<String> {
 
 // ── daemon ──────────────────────────────────────────────────────────
 
-async fn daemon(args: DaemonArgs) -> Result<()> {
+fn completed_incoming(history: &[CoreHistoryItem]) -> impl Iterator<Item = &CoreHistoryItem> {
+    history.iter().rev().filter(|h| {
+        h.direction == TransferDirection::Incoming && matches!(h.status, TransferStatus::Completed)
+    })
+}
+
+async fn daemon(args: DaemonArgs, images: Images) -> Result<()> {
     let save_dir = PathBuf::from(expand_home(&args.save_dir));
     std::fs::create_dir_all(&save_dir).context("创建 save dir")?;
 
@@ -519,6 +538,18 @@ async fn daemon(args: DaemonArgs) -> Result<()> {
     let mut offers_rx = engine.pending_offers_rx();
     let mut pairings_rx = engine.pending_pairings_rx();
     let mut history_rx = engine.history_rx();
+    let mut seen: HashSet<_> = completed_incoming(&history_rx.borrow()).map(|h| h.id).collect();
+    // Keep decoding off the pairing/offer loop. Drop previews rather than
+    // delaying transfers when a burst of images arrives.
+    let (previews, mut pending) = tokio::sync::mpsc::channel::<PathBuf>(8);
+    let mode = images.resolve(io::stderr().is_terminal() && io::stdout().is_terminal());
+    if mode != Images::Off {
+        tokio::task::spawn_blocking(move || {
+            while let Some(path) = pending.blocking_recv() {
+                mode.transfer(&path);
+            }
+        });
+    }
 
     let engine_for_acceptor = engine.clone();
     let auto_accept = args.auto_accept_trusted;
@@ -564,11 +595,8 @@ async fn daemon(args: DaemonArgs) -> Result<()> {
             }
             res = history_rx.changed() => {
                 if res.is_err() { break; }
-                let hist = history_rx.borrow().clone();
-                if let Some(h) = hist.iter().find(|h|
-                    matches!(h.direction, TransferDirection::Incoming)
-                    && matches!(h.status, TransferStatus::Completed)
-                ) {
+                let hist = history_rx.borrow_and_update().clone();
+                for h in completed_incoming(&hist).filter(|h| !seen.contains(&h.id)) {
                     if let HistoryKind::File { name, size, path } = &h.kind {
                         eprintln!("[recv] {} ({}) ← {} · 保存路径 {}",
                             name,
@@ -576,10 +604,14 @@ async fn daemon(args: DaemonArgs) -> Result<()> {
                             h.peer.name,
                             path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "?".into()),
                         );
+                        if let (true, Some(path)) = (mode != Images::Off, path) {
+                            let _ = previews.try_send(path.clone());
+                        }
                     } else if let HistoryKind::Text(t) = &h.kind {
                         eprintln!("[text] {} ← {}", truncate(t, 80), h.peer.name);
                     }
                 }
+                seen = completed_incoming(&hist).map(|h| h.id).collect();
             }
         }
     }

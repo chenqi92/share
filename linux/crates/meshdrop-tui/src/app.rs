@@ -16,11 +16,13 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Borders, ListState, Paragraph};
 use ratatui::{Frame, Terminal};
+use std::io::IsTerminal;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::engine_bridge::{self, EngineUpdate};
+use crate::images::{HistoryPreview, Images};
 use crate::input::{translate, Action, Focus, Mode, Page};
 use crate::mock;
 use crate::settings::{SetResult, Settings};
@@ -87,6 +89,7 @@ pub struct App {
 
     pub device_state: ListState,
     pub history_state: ListState,
+    history_preview: HistoryPreview,
 
     pub input: String,
     pub filter: String,
@@ -139,6 +142,7 @@ impl App {
             mode: Mode::Normal,
             device_state,
             history_state,
+            history_preview: HistoryPreview::default(),
             input: String::new(),
             filter: String::new(),
             status: String::new(),
@@ -195,6 +199,7 @@ impl App {
             mode: Mode::Normal,
             device_state,
             history_state,
+            history_preview: HistoryPreview::default(),
             input: String::new(),
             filter: String::new(),
             status: String::new(),
@@ -636,8 +641,10 @@ pub async fn run<B: ratatui::backend::Backend>(
     terminal: &mut Terminal<B>,
     mut key_rx: UnboundedReceiver<KeyEvent>,
     engine: Arc<ShareEngine>,
+    images: Images,
 ) -> Result<()> {
     let mut app = App::new_with_engine(engine.clone());
+    app.history_preview.enabled = images.resolve(std::io::stdout().is_terminal()) != Images::Off;
     let mut engine_rx = engine_bridge::spawn_watchers(&engine);
     // tick 100ms — 满足 prompt 要求的「重绘节流 ≥ 100ms / 帧」
     let tick = Duration::from_millis(100);
@@ -689,6 +696,10 @@ fn apply_engine_update(app: &mut App, update: EngineUpdate) {
             }
         }
         EngineUpdate::History { core, display } => {
+            if !core.is_empty() {
+                let selected = app.history_state.selected().unwrap_or(0).min(core.len() - 1);
+                app.history_state.select(Some(selected));
+            }
             app.core_history = core;
             app.history = display;
             app.refresh_transfers();
@@ -1447,9 +1458,33 @@ fn render_history_page(f: &mut Frame, area: Rect, app: &mut App) {
         .constraints([Constraint::Length(1), Constraint::Min(5)])
         .split(area);
     ascii_divider::render(f, rows[0], &app.theme, &t!("history.today_divider"));
+    let mut list = rows[1];
+    if list.width >= 40 && list.height >= 10 {
+        let (direction, size) = if list.width >= 80 {
+            (Direction::Horizontal, (list.width / 3).min(46))
+        } else {
+            (Direction::Vertical, (list.height / 2).min(18))
+        };
+        let panes = Layout::default().direction(direction)
+            .constraints([Constraint::Min(1), Constraint::Length(size)]).split(list);
+        let border = Block::default().borders(Borders::ALL).border_type(BorderType::Rounded)
+            .border_style(Style::default().fg(app.theme.line()));
+        let inner = border.inner(panes[1]);
+        if let Some(item) = app.history_state.selected().and_then(|i| app.core_history.get(i)) {
+            if let Some(lines) = app.history_preview.lines(item, inner.width, inner.height.min(24), app.theme) {
+                list = panes[0];
+                f.render_widget(border, panes[1]);
+                let y = inner.y + inner.height.saturating_sub(lines.len() as u16) / 2;
+                for (i, line) in lines.iter().enumerate() {
+                    let x = inner.x + inner.width.saturating_sub(line.width() as u16) / 2;
+                    f.render_widget(line, Rect::new(x, y + i as u16, line.width() as u16, 1));
+                }
+            }
+        }
+    }
     history_widget::render(
         f,
-        rows[1],
+        list,
         &app.theme,
         &app.history,
         &mut app.history_state,
@@ -1480,6 +1515,48 @@ fn render_bottom(f: &mut Frame, area: Rect, app: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn history_preview_follows_selection_across_progress_rows() {
+        use meshdrop_core::{DeviceOS, HistoryItem, HistoryKind, TransferDirection, TransferStatus};
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../data/icons/hicolor/48x48/apps/com.welape.meshdrop.linux.png");
+        let file = HistoryKind::File { name: "photo.png".into(), size: 4358, path: Some(path) };
+        let peer = CoreDevice {
+            id: "test".into(), name: "Test".into(), os: DeviceOS::Linux,
+            model: None, fingerprint: "test".into(), port: 1234,
+            protocol_version: 1, host: None, via_vpn: false,
+        };
+        let record = |kind, status| HistoryItem::new(peer.clone(), TransferDirection::Incoming, kind, status);
+        let core = vec![
+            record(file.clone(), TransferStatus::Transferring { done: 1, total: 2 }),
+            record(file, TransferStatus::Completed),
+            record(HistoryKind::Text("next".into()), TransferStatus::Completed),
+        ];
+        let mut app = App::new_demo();
+        app.theme.chars = crate::ui::theme::CharTier::Full;
+        app.history_preview.enabled = true;
+        apply(&mut app, Action::SwitchPage(Page::History));
+        apply_engine_update(&mut app, EngineUpdate::History { display: engine_bridge::adapt_history(&core), core });
+        let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(100, 28)).unwrap();
+        let mut render = |app: &mut App| {
+            render_once(&mut terminal, app).unwrap();
+            let buf = terminal.backend().buffer();
+            let row = |y| (0..100).map(|x| buf[(x,y)].symbol()).collect::<String>();
+            (row(7), (4..24).any(|y| row(y).contains('▀')))
+        };
+        assert!(!render(&mut app).1);
+        apply(&mut app, Action::MoveDown);
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while !render(&mut app).1 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        }).await.unwrap();
+        let selected = render(&mut app).0;
+        assert!(selected.contains('▶') && selected.contains("photo.png"), "{selected}");
+        apply(&mut app, Action::MoveDown);
+        assert!(!render(&mut app).1);
+    }
 
     /// 正在输入文本时对端来配对：必须立刻顶出 Pairing 模态，而不是被静默吞掉。
     #[test]

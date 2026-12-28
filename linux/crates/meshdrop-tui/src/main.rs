@@ -29,6 +29,7 @@ i18n!("locales", fallback = "zh-CN");
 mod app;
 mod cli;
 mod engine_bridge;
+mod images;
 mod input;
 mod mock;
 mod settings;
@@ -45,19 +46,19 @@ async fn main() -> Result<()> {
 
     let parsed = cli::Cli::parse();
     match parsed.command {
-        Some(cmd) => cli::run(cmd).await,
+        Some(cmd) => cli::run(cmd, parsed.images).await,
         None => {
             let demo = parsed.demo.as_deref().and_then(cli::parse_demo);
             if demo.is_some() {
                 run_tui_demo(demo).await
             } else {
-                run_tui_engine().await
+                run_tui_engine(parsed.images).await
             }
         }
     }
 }
 
-async fn run_tui_engine() -> Result<()> {
+async fn run_tui_engine(images: images::Images) -> Result<()> {
     // 启 Engine 在 raw mode 之前 —— Engine 启动失败可以正常 print 错误退出，不会污染终端。
     let engine = match engine_bridge::start(None).await {
         Ok(e) => Arc::new(e),
@@ -92,7 +93,7 @@ async fn run_tui_engine() -> Result<()> {
         }
     });
 
-    let result = app::run(&mut terminal, key_rx, engine).await;
+    let result = app::run(&mut terminal, key_rx, engine, images).await;
 
     let _ = disable_raw_mode();
     let _ = execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableMouseCapture);

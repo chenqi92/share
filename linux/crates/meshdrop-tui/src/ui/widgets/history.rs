@@ -32,12 +32,13 @@ pub fn render(
         Span::raw(" "),
     ]);
 
-    let mut list_items: Vec<ListItem> = Vec::with_capacity(items.len() * 2);
+    let mut list_items: Vec<ListItem> = Vec::with_capacity(items.len());
     for h in items {
-        list_items.push(ListItem::new(history_line(theme, h)));
+        let mut lines = vec![history_line(theme, h)];
         if let HistoryBody::File { progress: Some(p), .. } = &h.body {
-            list_items.push(ListItem::new(progress_line(theme, *p, h.state)));
+            lines.push(progress_line(theme, *p, h.state));
         }
+        list_items.push(ListItem::new(lines));
     }
 
     let list = List::new(list_items)
