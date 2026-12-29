@@ -334,10 +334,19 @@ jobs:
           repository: jedisct1/libsodium
           ref: fb4533b0a941b3a5b1db5687d1b008a5853d1f29
           path: .sodium-source
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
       - uses: microsoft/setup-msbuild@v3
+      - name: Build bundled Web Gateway client
+        run: |
+          npm ci --prefix web
+          npm run build --prefix web
       - name: Test packaging and transport
         run: |
           python -m unittest discover -s .release-tools/scripts/tests -p test_windows_package.py
@@ -349,6 +358,7 @@ jobs:
         run: |
           ./.release-tools/scripts/build-windows-release.ps1 -Architecture $env:RELEASE_ARCH -Tag $env:RELEASE_TAG -SodiumSource "$pwd/.sodium-source"
           python .release-tools/scripts/check-windows-package.py "release-assets/MeshDrop-$env:RELEASE_TAG-windows-$($env:RELEASE_ARCH.ToLowerInvariant()).zip" $env:RELEASE_ARCH
+          python .release-tools/scripts/check-windows-package.py "release-assets/MeshDrop-$env:RELEASE_TAG-windows-$($env:RELEASE_ARCH.ToLowerInvariant())-store.msix" $env:RELEASE_ARCH
       - name: Preserve already published binaries
         env:
           GH_TOKEN: ${{ github.token }}

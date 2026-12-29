@@ -14,10 +14,15 @@ def validate(path, architecture):
         corrupt = archive.testzip()
         if corrupt:
             raise ValueError(f'Corrupt ZIP entry: {corrupt}')
-        entries = {name.lower(): name for name in archive.namelist()}
+        entries = {name.replace('\\', '/').lower(): name for name in archive.namelist()}
         for name in required:
             if name.lower() not in entries:
                 raise ValueError(f'Missing runtime file: {name}')
+        if 'assets/web-fallback/index.html' not in entries or not any(
+            key.startswith('assets/web-fallback/assets/') and key.endswith('.js')
+            for key in entries
+        ):
+            raise ValueError('Missing bundled Web Gateway client assets')
         for name in native:
             data = archive.read(entries[name.lower()])
             if len(data) < 64 or data[:2] != b'MZ':

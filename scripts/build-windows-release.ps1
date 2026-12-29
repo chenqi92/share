@@ -6,6 +6,15 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = (Get-Location).Path
+$webDist = Join-Path $root 'web/dist'
+$hasWebBundle = (Test-Path (Join-Path $webDist 'index.html')) -and (@(Get-ChildItem (Join-Path $webDist 'assets') -Filter '*.js' -ErrorAction SilentlyContinue).Count -gt 0)
+if (-not $hasWebBundle) {
+    & (Join-Path $root 'windows/build-web-client.ps1') -CleanInstall
+    $hasWebBundle = (Test-Path (Join-Path $webDist 'index.html')) -and (@(Get-ChildItem (Join-Path $webDist 'assets') -Filter '*.js' -ErrorAction SilentlyContinue).Count -gt 0)
+    if (-not $hasWebBundle) {
+        throw 'Missing built Web Gateway client in web/dist; refusing to package fallback v0.1 page.'
+    }
+}
 $project = Join-Path $root 'windows/MeshDrop/MeshDrop.csproj'
 $rid = 'win-' + $Architecture.ToLowerInvariant()
 $publish = Join-Path $root "windows/artifacts/portable/$rid"

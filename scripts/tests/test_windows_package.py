@@ -13,7 +13,7 @@ spec.loader.exec_module(module)
 
 
 class WindowsPackageTests(unittest.TestCase):
-    def package(self, path, missing_sodium=False, wrong_machine=False, external_runtime=False):
+    def package(self, path, missing_sodium=False, wrong_machine=False, external_runtime=False, missing_web_gateway=False):
         pe = bytearray(128)
         pe[:2] = b'MZ'
         struct.pack_into('<I', pe, 0x3c, 64)
@@ -29,6 +29,9 @@ class WindowsPackageTests(unittest.TestCase):
                 archive.writestr(name, data)
             archive.writestr('MeshDrop.dll', b'')
             archive.writestr('resources.pri', b'')
+            archive.writestr('Assets/web-fallback/index.html', b'<!doctype html>')
+            if not missing_web_gateway:
+                archive.writestr('Assets/web-fallback/assets/index-bundle.js', b'console.log(1)')
             archive.writestr('MeshDrop.deps.json', json.dumps({'runtimeTarget': {'name': '.NETCoreApp,Version=v8.0/win-x64'}}))
             frameworks = {'framework': {'name': 'Microsoft.NETCore.App'}} if external_runtime else {
                 'includedFrameworks': [{'name': 'Microsoft.NETCore.App', 'version': '8.0.0'}]}
@@ -43,7 +46,8 @@ class WindowsPackageTests(unittest.TestCase):
     def test_rejects_missing_or_incompatible_native_dependency(self):
         for options, message in [({'missing_sodium': True}, 'Missing runtime file: libsodium'),
                                  ({'wrong_machine': True}, 'Wrong architecture: libsodium'),
-                                 ({'external_runtime': True}, 'external .NET runtime')]:
+                                 ({'external_runtime': True}, 'external .NET runtime'),
+                                 ({'missing_web_gateway': True}, 'Missing bundled Web Gateway client assets')]:
             with self.subTest(options=options), tempfile.TemporaryDirectory() as temp:
                 path = Path(temp) / 'app.zip'
                 self.package(path, **options)

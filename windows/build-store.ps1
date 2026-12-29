@@ -1,12 +1,15 @@
 [CmdletBinding()]
 param(
     [ValidateSet('x64', 'ARM64', 'x86')]
-    [string]$Architecture = 'x64'
+    [string]$Architecture = 'x64',
+    [switch]$RegenerateAssets
 )
 
 $ErrorActionPreference = 'Stop'
-& (Join-Path $PSScriptRoot 'generate-app-icon.ps1')
-& (Join-Path $PSScriptRoot 'generate-store-assets.ps1')
+if ($RegenerateAssets) {
+    & (Join-Path $PSScriptRoot 'generate-app-icon.ps1')
+    & (Join-Path $PSScriptRoot 'generate-store-assets.ps1')
+}
 & (Join-Path $PSScriptRoot 'build-web-client.ps1')
 $rid = 'win-' + $Architecture.ToLowerInvariant()
 $project = Join-Path $PSScriptRoot 'MeshDrop\MeshDrop.csproj'
