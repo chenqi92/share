@@ -55,32 +55,33 @@ Electron, Flutter, or React Native — for the best performance and platform fee
 
 | Platform | How to get it |
 | --- | --- |
-| **iOS / iPadOS / macOS / watchOS** | [**App Store**](https://apps.apple.com/cn/app/meshdrop/id6772689903) (1.1) |
-| **Windows 10 1809+ / Windows 11** | [GitHub Releases](https://github.com/chenqi92/share/releases) · x64 / ARM64 portable ZIPs, with runtimes included. |
-| Android / Wear OS | [GitHub Releases](https://github.com/chenqi92/share/releases) · signed APKs (experimental clients) |
-| Linux desktop / terminal | [GitHub Releases](https://github.com/chenqi92/share/releases) · x64 / ARM64, desktop `.deb` / `.tar.gz` and standalone TUI `.tar.gz` |
-| Web | [GitHub Releases](https://github.com/chenqi92/share/releases) · static bundle, connects through a desktop Gateway |
-| macOS direct download | [GitHub Releases](https://github.com/chenqi92/share/releases) · signed, notarized universal ZIP |
+| **iOS / iPadOS / macOS / watchOS** | [**App Store**](https://apps.apple.com/cn/app/meshdrop/id6772689903) |
+| **Windows 10 1809+ / Windows 11** | [**Microsoft Store**](https://apps.microsoft.com/detail/9p08d0srnpz2) (1.2.0 live; 1.3.3 in certification) · [GitHub Releases](https://github.com/chenqi92/share/releases) (1.3.3 x64 / ARM64 portable ZIPs, runtimes included) |
+| Android / Wear OS | [GitHub Releases](https://github.com/chenqi92/share/releases) · signed 1.3.3 APKs |
+| Linux desktop / terminal | [GitHub Releases](https://github.com/chenqi92/share/releases) · 1.3.3 x64 / ARM64, desktop `.deb` / `.tar.gz` and standalone TUI `.tar.gz` |
+| Web | [GitHub Releases](https://github.com/chenqi92/share/releases) · 1.3.3 static bundle, connects through a desktop Gateway |
+| macOS direct download | [GitHub Releases](https://github.com/chenqi92/share/releases) · signed, notarized 1.3.3 universal ZIP |
 
 ## Platforms
 
 | Platform | Stack | Status |
 | --- | --- | --- |
-| macOS | SwiftUI + Network.framework | Builds / MeshDropKit tests pass |
-| iOS 17+ / iPadOS | SwiftUI + Network.framework | ✅ Shipped on the App Store (1.1) |
+| macOS | SwiftUI + Network.framework | Shipped on App Store & notarized 1.3.3 universal ZIP |
+| iOS 17+ / iPadOS | SwiftUI + Network.framework | Shipped on the App Store |
 | iOS 26 | + Liquid Glass (`.glassEffect()`) | UI wired |
 | watchOS | SwiftUI + WatchConnectivity bridge to iPhone | Companion bridge |
-| Android | Jetpack Compose + `NsdManager` | Build + unit/screenshot tests |
-| Wear OS | Compose for Wear + Wearable Data Layer bridge to Android | Builds |
-| Windows 10 1809+ / Windows 11 | WinUI 3 (.NET 8) + `Makaretu.Dns` + Bouncy Castle TLS | 1.1.1 x64 / ARM64 MSIX; submitted for Store certification |
-| Linux GUI | Rust + gtk4-rs + libadwaita + `mdns-sd` | Core tests + GUI build |
-| Linux TUI | Rust + ratatui + `mdns-sd` | Build/test pass (10 unit tests) |
-| Web | React + Vite, via the Gateway bridge | Builds; mock only with explicit `?mock=1` |
+| Android | Jetpack Compose + `NsdManager` | 1.3.3 signed APK + unit/screenshot tests |
+| Wear OS | Compose for Wear + Wearable Data Layer bridge to Android | 1.3.3 signed APK |
+| Windows 10 1809+ / Windows 11 | WinUI 3 (.NET 8) + `Makaretu.Dns` + Bouncy Castle TLS | Shipped on Microsoft Store (1.2.0 live; 1.3.3 x64 / ARM64 MSIX in certification) |
+| Linux GUI | Rust + gtk4-rs + libadwaita + `mdns-sd` | 1.3.3 `.deb` / `.tar.gz` + core tests |
+| Linux TUI | Rust + ratatui + `mdns-sd` | 1.3.3 `.tar.gz` + unit tests |
+| Web | React + Vite, via the Gateway bridge | 1.3.3 bundle; mock only with explicit `?mock=1` |
 
-> **Versioning:** Apple `1.1` is available on the App Store. Windows `1.1.1` is
-> awaiting Microsoft Store certification; Android / Wear OS / Linux / Web remain
-> `0.1.0` pre-release. Windows and Apple `1.1+` share text and files over the same
-> LAN with both apps open; Windows does not support Apple peer-to-peer Wi-Fi or Bluetooth transfer.
+> **Versioning:** Cross-platform source and GitHub Releases are at `1.3.3`. Apple is live on the
+> App Store; Windows `1.2.0` is live on the Microsoft Store with the `1.3.3` update currently in
+> Store certification. Apple, Windows, Android, and Linux native clients (`1.1+` / `1.3+`) share
+> text and files over TLS 1.3 with mutual device authentication on the same LAN (or configured
+> cross-subnet unicast ranges); Windows does not support Apple peer-to-peer Wi-Fi or Bluetooth transfer.
 >
 > **Bundle identifiers are per-platform, not unified:** Apple = `com.welape.landrop`,
 > Android and Wear OS use the same application ID, `com.welape.meshdrop`, for the companion bridge.

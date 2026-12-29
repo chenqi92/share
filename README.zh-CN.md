@@ -51,32 +51,32 @@
 
 | 平台 | 获取方式 |
 | --- | --- |
-| **iOS / iPadOS / macOS / watchOS** | [**App Store**](https://apps.apple.com/cn/app/meshdrop/id6772689903)（1.1） |
-| **Windows 10 1809+ / Windows 11** | [GitHub Releases](https://github.com/chenqi92/share/releases) · x64 / ARM64 便携 ZIP，包含运行时。 |
-| Android / Wear OS | [GitHub Releases](https://github.com/chenqi92/share/releases) · 正式密钥签名的 APK，客户端仍为实验阶段 |
-| Linux 桌面 / 终端 | [GitHub Releases](https://github.com/chenqi92/share/releases) · x64 / ARM64，桌面 `.deb` / `.tar.gz` 与独立终端 `.tar.gz` |
-| Web | [GitHub Releases](https://github.com/chenqi92/share/releases) · 静态站点包，通过桌面 Gateway 连接 |
-| macOS 直接下载 | [GitHub Releases](https://github.com/chenqi92/share/releases) · 已签名和公证的通用 ZIP |
+| **iOS / iPadOS / macOS / watchOS** | [**App Store**](https://apps.apple.com/cn/app/meshdrop/id6772689903) |
+| **Windows 10 1809+ / Windows 11** | [**Microsoft Store**](https://apps.microsoft.com/detail/9p08d0srnpz2)（1.2.0 已上架；1.3.3 正在商店认证） · [GitHub Releases](https://github.com/chenqi92/share/releases)（1.3.3 x64 / ARM64 便携 ZIP，含运行时） |
+| Android / Wear OS | [GitHub Releases](https://github.com/chenqi92/share/releases) · 正式密钥签名的 1.3.3 APK |
+| Linux 桌面 / 终端 | [GitHub Releases](https://github.com/chenqi92/share/releases) · 1.3.3 x64 / ARM64，桌面 `.deb` / `.tar.gz` 与独立终端 `.tar.gz` |
+| Web | [GitHub Releases](https://github.com/chenqi92/share/releases) · 1.3.3 静态站点包，通过桌面 Gateway 连接 |
+| macOS 直接下载 | [GitHub Releases](https://github.com/chenqi92/share/releases) · 已签名和公证的 1.3.3 通用 ZIP |
 
 ## 平台覆盖
 
 | 平台 | 技术栈 | 状态 |
 | --- | --- | --- |
-| macOS | SwiftUI + Network.framework | 可构建 / MeshDropKit 测试通过 |
-| iOS 17+ / iPadOS | SwiftUI + Network.framework | ✅ 已上架 App Store（1.1） |
+| macOS | SwiftUI + Network.framework | 已上架 App Store 及公证 1.3.3 通用 ZIP |
+| iOS 17+ / iPadOS | SwiftUI + Network.framework | 已上架 App Store |
 | iOS 26 | + Liquid Glass (`.glassEffect()`) | UI 已接入 |
 | watchOS | SwiftUI + WatchConnectivity 桥到 iPhone | companion bridge |
-| Android | Jetpack Compose + `NsdManager` | build + 单元/截图测试 |
-| Wear OS | Compose for Wear + Wearable Data Layer 桥到 Android | 可构建 |
-| Windows 10 1809+ / Windows 11 | WinUI 3 (.NET 8) + `Makaretu.Dns` + Bouncy Castle TLS | 1.1.1 x64 / ARM64 MSIX，已提交商店认证 |
-| Linux GUI | Rust + gtk4-rs + libadwaita + `mdns-sd` | core 测试 + GUI 构建 |
-| Linux TUI | Rust + ratatui + `mdns-sd` | build/test 通过（10 个单测） |
-| Web | React + Vite，通过 Gateway 桥接 | 可构建；仅显式 `?mock=1` 才进入 mock |
+| Android | Jetpack Compose + `NsdManager` | 1.3.3 正式签名 APK + 单元/截图测试 |
+| Wear OS | Compose for Wear + Wearable Data Layer 桥到 Android | 1.3.3 正式签名 APK |
+| Windows 10 1809+ / Windows 11 | WinUI 3 (.NET 8) + `Makaretu.Dns` + Bouncy Castle TLS | 已上架 Microsoft Store（1.2.0 在线；1.3.3 x64 / ARM64 MSIX 正在商店认证） |
+| Linux GUI | Rust + gtk4-rs + libadwaita + `mdns-sd` | 1.3.3 `.deb` / `.tar.gz` + core 测试 |
+| Linux TUI | Rust + ratatui + `mdns-sd` | 1.3.3 `.tar.gz` + 单测通过 |
+| Web | React + Vite，通过 Gateway 桥接 | 1.3.3 静态包；仅显式 `?mock=1` 才进入 mock |
 
-> **版本现状：** Apple `1.1` 已上架 App Store，Windows `1.1.1` 等待 Microsoft Store
-> 认证；Android / Wear OS / Linux / Web 仍是 `0.1.0` 预发布。Windows 与 Apple `1.1+`
-> 需连接同一局域网并保持双方应用打开，才能互传文字与文件；Windows 不支持 Apple
-> 点对点 Wi-Fi 或蓝牙传输。
+> **版本现状：** 全平台源码与 GitHub Releases 已统一至 `1.3.3`。Apple 已上架 App Store；
+> Windows `1.2.0` 已在 Microsoft Store 正式上线，`1.3.3` 更新已提交 Microsoft Store 认证审核。
+> Apple、Windows、Android 与 Linux 原生客户端均通过 TLS 1.3 双向设备认证在同一局域网（或已配置的跨子网单播网段）
+> 互传文字与文件；Windows 不支持 Apple 点对点 Wi-Fi 或蓝牙传输。
 >
 > **Bundle identifier 按平台各自命名，并非全局统一：** Apple = `com.welape.landrop`，
 > Android 和 Wear OS 共用 `com.welape.meshdrop` 应用 ID 以连接配对手机。
